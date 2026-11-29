@@ -19,6 +19,8 @@ import { NPCS, SLOTS, TALK_SLOTS, SCHEDULE_SEED, NPC_PROFIL, MIXAMO_HOLD, HUMANO
 const HAIR_DARK = Object.freeze([0x1c1410, 0x2b1d14, 0x3b2a1e]);
 const SOCKS = Object.freeze([null, 0x2b2b2b, 0xf2f2f2]);
 const TALK = new Set(TALK_SLOTS);
+/** Tinggi pusat badan telentang di atas lantai (m) untuk cadangan rebahan tanpa klip [INFERENSI; ±setengah tebal dada]. */
+const LIE_FALLBACK_Y = 0.13;
 /** Karakter jadi kiriman user (Humanoid.preset.js) per anggota; hanya dipakai bila aset Mixamo tak termuat. */
 export const NPC_PRESET = Object.freeze({ 'npc-4': 'tactical_hijab', 'npc-12': 'cardigan_hijab' });
 
@@ -77,13 +79,21 @@ function mixamoActor(factory, def, index, counts) {
   const h = factory.create(id, wanita ? { hijab: def.hijab } : { tint: 0.84 + rng() * 0.16 }); // pria: kecerahan beda tipis
   if (!h) return null;
   counts[g] += 1;
+  const hipsH = h.bones.get('Hips')?.getWorldPosition(new THREE.Vector3()).y ?? 0.95;
   return {
     kind: 'mixamo',
     group: h.group,
     hand: h.parts.handR ?? h.group,
     guitarParent: h.parts.hips ?? h.group,
     holds: MIXAMO_HOLD,
-    pose(poseId, t, dt) { h.play(resolvePoseRole(poseId, (r) => h.has(r), index) ?? 'idle', t, dt); },
+    pose(poseId, t, dt) {
+      const role = resolvePoseRole(poseId, (r) => h.has(r), index);
+      // Klip rebahan tak ada: badan kaku diputar telentang (sumbu sama dengan pose lieDown Humanoid: bodyRx −90°).
+      const berbaring = poseId === 'lieDown' && role !== 'lie';
+      h.root.rotation.x = berbaring ? -Math.PI / 2 : 0;
+      h.root.position.set(0, berbaring ? LIE_FALLBACK_Y : 0, berbaring ? hipsH : 0); // putar di pinggul: pinggul tetap di titik slot
+      h.play(role ?? 'idle', t, dt);
+    },
     dispose() { h.dispose(); },
   };
 }
