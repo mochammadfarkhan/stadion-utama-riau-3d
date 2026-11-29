@@ -9,6 +9,10 @@ coverage/
 *.blend1
 .playwright-mcp/
 
+# Cache bytecode Python (muncul saat skrip Blender/Python diimpor atau di-py_compile)
+__pycache__/
+*.pyc
+
 # Cache data mentah citybake (OSM/Overture; dapat diunduh ulang)
 data-src/
 
