@@ -11,7 +11,7 @@
 | Tes | 142 berkas di `tests/` (Vitest, hanya logika berisiko) |
 | Aset `public/` | 34 MB (KTX2 + GLB); berkas terbesar ±1,2 MB |
 | Bundel build | `three` ±700 KB + kode aplikasi ±300 KB (dist lama, belum diukur ulang) |
-| Rencana/spec | `docs/superpowers/plans/` (18), `docs/superpowers/specs/` (6) |
+| Rencana/spec | arsip di luar repo: `../stadion-arsip/superpowers/` (plans 18, specs 6) |
 
 ## Lapisan (`src/`) dan siapa boleh mengimpor siapa
 
