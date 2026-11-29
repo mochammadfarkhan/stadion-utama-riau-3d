@@ -6,8 +6,8 @@
  * warna, tinggi batang) deterministik dari posisi (hash01).
  */
 import {
-  BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4,
-  MeshLambertMaterial, Quaternion, Vector3,
+  BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4,
+  MeshLambertMaterial, Quaternion, SphereGeometry, Vector3,
 } from 'three';
 import { currentScope } from '../../engine/ResourceScope.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -19,8 +19,8 @@ import { VEGETATION_CELL } from '../Landscape.trees.js';
  * mahoni 12–18, angsana 10–15 (tajuk payung), saga 8–12 (renggang), sawit 6–9, semak ±1.
  */
 export const VEG_SPECIES = Object.freeze({
-  mahoni: Object.freeze({ trunkH: [6, 8], trunkR: 0.34, crown: [4.2, 3.6, 4.2], palette: Object.freeze([0x3f9a2e, 0x4aa636, 0x358a28]) }),
-  angsana: Object.freeze({ trunkH: [5.5, 7], trunkR: 0.3, crown: [5.6, 2.6, 5.6], palette: Object.freeze([0x5cb43a, 0x6abf44, 0x78c84e]) }),
+  mahoni: Object.freeze({ trunkH: [6, 8], trunkR: 0.27, crown: [4.2, 3.6, 4.2], palette: Object.freeze([0x3f9a2e, 0x4aa636, 0x358a28]) }),
+  angsana: Object.freeze({ trunkH: [5.5, 7], trunkR: 0.24, crown: [5.6, 2.6, 5.6], palette: Object.freeze([0x5cb43a, 0x6abf44, 0x78c84e]) }),
   saga: Object.freeze({ trunkH: [4.25, 5], trunkR: 0.24, crown: [3.4, 2.9, 3.4], palette: Object.freeze([0x8cb85a, 0x98c266, 0x7fae4f]) }),
   sawit: Object.freeze({ trunkH: [4.5, 7], trunkR: 0.32, crownScale: 1.4, palette: Object.freeze([0x3f8f3a, 0x357f35, 0x4a9a3e]) }),
   // Hutan kampus bergaya Street View (region UKM blok biru): batang ramping, tajuk lebar bertingkat, hijau tua.
@@ -98,28 +98,59 @@ const CROWN_WIND = Object.freeze({ weightMode: 'height', heightMin: -1, heightMa
 const SAWIT_WIND = Object.freeze({ weightMode: 'height', heightMin: 0, heightMax: 0.7, weightMin: 0.2, amplitude: 0.6 });
 
 /**
- * Gumpalan tajuk satuan [x, y, z, r]: pusat + cincin 4 gumpalan + puncak. Lebar ±1,8, y −0,62..0,72 (rentang CROWN_WIND).
- * Dasar gumpalan pusat ≤ −0,6: di situlah puncak batang (vegetationInstances menaruh tajuk di th + 0,6·cy), jadi tidak melayang.
+ * Lobus tajuk satuan [x, y, z, r]: pusat + cincin 5 lobus menonjol + puncak. Lebar ±1,05, y −0,62..0,76 (rentang CROWN_WIND).
+ * Dasar lobus pusat ≤ −0,6: di situlah puncak batang (vegetationInstances menaruh tajuk di th + 0,6·cy), jadi tidak melayang.
  */
-const CROWN_LUMPS = Object.freeze([
-  [0, -0.12, 0, 0.56], [0.5, -0.2, 0.08, 0.42], [-0.12, -0.26, 0.5, 0.4], [-0.5, -0.1, -0.14, 0.44], [0.1, -0.18, -0.5, 0.38], [0.06, 0.4, 0.04, 0.36],
+const CROWN_LOBES = Object.freeze([
+  [0, -0.08, 0, 0.6],
+  ...[0, 1, 2, 3, 4].map((k) => {
+    const a = (k / 5) * Math.PI * 2 + 0.17;
+    return [Math.cos(a) * 0.6, k % 2 ? -0.02 : -0.2, Math.sin(a) * 0.6, k % 2 ? 0.4 : 0.44];
+  }),
+  [0.08, 0.38, -0.05, 0.42],
 ]);
+/** Batas segitiga tajuk kampus (dulu 180 bersegi; kini lobus halus). */
+export const CROWN_TRI_BUDGET = 300;
 
 /**
- * Tajuk bergerombol low poly (rujukan city-builder): ikosahedron bersegi datar (pusat detail 1, lainnya detail 0), satu
- * geometri gabungan (180 segitiga; dulu 240; tetap 1 draw call per sel). Menggantikan 3 bola halus yang terbaca sebagai satu elipsoid licin.
+ * Tajuk membulat berlapis (B2, menggantikan ikosahedron bersegi F2): 7 bola low poly (pusat 8×6, lainnya 6×4) digabung,
+ * normal = campuran normal lobus + arah radial dari pusat tajuk (bayangan lembut menyatu, bukan segi datar), warna simpul
+ * = gradasi gelap-bawah → terang-atas + variasi kecil per lobus (dikalikan warna instans). 296 segitiga, 1 draw call per sel.
  */
 export function clusterCrownGeometry() {
-  const lumps = CROWN_LUMPS.map(([x, y, z, r], i) => new IcosahedronGeometry(r, i === 0 ? 1 : 0).scale(1, 0.9, 1).translate(x, y, z));
-  const merged = mergeGeometries(lumps, false);
-  lumps.forEach((g) => g.dispose());
-  merged.computeVertexNormals(); // non-indexed: normal per segitiga = bersegi datar
+  const lobes = CROWN_LOBES.map(([x, y, z, r], i) => {
+    const g = i === 0 ? new SphereGeometry(r, 8, 6) : new SphereGeometry(r, 6, 4);
+    g.rotateY(i * 1.3).scale(1, 0.9, 1);
+    g.translate(x, y, z);
+    const pos = g.getAttribute('position');
+    const nrm = g.getAttribute('normal');
+    const col = new Float32Array(pos.count * 3);
+    const lobeTint = 1 + (((i * 37) % 7) / 6 - 0.5) * 0.12; // ±6% per lobus
+    const v = new Vector3();
+    const rad = new Vector3();
+    for (let k = 0; k < pos.count; k += 1) {
+      const py = pos.getY(k);
+      rad.set(pos.getX(k), py + 0.05, pos.getZ(k)).normalize();
+      v.set(nrm.getX(k), nrm.getY(k), nrm.getZ(k)).multiplyScalar(0.45).addScaledVector(rad, 0.55).normalize();
+      nrm.setXYZ(k, v.x, v.y, v.z);
+      const t = Math.min(1, Math.max(0, (py + 0.62) / 1.38));
+      const shade = (0.6 + 0.5 * t ** 0.85) * lobeTint;
+      col[k * 3] = shade * 0.97;
+      col[k * 3 + 1] = shade;
+      col[k * 3 + 2] = shade * (0.9 + 0.1 * t); // bawah sedikit lebih hangat-gelap, puncak netral
+    }
+    g.setAttribute('color', new Float32BufferAttribute(col, 3));
+    g.deleteAttribute('uv');
+    return g;
+  });
+  const merged = mergeGeometries(lobes, false);
+  lobes.forEach((g) => g.dispose());
   return merged;
 }
 
 function createKit() {
   const trunkMat = new MeshLambertMaterial({ color: 0x6b4a34 });
-  const crownMat = applyWind(new MeshLambertMaterial({ color: 0xffffff }), CROWN_WIND);
+  const crownMat = applyWind(new MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), CROWN_WIND); // gradasi tajuk × warna instans
   const sawitMat = applyWind(new MeshLambertMaterial({ color: 0xffffff, side: DoubleSide }), SAWIT_WIND);
   sawitMat.shadowSide = DoubleSide;
   const sawitDepth = createWindDepthMaterial(SAWIT_WIND);

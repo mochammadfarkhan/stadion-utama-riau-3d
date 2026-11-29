@@ -13,7 +13,7 @@ import { loadPbr } from '../textures/pbr.js';
 import { TERRAIN_LAYERS, TILE_M, tierForQuality } from '../textures/pbrCore.js';
 
 const DRY_TINT = Object.freeze([1.0, 0.86, 0.6]); // geser pasir -> tanah laterit Pekanbaru [INFERENSI visual]
-const MOIST_TINT = Object.freeze([3.6, 2.9, 1.55]);   // serasah gelap -> cokelat-oranye hangat (pengali LINEAR; grading kartun menggeser bayangan ke biru, jadi condong hangat)
+const MOIST_TINT = Object.freeze([2.9, 2.5, 1.6]);    // serasah gelap -> cokelat hangat redup (pengali LINEAR; B2: dulu 3.6/2.9/1.55 = noda merah-oranye)
 const GRAVEL_TINT = Object.freeze([0.66, 0.62, 0.55]); // kerikil putih bersih -> abu-krem
 /** Pengali linear albedo rumput (dan lumut): Grass004 mentah #616d31 zaitun kusam -> hijau cerah ±#5fae45 (rujukan city-builder). */
 export const GRASS_TINT = Object.freeze([1.0, 2.6, 1.8]);
@@ -119,9 +119,8 @@ vec2 tsDy = dFdy(tsXZ) * tsMip;
 vec4 tsSp = vSplat / max(vSplat.x + vSplat.y + vSplat.z + vSplat.w, 1e-4);
 float tsMid = tsVN(tsXZ / 11.0 + 17.0);
 float tsFine = tsVN(tsXZ / 2.7 + 41.0);
-float tsBlot = tsMid * 0.65 + tsFine * 0.35;
 float tsFDry = (1.0 - uMoistBias) * smoothstep(0.25, 0.75, tsVN(tsXZ / 23.0 + 5.0));
-float tsBare = smoothstep(0.58, 0.72, tsBlot) * uPatch;
+float tsBare = smoothstep(0.7, 0.86, tsVN(tsXZ / 4.5 + 29.0) * 0.6 + tsFine * 0.4) * uPatch * 0.8; // B2: bekas injakan kecil 2-4 m (dulu noda 11 m)
 float tsWet = tsSp.z;
 float tsMossAmt = 0.0;
 #ifdef TS_MOSS
@@ -175,6 +174,8 @@ float tsHue = tsVN(tsXZ / 41.0 + 5.0) - 0.5;
 tsCol *= 1.0 + (tsMacro - 0.5) * 0.24 + (tsMid - 0.5) * 0.18 + (tsFine - 0.5) * 0.16; // makro 37-53 m + mid 11 m + halus 2,7 m (tekstur jauh sudah rata)
 float tsGrassy = (fG + fO * 0.5) / fS;
 tsCol *= mix(vec3(1.0), vec3(1.0 + tsHue * 0.28, 1.0 + tsHue * 0.06, 1.0 - tsHue * 0.45), tsGrassy);
+float tsTone = smoothstep(0.42, 0.58, tsVN(tsXZ / 6.0 + 61.0)); // B2: rumput dua nada (rumpun 6 m)
+tsCol *= mix(vec3(1.0), mix(vec3(0.86, 0.9, 0.88), vec3(1.06, 1.05, 0.94), tsTone), tsGrassy);
 float tsWetK = smoothstep(0.15, 0.7, tsWet);
 tsCol *= mix(1.0, 0.6, tsWetK);
 tsCol = mix(tsCol, uKota * (0.92 + 0.16 * tsMacro), tsSp.w);

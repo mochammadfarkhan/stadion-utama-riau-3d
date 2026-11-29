@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ANGLED_SHADOW_EXTENT, ATMOSPHERE, AUTO_QUALITY, GRADING, KARTUN_SHADOW_EXTENT, LOWPOLY_EXCLUDE, LOWPOLY_SAVINGS, STYLES,
+  ANGLED_SHADOW_EXTENT, ATMOSPHERE, AUTO_QUALITY, GRADING, KARTUN_SHADOW_EXTENT, LOWPOLY_EXCLUDE, LOWPOLY_SAVINGS, NIGHT_DESAT, STYLES,
 } from '../config/lowpoly.js';
 import { createAutoQuality, effectsAtLevel, leafCardsAtLevel, stepAutoQuality } from './autoQuality.js';
 import { createContactShadows } from './contactShadows.js';
@@ -16,6 +16,18 @@ installFogScatter(ATMOSPHERE.scatterPower); // sebelum material pertama dikompil
 
 const SCAN_INTERVAL = 1.5; // detik antar penelusuran material baru (region/distrik/model yang dimuat kemudian)
 const SHADOW_SIZES = Object.freeze({ mati: 0, rendah: 1024, sedang: 2048, tinggi: 4096 });
+
+/**
+ * Pengali saturasi grading per jam (murni): siang 1; malam (ambient gaya ditinggikan, hemiMul ≥ NIGHT_DESAT.from) diredam
+ * sampai 1 − NIGHT_DESAT.amount, supaya rumput malam tidak hijau-hitam jenuh seperti plastik.
+ * @param {{hemiMul?: number}} L hasil lightByHour
+ */
+export function nightSaturation(L) {
+  const h = L?.hemiMul;
+  if (!Number.isFinite(h)) return 1;
+  const t = Math.min(1, Math.max(0, (h - NIGHT_DESAT.from) / (NIGHT_DESAT.to - NIGHT_DESAT.from)));
+  return 1 - NIGHT_DESAT.amount * t;
+}
 
 /** Nama material masuk daftar kecuali (kaca, air, langit, ...)? */
 export function isExcludedName(name, list = LOWPOLY_EXCLUDE) {
@@ -111,10 +123,13 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
     if (!cfg) { app.setGrading?.(null); return; }
     const k = Number(store.get('graphics.gradingStrength') ?? 1);
     const L = lightByHour(time?.hour ?? 12);
-    const key = `${style}|${k}|${Math.round(L.split * 200)}`;
+    const ns = nightSaturation(L);
+    const key = `${style}|${k}|${Math.round(L.split * 200)}|${Math.round(ns * 100)}`;
     if (!force && key === gradeKey) return;
     gradeKey = key;
-    app.setGrading?.(gradingParams(cfg, L.split, k));
+    const g = gradingParams(cfg, L.split, k);
+    g.saturation *= ns;
+    app.setGrading?.(g);
   };
 
   /** Bloom/tilt-shift = (diminta pengguna) DAN (gaya bukan asli) DAN (level auto-turun mengizinkan). */

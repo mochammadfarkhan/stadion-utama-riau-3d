@@ -211,7 +211,7 @@ export const GRASS = Object.freeze({
   colorTip: 0x9fcb5c,      // ujung (lebih terang, selaras grassStripe)
   tintVariance: 0.12,      // variasi warna per rumpun (±)
   envAmbient: 0.9,         // perkiraan kontribusi env map pada rumput (setara LDR)
-  lightPad: 0.08,          // radiansi minimum agar tidak hitam pekat saat malam
+  lightPad: 0.03,          // radiansi minimum agar tidak hitam pekat saat malam (B2: dulu 0.08 = helai lebih terang dari tanah, seperti plastik)
 });
 
 /**

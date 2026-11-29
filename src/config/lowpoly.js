@@ -22,14 +22,16 @@ export const KARTUN_SHADOW_EXTENT = 100;
 /**
  * Color grading akhir (gaya kartun & facet). `satKnee`/`satCeil`: pembatas saturasi (HSV, ruang linear): saturasi di atas
  * `satKnee` dikompres halus menuju `satCeil` agar biru jenuh (atap sekre, kaca) tidak meledak.
- * Split-toning: sorotan #FFE2B8, bayangan #5A7BA8; kekuatan dasar x kekuatan per jam (LIGHT_BY_HOUR.split) x pengaturan.
+ * B2 2026-11-29: kontras berporos 0,18 linear dengan clamp menghancurkan kanal tergelap di bayangan (rumput teduh jadi biru
+ * jenuh s 0,94; tanpa grading s 0,45) → kontras 1,1 → 1,03 dan saturasi 1,22 → 1,15.
+ * Split-toning: sorotan #FFE2B8, bayangan #8A7F96 (B2: ungu-hangat netral; dulu #5A7BA8 biru jenuh); kekuatan dasar x kekuatan per jam (LIGHT_BY_HOUR.split) x pengaturan.
  */
 export const GRADING = Object.freeze({
   kartun: Object.freeze({
-    saturation: 1.22, contrast: 1.1, highlight: 0xffe2b8, shadow: 0x5a7ba8, strength: 0.4, satKnee: 0.7, satCeil: 0.95, vignette: 0.1,
+    saturation: 1.15, contrast: 1.03, highlight: 0xffe2b8, shadow: 0x8a7f96, strength: 0.4, satKnee: 0.7, satCeil: 0.95, vignette: 0.1,
   }),
   facet: Object.freeze({
-    saturation: 1.22, contrast: 1.12, highlight: 0xffe2b8, shadow: 0x5a7ba8, strength: 0.4, satKnee: 0.7, satCeil: 0.95, vignette: 0.1,
+    saturation: 1.15, contrast: 1.04, highlight: 0xffe2b8, shadow: 0x8a7f96, strength: 0.4, satKnee: 0.7, satCeil: 0.95, vignette: 0.1,
   }),
 });
 
@@ -54,14 +56,17 @@ export const LIGHT_BY_HOUR = Object.freeze([
   { hour: 0, sunColor: 0x8fa6e6, sunMul: 2.4, hemiSky: 0x5a78c0, hemiGround: 0x38426a, hemiMul: 3.6, fogColor: 0x070d1f, expMul: 0.95, split: 0.45, haze: 0.1 },
   { hour: 5, sunColor: 0xb9b0f0, sunMul: 2.2, hemiSky: 0x7488c8, hemiGround: 0x4a4a68, hemiMul: 2.6, fogColor: 0x2a3560, expMul: 1.1, split: 0.5, haze: 0.3 },
   { hour: 6.5, sunColor: 0xffc890, sunMul: 1.3, hemiSky: 0xa0b4e0, hemiGround: 0xe8c898, hemiMul: 1.5, fogColor: 0xf0c8a4, expMul: 1.05, split: 0.6, haze: 0.8 },
-  { hour: 7.5, sunColor: 0xffd9a0, sunMul: 1.45, hemiSky: 0xa8c4ee, hemiGround: 0xf0cf9a, hemiMul: 0.8, fogColor: 0xf3dcc0, expMul: 1.05, split: 0.5, haze: 0.35 },
-  { hour: 12, sunColor: 0xfff4e6, sunMul: 1.3, hemiSky: 0x9cc8ff, hemiGround: 0xe0d4a8, hemiMul: 0.75, fogColor: 0xbcdaf6, expMul: 1.05, split: 0.3, haze: 0.15 },
-  { hour: 16, sunColor: 0xffcf8a, sunMul: 1.5, hemiSky: 0xa4bce8, hemiGround: 0xf0c488, hemiMul: 0.75, fogColor: 0xf6d3a2, expMul: 1.05, split: 0.7, haze: 0.5 },
+  { hour: 7.5, sunColor: 0xffd9a0, sunMul: 1.45, hemiSky: 0xc8c4d8, hemiGround: 0xf0cf9a, hemiMul: 0.8, fogColor: 0xf3dcc0, expMul: 1.05, split: 0.5, haze: 0.35 },
+  { hour: 12, sunColor: 0xfff4e6, sunMul: 1.3, hemiSky: 0xc6c2d6, hemiGround: 0xe0d4a8, hemiMul: 0.75, fogColor: 0xbcdaf6, expMul: 1.05, split: 0.3, haze: 0.15 },
+  { hour: 16, sunColor: 0xffcf8a, sunMul: 1.5, hemiSky: 0xc8bcd4, hemiGround: 0xf0c488, hemiMul: 0.75, fogColor: 0xf6d3a2, expMul: 1.05, split: 0.7, haze: 0.5 },
   { hour: 17.5, sunColor: 0xff9d55, sunMul: 1.5, hemiSky: 0x9a8cc4, hemiGround: 0xd8946a, hemiMul: 1.0, fogColor: 0xf0a878, expMul: 1.05, split: 0.85, haze: 0.7 },
   { hour: 18.5, sunColor: 0xff7a50, sunMul: 1.5, hemiSky: 0x7280c4, hemiGround: 0x8a5a70, hemiMul: 1.8, fogColor: 0xc87a8a, expMul: 1.2, split: 0.8, haze: 0.8 },
   { hour: 19.5, sunColor: 0x7f92d6, sunMul: 2.2, hemiSky: 0x5068b0, hemiGround: 0x30365a, hemiMul: 2.5, fogColor: 0x1a2650, expMul: 1.1, split: 0.5, haze: 0.3 },
   { hour: 21, sunColor: 0x8fa6e6, sunMul: 2.4, hemiSky: 0x5a78c0, hemiGround: 0x38426a, hemiMul: 3.6, fogColor: 0x0a1226, expMul: 0.98, split: 0.45, haze: 0.1 },
 ]);
+
+/** Peredam saturasi malam (styleManager.nightSaturation): hemiMul from → to = 0 → amount. */
+export const NIGHT_DESAT = Object.freeze({ from: 1.9, to: 3.6, amount: 0.32 });
 
 /** Bloom halus: setengah resolusi, ambang tinggi (luma HDR linear) -> hanya matahari, kaca, air, lampu. */
 export const BLOOM = Object.freeze({ threshold: 1.25, knee: 0.5, intensity: 0.32, scale: 0.5, radius: 1.0 });
