@@ -42,8 +42,10 @@ Aturan dipaksa oleh `eslint.config.js` (`no-restricted-imports`). Urutan kira-ki
    distrik UNRI (`mountDistrict`) → entitas → waktu/cuaca → cerita → HUD/minimap.
 3. Tiap modul mendaftar ke loop lewat `app.addSystem({ id, phase, update(dt, ctx) })`.
 4. `regionManager.update(focus)` tiap frame memasang/melepas region streaming.
-5. Sepeda dibuat di titik stadion (latar menu orbit stadion). Saat Mulai: tempat tersimpan dipulihkan, atau bila tidak ada,
-   `travel.goTo(START_POINT)` (`config/startPoint.js`) membawa pemain ke depan pintu sekre ERC lewat layar perjalanan (R03).
+5. Sepeda dibuat di titik stadion (latar menu orbit stadion). Saat Mulai/Lanjutkan: SELALU `travel.goTo(START_POINT)`
+   (`config/startPoint.js`, `app/session.js` `startAtSekre`) ke depan pintu sekre ERC lewat layar perjalanan; kemajuan tetap.
+   Tempat tersimpan hanya dipulihkan bila distrik UNRI gagal. Kursor selalu terlihat: melihat = seret mouse di kanvas
+   (`core/lookDrag.js`); pointer lock hanya bila setelan `camera.kunciKursor` (mode lama).
 
 ## Loop per frame
 
@@ -94,11 +96,20 @@ Aturan praktis untuk sistem baru:
    menunjukkan parsing jadi dominan.
 4. **Distrik UNRI dipasang penuh saat boot**, bukan streaming seperti region → waktu muat awal.
 5. **Belum ada satu tempat untuk keputusan desain** — tersebar di 18 plan + 6 spec. Pakai log di bawah.
+6. **Bentuk masih kasar (2026-11-29)** — pohon tile kota (`city/tileDetail.js`, 66 segitiga) dan `ukm-pohon` (`regions/unri-lembaga/ukmTrees.js`) masih gumpalan bersegi;
+   NPC sekre berwajah kosong (model karakter); bayangan siang masih sedikit kebiruan karena env map langit; zoom dekat Kota nyaris tak berubah
+   (kota-jauh berubah, kota-dekat hanya parkir). Alat cek render: bila bahan ber-cahaya tampak "putih pudar", cari `GL_INVALID_OPERATION` di konsol dulu
+   sebelum menyetel shader/cahaya (harness `openSim` hanya menangkap `console.error`, bukan warning).
 
 ## Log keputusan (tambah 1 baris per keputusan, terbaru di atas)
 
 | Tanggal | Keputusan | Alasan / rujukan |
 |---|---|---|
+| 2026-11-29 | **Akar "shader sekre selalu gagal"**: lampu `castShadow` dengan `shadow.map` masih null (`autoUpdate=false` sejak awal, atau peta dibuang saat ganti kualitas bayangan) membuat three r186 mengikat DepthTexture kosong tanpa `compareFunction` ke `sampler2DShadow` larik → `GL_INVALID_OPERATION`, SEMUA draw bahan ber-cahaya dibuang (interior putih pudar/hitam; di luar satu frame rusak tiap ganti kualitas). Aturan: lampu castShadow wajib dirender sekali (`shadow.needsUpdate = true`) sebelum dipakai; `App.#shadowMapMissing` memaksa shadow pass bila ada peta null. Angka cahaya sekre disetel ulang (TL 9 → 1,1; LED 16 → 3, redup sore 0,85 → 0,65) | bisect pass satu per satu + TRACE `getError` per draw; `interiors/sekre/lighting.js`, `core/App.js`, `tests/sekreLighting.test.js` |
+| 2026-11-29 | HUD berbasis wadah: `#hud-left`, `#hud-top-center`, `#hud-bottom`, `#action-dock` + variabel `--hud-*` di `hud.css` (tanpa koordinat tetap per elemen, angka ajaib `has-hotbar` dihapus); panel modal (tas, toko, jurnal, pindah) menyembunyikan HUD lain lewat `:has`. Tombol interaksi lewat UI: `ui/ActionDock.js` + `ui/actionDockModel.js` + `app/actionDock.js` (aksi E besar + Tas/Jurnal/Kendaraan/Kamera/Pindah/Kota/Benih/Keluar; klik = `input.press(kode)`, `HUD.setPrompt` tetap satu-satunya pintu prompt; sistem `actionDock` ada di `KEEP_INSIDE`). Alat ukur `tools/shots/uiTumpang.mjs`: irisan elemen HUD 75 → 0 | permintaan user (UI tumpang tindih dengan inventory, tombol interaksi lewat UI) |
+| 2026-11-29 | Grafis Kota: guna lahan peta tanah jauh di klien (`city/farGround.js`: kota abu-krem + garis jalan aspal, air biru-toska, bercak vegetasi; tanpa bake ulang, memudar bila kamera < ±1,8 km); grading Kota bayangan ungu netral `0x7b7290` (dulu biru `0x46679a`); kolam cahaya PJU disembunyikan di mode Kota; parkir tile `#a6a59f` | bidikan sebelum/sesudah `kritik.mjs --hanya kota`: hierarki kota/pinggiran/sungai terbaca di zoom jauh; di zoom dekat yang berubah hanya parkir dan warna bayangan |
+| 2026-11-29 | Grafis tingkat jalan: tajuk kampus 7 lobus halus bergradasi (`clusterCrownGeometry` 180 → 296 segitiga), grading kartun/facet kontras 1,1 → 1,03, saturasi 1,22 → 1,15, nada bayangan `#8A7F96`, saturasi malam diredam (`nightSaturation`), noda serasah splat 11 m → bekas injakan 2–4 m + rumput dua nada. Akar bayangan kebiruan: kontras berporos 0,18 dengan clamp di `gradingShader` + env map langit mendominasi isi bayangan (tanpa env, v dinding teduh 0,50 → 0,16). Kabut-udara tingkat jalan dicoba, tak terlihat di bidikan, dibuang | bidikan sebelum/sesudah `kritik.mjs --hanya jalan` |
+| 2026-11-29 | Kursor selalu terlihat: melihat = seret mouse (kiri/kanan) yang dimulai di kanvas (`core/lookDrag.js`, dipakai CameraRig + InteriorCameraRig); pointer lock hanya lewat setelan `camera.kunciKursor` (mode lama). Mulai/Lanjutkan selalu dari sekre ERC (kemajuan tetap) | permintaan user ("always kelihatan cursornya", "selalu start dari sekre") |
 | 2026-11-22 | Mode Kota: jaringan jalur layang MRT & LRT Pekanbaru (`city/transitData.js`, `city/transitLines.js`) dengan stasiun interchange Living World / SKA, ±5 draw call gabungan/instanced, aktif saat pratinjau K | permintaan user ("mrt line stop di living world") |
 | 2026-11-15 | Sekre: model realistis CC0 Poly Haven (`HQ_ASET`, `tools/sekrehq/build.mjs`) + sorot sore ber-cookie hanya di preset Tinggi; Rendah tetap low poly | permintaan user (rujukan foto meja bersinar sore); laptop iGPU tetap di Rendah |
 | 2026-11-14 | Rampingkan berkas gemuk tanpa ubah perilaku: `main.js` → `app/*`, perabot sekre satu model satu berkas, ESLint `max-lines` 400 (peringatan) | permintaan user: kode dirapikan dulu sebelum kartu R01–R25 dikerjakan model kecil; enam kartu menyentuh `main.js` |
