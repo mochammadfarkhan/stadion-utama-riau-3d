@@ -13,7 +13,7 @@ export const PLAYER_OUTFIT = Object.freeze({
   skin: 0xc68642, shirt: 0x1abc9c, pants: 0x2b2b44, hair: 'buzz', hairColor: 0x1a1210, hat: null, height: 1.7, shoes: 0xc68642,
 });
 /** Karakter Mixamo untuk pemain (id berkas; bila tak ada → pria pertama). */
-export const PLAYER_MIXAMO = 'james';
+export const PLAYER_MIXAMO = 'pria1';
 const IDLE_BELOW = 0.15; // m/s
 const RUN_ABOVE = 2.0;   // m/s
 

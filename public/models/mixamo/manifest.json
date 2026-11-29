@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "anim": "anim.glb",
+ "karakter": {
+  "hijab1": {
+   "g": "w",
+   "glb": "hijab1.glb",
+   "hijab": null,
+   "tris": 3006,
+   "tinggi": 1.704,
+   "pinggul": 0.965,
+   "bawaan": true
+  },
+  "hijab2": {
+   "g": "w",
+   "glb": "hijab2.glb",
+   "hijab": null,
+   "tris": 3264,
+   "tinggi": 1.705,
+   "pinggul": 0.951,
+   "bawaan": true
+  },
+  "pria1": {
+   "g": "p",
+   "glb": "pria1.glb",
+   "hijab": null,
+   "tris": 1552,
+   "tinggi": 1.821,
+   "pinggul": 1.028
+  },
+  "pria2": {
+   "g": "p",
+   "glb": "pria2.glb",
+   "hijab": null,
+   "tris": 1892,
+   "tinggi": 1.746,
+   "pinggul": 0.964
+  }
+ },
+ "klip": {
+  "idle": {
+   "durasi": 9.9333,
+   "sumber": "Breathing Idle.fbx"
+  },
+  "drink": {
+   "durasi": 8.8667,
+   "sumber": "Drinking.fbx"
+  },
+  "guitar": {
+   "durasi": 4.7667,
+   "sumber": "Guitar Playing.fbx"
+  },
+  "lie": {
+   "durasi": 4.3333,
+   "sumber": "Laying.fbx"
+  },
+  "sitFloor": {
+   "durasi": 9.5667,
+   "sumber": "Sitting.fbx"
+  },
+  "sitChair": {
+   "durasi": 2.9667,
+   "sumber": "Sitting Idle.fbx"
+  },
+  "sitTalk": {
+   "durasi": 44.0667,
+   "sumber": "Sitting Talking.fbx"
+  },
+  "talk": {
+   "durasi": 10.2667,
+   "sumber": "Talking.fbx"
+  },
+  "typing": {
+   "durasi": 16.4667,
+   "sumber": "Typing.fbx"
+  },
+  "run": {
+   "durasi": 0.8,
+   "sumber": "Unarmed Run Forward.fbx"
+  },
+  "walk": {
+   "durasi": 1.3667,
+   "sumber": "Unarmed Walk Forward.fbx"
+  },
+  "write": {
+   "durasi": 5.0,
+   "sumber": "Writing.fbx"
+  }
+ }
+}

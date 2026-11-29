@@ -101,7 +101,10 @@ ROLE = {'breathingidle': 'idle', 'unarmedwalkforward': 'walk', 'unarmedrunforwar
         'drinking': 'drink', 'guitarplaying': 'guitar', 'laying': 'lie', 'sittingtalking': 'sitTalk',
         'writing': 'write'}
 GENDER = {**{k: 'p' for k in ('james', 'remy', 'aj', 'abe', 'leonard', 'romero', 'racer')},
-          **{k: 'w' for k in ('louise', 'megan', 'kate', 'amy', 'claire', 'olivia', 'kaya', 'jolleen')}}
+          **{k: 'w' for k in ('louise', 'megan', 'kate', 'amy', 'claire', 'olivia', 'kaya', 'jolleen')},
+          # karakter KITA yang diunggah ke Mixamo (auto-rig; assets-src/blender/karakter/tpose_export.py)
+          'pria1': 'p', 'pria2': 'p', 'hijab1': 'w', 'hijab2': 'w'}
+BAWAAN = ('hijab1', 'hijab2')  # sudah berhijab dari sananya: tanpa varian hijab, manifest "bawaan": true
 ALPHA_HINT = re.compile(r'hair|lash|brow', re.I)
 SMALL_MESH = 300   # mesh di bawah ini (mata, bulu mata, alis) tidak di-decimate
 FPS = 30
@@ -1567,7 +1570,9 @@ def build(argv=None):
                 line = (f"{cid}: g={g} tris {r['src_tris']}→{r['tris']} tinggi={r['tinggi']:.3f} "
                         f"pinggul={r['pinggul']:.3f} sel={r['cells']} alpha={'MASK' if r['alpha'] else 'OPAQUE'} "
                         f"{r['kb']:.0f} KB")
-                if g == 'w' and args.hijab == 'auto':
+                if cid in BAWAAN:
+                    entry['bawaan'] = True
+                elif g == 'w' and args.hijab == 'auto':
                     if hmod is None:
                         warn(f'{cid}: mixamo_hijab.py belum ada / tanpa add_hijab → varian hijab dilewati')
                     else:

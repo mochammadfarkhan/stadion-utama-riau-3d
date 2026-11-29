@@ -17,8 +17,8 @@ import { loopTime } from './Orang.js';
 
 export const MIXAMO_DIR = 'models/mixamo/';
 export const MIXAMO_ROLES = Object.freeze(['idle', 'walk', 'run', 'sitChair', 'sitFloor', 'typing', 'talk', 'drink', 'guitar', 'lie', 'sitTalk', 'write']);
-/** Laju gerak nominal klip "In Place" (m/s) untuk menyamakan langkah dengan laju pemain [INFERENSI; setel dari bidikan]. */
-export const MIXAMO_SPEED = Object.freeze({ walk: 1.4, run: 4 });
+/** Laju gerak nominal klip "In Place" (m/s) untuk menyamakan langkah dengan laju pemain terukur dari ayunan kaki klip pria1 (tumpu 0,79/2,27; panjang langkah 0,98/1,75) lalu dibulatkan [INFERENSI]. */
+export const MIXAMO_SPEED = Object.freeze({ walk: 0.9, run: 2 });
 const CROSSFADE_S = 0.25;
 /** Jangkar properti: nama bagian → tulang Mixamo (tanpa awalan). Jangkar berorientasi searah badan (lihat makeAnchor). */
 const ANCHOR_BONES = Object.freeze({
@@ -182,6 +182,8 @@ export function createMixamoFactory({ manifest, karakter, anim }) {
     /** Id karakter (urut abjad), disaring menurut jenis kelamin 'p'|'w' bila diberikan. */
     ids: (g = null) => ids.filter((id) => !g || manifest.karakter[id].g === g),
     has: (id) => ids.includes(id),
+    /** Karakter wanita yang sudah berhijab dari sananya (tanpa varian hijab; warna tidak diganti). */
+    hijabBawaan: (id) => manifest.karakter[id]?.bawaan === true,
     hasHijab: (id) => Boolean(manifest.karakter[id]?.hijab && karakter[`${id}-hijab`]),
     clips: rawClips,
     hasRole: (role) => rawClips.has(role),

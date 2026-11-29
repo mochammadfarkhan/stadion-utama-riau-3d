@@ -72,7 +72,7 @@ function humanoidActor(def) {
 function mixamoActor(factory, def, index, counts) {
   const wanita = def.hijab != null;
   const g = wanita ? 'w' : 'p';
-  const ids = factory.ids(g).filter((id) => !wanita || factory.hasHijab(id));
+  const ids = factory.ids(g).filter((id) => !wanita || factory.hasHijab(id) || factory.hijabBawaan(id));
   const id = pickMixamoId(ids, counts[g]);
   if (!id) return null;
   const rng = makeRng(def.seed);
