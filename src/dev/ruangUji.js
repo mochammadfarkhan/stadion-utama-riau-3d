@@ -7,6 +7,9 @@
  *   mixamo=<id>[&hijab=<hex>]                mis. james / louise&hijab=8e44ad (karakter Mixamo, src/entities/Mixamo.js);
  *     mixamoDir=<folder>                      folder aset (default models/mixamo/; fixture: models/_fixture/mixamo/)
  *     pose=<poseId>                           pose NPC sekre (sitCrossLegged, drinkCup, …) → klip menurut POSE_ROLES
+ *     axes=1                                  sumbu tiap jangkar properti (X merah, Y hijau, Z biru)
+ *     prop=cup|marker|guitar                  pasang properti sekre di jangkarnya (MIXAMO_HOLD; timpa: holdPos=x,y,z holdRot=rx,ry,rz)
+ *     t=<detik>                               bekukan klip pada waktu itu; follow=<jangkar> (handR, hips, …) &dist=<m>: kamera menempel
  *   anim=<klip>                              klip pack (jalan-p, diam-w, …) / peran Mixamo (idle, walk, sitChair, …) / klip bawaan GLB; kosong = pose bind
  *   palet=<baju>-<kulit>                     mis. biru-sawo
  *   cam=depan|samping|belakang|34|atas|dekat  putar=1 (model berputar)  tulang=1 (SkeletonHelper)
@@ -20,6 +23,9 @@ import {
   ORANG_KARAKTER, ORANG_BAJU, ORANG_KULIT, loadOrangAssets, createOrangFactory, playOrang,
 } from '../entities/Orang.js';
 import { MIXAMO_DIR, POSE_ROLES, loadMixamoAssets, createMixamoFactory, resolvePoseRole } from '../entities/Mixamo.js';
+import { MIXAMO_HOLD } from '../interiors/sekre/data.js';
+import { PI, cyl, piece } from '../interiors/sekre/perabot/bentuk.js';
+import { buildGitar } from '../interiors/sekre/perabot/gitar.js';
 
 const params = new URLSearchParams(window.location.search);
 const state = {
@@ -28,6 +34,13 @@ const state = {
   hijab: params.get('hijab') ?? '',
   mixamoDir: params.get('mixamoDir') ?? MIXAMO_DIR,
   pose: params.get('pose') ?? '',
+  axes: params.get('axes') === '1',
+  prop: params.get('prop') ?? '',
+  holdPos: params.get('holdPos') ?? '',
+  holdRot: params.get('holdRot') ?? '',
+  t: params.has('t') ? Number(params.get('t')) : null,
+  follow: params.get('follow') ?? '',
+  dist: Number(params.get('dist')) || 0,
   orang: params.get('orang') ?? (params.get('model') || params.get('mixamo') ? '' : 'kasual-pria-g'),
   anim: params.get('anim') ?? 'diam-p',
   palet: params.get('palet') ?? 'biru-sawo',
@@ -163,6 +176,13 @@ let orangAssets = null;
 let factory = null;
 let mixamoAssets = null;
 let mixamoFactory = null;
+const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+/** Salinan properti NPC sekre (furniture.js props.makeCup/makeMarker, perabot/gitar.js) untuk menyetel MIXAMO_HOLD. */
+const PROPS = {
+  cup: () => piece([cyl(0.035, 0.03, 0.09, '#ffffff', { y: -0.045 }), cyl(0.032, 0.032, 0.004, '#5d4037', { y: -0.01 })], propMat, 'gelas-npc', false),
+  marker: () => piece([cyl(0.008, 0.008, 0.12, '#1565c0', { rx: PI / 2 }), cyl(0.009, 0.009, 0.03, '#111111', { z: 0.06, rx: PI / 2 })], propMat, 'spidol-npc', false),
+  guitar: () => buildGitar({ kayuHalus: propMat }),
+};
 const stage = new THREE.Group();
 scene.add(stage);
 let active = { obj: null, h: null, mixer: null, helper: null, clips: [] };
@@ -202,6 +222,24 @@ async function load() {
     const hex = state.hijab ? Number.parseInt(state.hijab, 16) : null;
     const h = mixamoFactory.create(state.mixamo, { hijab: Number.isFinite(hex) ? hex : null });
     if (!h) throw new Error(`karakter Mixamo "${state.mixamo}" tidak ada (ada: ${mixamoFactory.ids().join(', ')})`);
+    if (state.axes) { // sumbu tiap jangkar properti (X merah, Y hijau, Z biru) untuk menyetel posisi gelas/spidol/gitar
+      for (const anchor of Object.values(h.parts)) {
+        const ax = new THREE.AxesHelper(0.15);
+        ax.material.depthTest = false;
+        ax.renderOrder = 999;
+        anchor.add(ax);
+      }
+    }
+    if (state.prop && PROPS[state.prop]) { // properti sekre di jangkar, seperti NPC sekre (npcs.js)
+      const hold = MIXAMO_HOLD[state.prop];
+      const num = (s, d) => (s ? s.split(',').map(Number) : d);
+      const pos = num(state.holdPos, hold.pos);
+      const rot = num(state.holdRot, hold.rot);
+      const o = PROPS[state.prop]();
+      o.position.fromArray(pos);
+      o.rotation.set(rot[0], rot[1], rot[2], 'XYZ');
+      (state.prop === 'guitar' ? h.parts.hips : h.parts.handR).add(o);
+    }
     stage.add(h.group);
     active = { obj: h.group, h, mixer: h.mixer, helper: null, clips: [...mixamoFactory.clips.keys()] };
   } else if (state.orang) {
@@ -257,13 +295,19 @@ function frame(box) {
   controls.update();
 }
 
+const followPos = new THREE.Vector3();
 function tick(dt) {
   if (active.h?.mixamo) {
     const h = active.h;
-    h.t = (h.t ?? 0) + dt;
+    h.t = state.t ?? ((h.t ?? 0) + dt);
     const role = state.pose ? resolvePoseRole(state.pose, (r) => h.has(r)) : (state.anim ? (h.has(state.anim) ? state.anim : 'idle') : null);
     if (role) h.play(role, h.t, dt);
     else h.skinned?.skeleton.pose();
+    if (state.follow && h.parts[state.follow]) { // kamera menempel pada jangkar (kalibrasi tangan/pinggul)
+      h.parts[state.follow].getWorldPosition(followPos);
+      controls.target.copy(followPos);
+      camera.position.copy(followPos).addScaledVector(new THREE.Vector3(...(CAMS[state.cam] ?? CAMS[34])).normalize(), state.dist || 0.8);
+    }
   } else if (active.h && state.anim) playOrang(active.h, factory.clips, state.anim, (active.h.t = (active.h.t ?? 0) + dt), dt);
   else if (active.h) active.h.skinned?.skeleton.pose();
   else active.mixer?.update(dt);
@@ -284,7 +328,7 @@ function sel(label, value, options, onChange) {
 }
 function syncUrl() {
   const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(state)) if (v !== '' && v !== false) p.set(k, v === true ? '1' : v);
+  for (const [k, v] of Object.entries(state)) if (v !== '' && v !== false && v !== null && v !== 0) p.set(k, v === true ? '1' : v);
   history.replaceState(null, '', `?${p}`);
 }
 function renderPanel() {
