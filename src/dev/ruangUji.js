@@ -278,6 +278,7 @@ async function load() {
     ukuran: size.toArray().map((v) => +v.toFixed(3)), min: box.min.toArray().map((v) => +v.toFixed(3)),
     segitiga: t.tris, mesh: t.meshes, klip: active.clips,
   };
+  window.__uji.actor = active.h ?? null; // akses skrip dev (mis. mengukur laju langkah klip)
   renderPanel();
   window.__uji.ready = true;
 }
