@@ -1505,6 +1505,325 @@ def b_masjid(spec):
     return fr, build
 
 
+def _lengkung(m, base, t, n, off, w, zb, zs, rise, col, arcseg=5):
+    """Panel lengkung RUNCING datar di dinding: base = (x, y) pusat bawah di muka dinding, t = arah sepanjang dinding,
+    n = normal luar (vektor satuan denah). Bawah di zb, kaki lengkung di zs, puncak di zs + rise."""
+    pts = [(-w / 2, zb), (w / 2, zb), (w / 2, zs)]
+    for k in range(1, arcseg):
+        u = 1 - 2 * k / arcseg
+        pts.append(((w / 2) * u, zs + rise * (1 - abs(u)) ** 0.6))
+    pts.append((-w / 2, zs))
+    bx, by = base[0] + n[0] * off, base[1] + n[1] * off
+    m.poly_out([(bx + t[0] * u, by + t[1] * u, z) for u, z in pts], (base[0] - n[0] * 3, base[1] - n[1] * 3, (zb + zs) / 2), col)
+
+
+def _revolve_busur(m, cx, cy, z0, profile, a0, a1, seg, col, col2=None):
+    """Seperti Mesh.revolve tetapi hanya busur sudut a0 → a1 (radian, a1 > a0), mis. kubah separuh mihrab."""
+    for j in range(len(profile) - 1):
+        (r0, d0), (r1, d1) = profile[j], profile[j + 1]
+        for i in range(seg):
+            b0, b1 = a0 + (a1 - a0) * i / seg, a0 + (a1 - a0) * (i + 1) / seg
+            c = col2 if (col2 and i % 2) else col
+            p00 = (cx + r0 * math.cos(b0), cy + r0 * math.sin(b0), z0 + d0)
+            p10 = (cx + r0 * math.cos(b1), cy + r0 * math.sin(b1), z0 + d0)
+            p11 = (cx + r1 * math.cos(b1), cy + r1 * math.sin(b1), z0 + d1)
+            p01 = (cx + r1 * math.cos(b0), cy + r1 * math.sin(b0), z0 + d1)
+            if r1 <= 1e-6:
+                m.poly([p00, p10, (cx, cy, z0 + d1)], c)
+            else:
+                m.poly([p00, p10, p11, p01], c)
+
+
+def _mustaka(m, x, y, z0, s, seg, col="#d8aa2e"):
+    m.revolve(x, y, z0, [(0.5 * s, 0), (0.35 * s, 0.5 * s), (0.6 * s, 0.9 * s), (0.2 * s, 2.0 * s), (0, 3.2 * s)], seg, col)
+
+
+def b_masjid_senapelan(spec):
+    """Masjid Raya Senapelan (Masjid Raya Pekanbaru), Jl. Senapelan. Fakta bersumber: masjid tertua Pekanbaru (1762), direvitalisasi
+    2009; ciri unik = enam tiang lama di tengah bangunan yang dijadikan bentuk menara. Jejak OSM way 1293729477.
+    Arah dari DATA: min_rect jejak bersumbu 158° (sumbu panjang ≈ barat-barat laut, sejajar kiblat azimut ±294°); tonjolan setengah
+    lingkaran di sisi WNW jejak (u ≈ 20…22) = MIHRAB; tonjolan bertingkat di sisi ESE (u −19,6 / −22) = serambi + portal. Jalan
+    tertiary (data-src/overture-kota/jalan.csv) lurus ±22 m di depan sisi ESE (u ≈ −37) → PINTU UTAMA = ESE (−u), kiblat = +u.
+    Bangunan tetangga (overture bangunan.csv): selasar/sayap masjid menempel di sisi selatan (+v) dan barat daya, rumah di
+    u −34…−22 v 15…24 (tenggara depan) dan u −4…6 v −26…−39 (timur laut) → menara azan di sudut depan UTARA (−v).
+    [INFERENSI] semua bentuk luar: batur 1,2 m, badan 35 × 32 m tinggi ±10 m berpilaster + ceruk lengkung runcing, parapet bermerlon
+    + pita hijau, serambi 5 lengkung + portal (pishtaq) 13 m berturret, kubah bawang hijau berusuk di tambur segi-12, 4 kubah
+    sudut, ENAM tiang-menara segi-6 mengitari kubah utama (tafsir bentuk dari fakta "enam tiang"), menara azan 34 m, mihrab
+    setengah segi-8 berkubah separuh. Pintu, palem, lampu taman, pot = potongan (src/city/parts.data.js)."""
+    fr = Frame([way(w) for w in spec["ways"]])
+    base = ccw(fr.pts(way(spec["ways"][0])))
+    rect = min_rect(base)
+    cx, cy, ang, L, W = rect
+    assert abs(math.degrees(ang) - 158.0) < 2.0, f"sumbu jejak berubah ({math.degrees(ang):.1f}°): periksa konstanta denah"
+    print(f"[masjid-raya-senapelan] frame: {{ cx: {cx:.3f}, cy: {cy:.3f}, ang: {ang:.4f}, L: {L:.3f}, W: {W:.3f} }}")
+    P = _rangka(rect, 1.0)                    # P(u, v, z): +u = kiblat (WNW), −u = depan (ESE), −v = utara-timur laut
+    c, s = math.cos(ang), math.sin(ang)
+    TU, TV = (c, s), (-s, c)                  # arah +u dan +v di denah
+    WALL, PIL, FRAME, DARK, ROOF = "#ece5d2", "#f7f1e1", "#c9b57a", "#2a3b3a", "#b8b1a2"
+    BATUR, STEP, GOLD = "#b9b09a", "#cfc7b2", "#d8aa2e"
+    GREEN, GREEN2 = spec["dome"], spec["dome2"]
+    # denah badan dari jejak (koordinat lokal min_rect): dinding depan u −15,3, dinding kiblat u 20, sisi v −17,7 … 14,1
+    UF, UB, VN, VS = -15.3, 20.0, -17.7, 14.1
+    VC = -1.85                                # poros tengah (tengah tonjolan serambi/portal dan mihrab di jejak)
+    UC = (UF + UB) / 2
+    Z0, ZR, ZP = 1.2, 10.5, 11.4              # lantai batur, atap datar, puncak parapet
+    US, SV0, SV1, ZS = -19.5, -13.85, 10.15, 7.4      # serambi: muka depan, sisi, atap
+    UP, PV0, PV1, ZPT = -21.5, -5.85, 2.15, 14.2      # portal (pishtaq)
+    UBT = -23.5                               # tepi depan batur
+    R = 0.28 * (VS - VN)                      # radius kubah utama
+    RD = 0.92 * R                             # tambur
+    ZD = ZR + 3.6                             # kaki kubah
+    RH = 1.6 * R                              # radius segi-6 tiang-menara
+    MU, MV = -18.2, -20.1                     # menara azan (sudut depan utara)
+    MIH = 2.4                                 # radius mihrab
+    print(f"[masjid-raya-senapelan] badan u {UF}..{UB} v {VN}..{VS}; poros v {VC}; kubah R {R:.2f} di (u {UC:.2f}); "
+          f"tiang segi-6 r {RH:.2f}; menara azan (u {MU}, v {MV}); portal muka u {UP}; batur depan u {UBT}")
+
+    def xy(u, v):
+        return P(u, v, 0)[:2]
+
+    def kotak(m, u0, u1, v0, v1, z0, z1, col, roof=True):
+        _kotak_p(m, P, u0, u1, v0, v1, z0, z1, col, roof=col if roof is True else roof)
+
+    def merlon(m, ua, va, ub, vb, z, step=1.8, w=0.8, t=0.4, h=0.6, col=PIL):
+        """Gerigi di atas parapet sepanjang garis (ua, va) → (ub, vb) yang sejajar sumbu u atau v (t = tebal ke dalam)."""
+        Ls = math.hypot(ub - ua, vb - va)
+        k = max(2, int(Ls / step))
+        for i in range(k):
+            f = (i + 0.5) / k
+            u, v = ua + (ub - ua) * f, va + (vb - va) * f
+            if abs(ub - ua) > abs(vb - va):
+                kotak(m, u - w / 2, u + w / 2, v - t / 2, v + t / 2, z, z + h, col)
+            else:
+                kotak(m, u - t / 2, u + t / 2, v - w / 2, v + w / 2, z, z + h, col)
+
+    def batur(m, lod):
+        e = 2.5
+        ring = [(UBT, SV0 - e), (UF - e, SV0 - e), (UF - e, VN - e), (UB + e, VN - e), (UB + e, VS + e), (UF - e, VS + e),
+                (UF - e, SV1 + e), (UBT, SV1 + e)]
+        m.extrude([xy(u, v) for u, v in ring], 0, Z0, BATUR, roof="#ddd6c4")
+        # tangga lebar di depan portal (anak tangga di bawah lantai batur, sisi = persegi per anak tangga)
+        n = 4 if lod == 0 else 2 if lod == 1 else 1
+        d, v0, v1 = 0.8 if lod == 0 else 1.6, VC - 6.0, VC + 6.0
+        if lod == 2:
+            d = 3.2
+        ref = P(UBT - n * d / 2, VC, 0.0)
+        for k in range(n):
+            t = Z0 * (n - k) / (n + 1)
+            ua, ub = UBT - k * d, UBT - (k + 1) * d
+            m.poly_out([P(ua, v0, t), P(ub, v0, t), P(ub, v1, t), P(ua, v1, t)], (ref[0], ref[1], -5), STEP)
+            m.poly_out([P(ub, v0, 0), P(ub, v1, 0), P(ub, v1, t), P(ub, v0, t)], ref, STEP)
+            for v in (v0, v1):
+                m.poly_out([P(ua, v, 0), P(ub, v, 0), P(ub, v, t), P(ua, v, t)], ref, STEP)
+
+    def badan(m, lod):
+        rect4 = [xy(UF, VN), xy(UB, VN), xy(UB, VS), xy(UF, VS)]
+        if lod == 2:
+            m.extrude(rect4, Z0, ZP, WALL, roof=ROOF)
+            return
+        m.extrude(rect4, Z0, ZP, WALL, bands=[(Z0, ZR - 0.7, WALL), (ZR - 0.7, ZR - 0.15, GREEN2), (ZR - 0.15, ZP, WALL)]
+                  if lod == 1 else None)
+        inner = _offset(ccw(rect4), -0.4)
+        oring = ccw(rect4)
+        for (a, b), (ai, bi) in zip(zip(oring, oring[1:] + oring[:1]), zip(inner, inner[1:] + inner[:1])):
+            m.poly([(bi[0], bi[1], ZR), (ai[0], ai[1], ZR), (ai[0], ai[1], ZP), (bi[0], bi[1], ZP)], WALL)
+            m.poly([(a[0], a[1], ZP), (b[0], b[1], ZP), (bi[0], bi[1], ZP), (ai[0], ai[1], ZP)], PIL)
+        m.top(inner, ZR, ROOF)
+        if lod == 1:   # lengkung = bidang warna gelap per sisi
+            for (u0, v0, u1, v1, nn) in ((UB, VN, UB, VS, (1, 0)), (UF, VN, UB, VN, (0, -1)), (UF, VS, UB, VS, (0, 1))):   # depan = serambi
+                Lw = math.hypot(u1 - u0, v1 - v0)
+                um, vm = (u0 + u1) / 2, (v0 + v1) / 2
+                n = (TU[0] * nn[0] + TV[0] * nn[1], TU[1] * nn[0] + TV[1] * nn[1])
+                t = (-n[1], n[0])
+                _lengkung(m, xy(um, vm), t, n, 0.06, Lw - 6.0, Z0 + 1.2, ZR - 2.6, 0.01, DARK, arcseg=2)
+            return
+        # LOD0: pita hijau menonjol di bawah parapet, merlon, pilaster + ceruk lengkung runcing tiap ±4 m
+        m.extrude(_offset(ccw(rect4), 0.15), ZR - 0.7, ZR - 0.15, GREEN2, roof=GREEN2)
+        sides = ((UF, VN, UF, VS, (-1, 0)), (UB, VN, UB, VS, (1, 0)), (UF, VN, UB, VN, (0, -1)), (UF, VS, UB, VS, (0, 1)))
+        for u0, v0, u1, v1, nn in sides:
+            merlon(m, u0 - nn[0] * 0.2, v0 - nn[1] * 0.2, u1 - nn[0] * 0.2, v1 - nn[1] * 0.2, ZP)
+            Lw = math.hypot(u1 - u0, v1 - v0)
+            k = max(2, round(Lw / 4.0))
+            n = (TU[0] * nn[0] + TV[0] * nn[1], TU[1] * nn[0] + TV[1] * nn[1])
+            t = (-n[1], n[0])
+            for i in range(k + 1):                  # pilaster (i = 0 dan k = sudut)
+                f = i / k
+                u, v = u0 + (u1 - u0) * f, v0 + (v1 - v0) * f
+                if nn == (-1, 0) and SV0 - 0.5 < v < SV1 + 0.5:
+                    continue                        # tertutup serambi
+                if nn[0] != 0 and i in (0, k):
+                    continue                        # pilaster sudut sudah dari sisi v (jangan dobel)
+                if nn == (1, 0) and abs(v - VC) < MIH + 0.6:
+                    continue                        # mihrab
+                if nn[0] == 0:
+                    kotak(m, u - 0.35, u + 0.35, v + nn[1] * -0.1, v + nn[1] * 0.3, Z0, ZR - 0.7, PIL)
+                else:
+                    kotak(m, u + nn[0] * -0.1, u + nn[0] * 0.3, v - 0.35, v + 0.35, Z0, ZR - 0.7, PIL)
+            for i in range(k):                      # ceruk lengkung runcing di antara pilaster (gelap = menyala malam)
+                f = (i + 0.5) / k
+                u, v = u0 + (u1 - u0) * f, v0 + (v1 - v0) * f
+                if nn == (-1, 0) and SV0 - 1.5 < v < SV1 + 1.5:
+                    continue
+                if nn == (1, 0) and abs(v - VC) < MIH + 1.2:
+                    continue                        # mihrab
+                if nn[1] == -1 and u < MU + 3.0:
+                    continue
+                g = xy(u, v)
+                _lengkung(m, g, t, n, 0.04, 2.7, Z0 + 0.9, Z0 + 5.0, 2.2, FRAME, arcseg=6)
+                _lengkung(m, g, t, n, 0.09, 2.1, Z0 + 1.1, Z0 + 4.9, 1.9, DARK, arcseg=6)
+
+    def serambi(m, lod):
+        tf = (TV[0], TV[1])
+        nf = (-TU[0], -TU[1])
+        if lod == 2:
+            kotak(m, US, UF + 0.1, SV0, SV1, Z0, ZS + 0.8, WALL)
+            kotak(m, UP, UF + 0.1, PV0, PV1, Z0, ZPT, PIL)
+            return
+        kotak(m, US, UF + 0.1, SV0, SV1, Z0, ZS + 0.8, WALL, roof=ROOF)
+        kotak(m, UP, UF + 0.1, PV0, PV1, Z0, ZPT, PIL)
+        kotak(m, UP - 0.15, UF + 0.1, PV0 - 0.15, PV1 + 0.15, ZPT - 1.3, ZPT - 0.6, GREEN2)  # pita hijau di bawah puncak portal
+        # lengkung portal: bingkai krem-emas + ceruk gelap tinggi
+        g = xy(UP, VC)
+        _lengkung(m, g, tf, nf, 0.04, 6.4, Z0 + 0.05, Z0 + 6.4, 3.8, FRAME, arcseg=8 if lod == 0 else 4)
+        _lengkung(m, g, tf, nf, 0.09, 5.2, Z0 + 0.1, Z0 + 6.2, 3.3, DARK, arcseg=8 if lod == 0 else 4)
+        # arkade serambi: 2 + 2 lengkung (portal = lengkung ke-3 di tengah)
+        cols = [SV0 + 2.0, SV0 + 6.0, PV1 + 2.0, PV1 + 6.0]
+        for v in cols:
+            _lengkung(m, xy(US, v), tf, nf, 0.05, 3.0, Z0 + 0.05, Z0 + 3.4, 1.8, DARK, arcseg=5 if lod == 0 else 2)
+        if lod == 1:
+            kotak(m, US - 0.1, UF + 0.1, SV0 - 0.1, SV1 + 0.1, ZS - 0.4, ZS, GREEN2)
+            return
+        for v in (SV0 + 0.35, SV0 + 4.0, PV1 + 4.0, SV1 - 0.35):   # kolom arkade (portal = pilar tengah)
+            kotak(m, US - 0.4, US + 0.1, v - 0.35, v + 0.35, Z0, ZS, PIL)
+        for v, sv in ((SV0, -1), (SV1, 1)):                                                   # lengkung sisi serambi
+            n = (TV[0] * sv, TV[1] * sv)
+            _lengkung(m, xy((US + UF) / 2, v), (TU[0] * sv, TU[1] * sv), n, 0.05, 2.4, Z0 + 0.05, Z0 + 3.4, 1.6, DARK, arcseg=5)
+        kotak(m, US - 0.15, UF + 0.1, SV0 - 0.15, SV1 + 0.15, ZS - 0.5, ZS - 0.05, GREEN2)       # pita hijau serambi
+        merlon(m, US + 0.2, SV0 + 0.2, US + 0.2, PV0 - 0.3, ZS + 0.8, step=1.6, w=0.7, t=0.35, h=0.5)
+        merlon(m, US + 0.2, PV1 + 0.3, US + 0.2, SV1 - 0.2, ZS + 0.8, step=1.6, w=0.7, t=0.35, h=0.5)
+        merlon(m, UP + 0.2, PV0 + 0.2, UP + 0.2, PV1 - 0.2, ZPT, step=1.6, w=0.7, t=0.35, h=0.6)
+        for v in (PV0 - 0.45, PV1 + 0.45):                                                   # turret pengapit portal
+            x, y = xy(UP + 0.3, v)
+            m.revolve(x, y, Z0, [(0.7, 0), (0.7, ZPT + 1.0 - Z0)], 8, PIL)
+            m.revolve(x, y, ZPT + 1.0, [(0.95, 0), (0.95, 0.4), (0.7, 0.4)], 8, GREEN2, cap_top=True)
+            dome(m, x, y, ZPT + 1.4, 0.85, 1.7, 8, 5, GREEN, GREEN2)
+            _mustaka(m, x, y, ZPT + 3.1, 0.3, 4)
+
+    def mihrab(m, lod):
+        # setengah segi-8: titik sudut ±22,5° dan ±67,5°; tali busur (±67,5°) 0,1 m di dalam dinding kiblat
+        uc = UB - 0.1 - MIH * math.cos(math.radians(67.5))
+        x, y = xy(uc, VC)
+        ring = [(x + MIH * math.cos(ang + math.radians(a)), y + MIH * math.sin(ang + math.radians(a))) for a in (-67.5, -22.5, 22.5, 67.5)]
+        zt = Z0 + 6.2
+        m.extrude(ring, Z0, zt, WALL, roof=WALL)
+        if lod == 2:
+            return
+        # kubah separuh (tepi lurusnya di dalam badan; puncak 10,2 < atap 10,5)
+        prof = [(1.0, 0), (0.95, 0.38), (0.58, 0.72), (0, 1.0)] if lod else [(1.0, 0), (1.0, 0.1), (0.95, 0.38), (0.8, 0.55), (0.58, 0.72), (0.32, 0.87), (0, 1.0)]
+        _revolve_busur(m, x, y, zt, [(MIH * r, 2.8 * z) for r, z in prof], ang - math.pi / 2, ang + math.pi / 2,
+                       6 if lod == 0 else 3, GREEN, GREEN2 if lod == 0 else None)
+        if lod == 0:
+            m.extrude(_offset(ccw(ring), 0.12), zt - 0.6, zt - 0.1, GREEN2)
+            g = xy(uc + MIH * math.cos(math.radians(22.5)), VC)
+            _lengkung(m, g, TV, TU, 0.05, 1.4, Z0 + 1.2, Z0 + 3.6, 1.2, DARK, arcseg=4)
+
+    def kubah_utama(m, lod):
+        x, y = xy(UC, VC)
+        if lod == 2:
+            m.revolve(x, y, ZP, [(RD, 0), (RD, ZD - ZP)], 8, WALL)
+            dome(m, x, y, ZD, R, 1.3 * R, 8, 3, GREEN, None)
+            return
+        m.revolve(x, y, ZR, [(RD, 0), (RD, ZD - ZR)], 12, WALL)                                   # tambur segi-12
+        m.revolve(x, y, ZD - 0.6, [(RD + 0.35, 0), (RD + 0.35, 0.6), (RD, 0.6)], 12 if lod else 24, GOLD)   # pita emas kaki kubah
+        if lod == 0:
+            m.revolve(x, y, ZR, [(RD + 0.25, 0), (RD + 0.25, 0.5), (RD, 0.5)], 12, GREEN2)
+            ap = RD * math.cos(math.pi / 12)
+            for k in range(12):                                                               # jendela kecil tambur
+                a = 2 * math.pi * (k + 0.5) / 12
+                n = (math.cos(a), math.sin(a))
+                _lengkung(m, (x + ap * n[0], y + ap * n[1]), (-n[1], n[0]), n, 0.05, 1.3, ZR + 0.8, ZR + 2.2, 0.8, DARK, arcseg=3)
+        dome(m, x, y, ZD, R, 1.3 * R, 24 if lod == 0 else 12, 8 if lod == 0 else 5, GREEN, GREEN2)
+        _mustaka(m, x, y, ZD + 1.3 * R, 1.0, 8 if lod == 0 else 4)
+
+    def kubah_sudut(m, lod):
+        for su in (-1, 1):
+            for sv in (-1, 1):
+                x, y = xy(UC + su * ((UB - UF) / 2 - 4.0), (VN + VS) / 2 + sv * ((VS - VN) / 2 - 4.0))
+                if lod == 2:
+                    continue
+                sg = 12 if lod == 0 else 6
+                m.revolve(x, y, ZR, [(2.3, 0), (2.3, 2.0)], sg, WALL)
+                if lod == 0:
+                    m.revolve(x, y, ZR + 1.6, [(2.5, 0), (2.5, 0.4), (2.3, 0.4)], sg, GREEN2)
+                dome(m, x, y, ZR + 2.0, 2.5, 3.4, sg, 5 if lod == 0 else 3, GREEN, GREEN2 if lod == 0 else None)
+                if lod == 0:
+                    _mustaka(m, x, y, ZR + 5.4, 0.35, 4)
+
+    def enam_tiang(m, lod):
+        ox, oy = xy(UC, VC)
+        for k in range(6):
+            a = ang + math.radians(30 + 60 * k)
+            x, y = ox + RH * math.cos(a), oy + RH * math.sin(a)
+            if lod == 2:
+                m.revolve(x, y, ZR, [(1.0, 0), (1.0, 16.0), (0, 18.0)], 4, PIL)
+                continue
+            if lod == 1:   # satu profil: batang + balkon + batang atas, topi kubah
+                m.revolve(x, y, ZR, [(0.9, 0), (0.9, 10.5), (1.5, 11.0), (0.75, 11.4), (0.75, 16.0)], 6, PIL)
+                dome(m, x, y, ZR + 16.0, 1.05, 2.0, 6, 3, GREEN, None)
+                continue
+            sg = 8
+            m.revolve(x, y, ZR, [(0.9, 0), (0.9, 10.5)], sg, PIL)
+            m.revolve(x, y, ZR + 10.5, [(0.9, 0), (1.5, 0.5), (1.5, 0.9), (0.75, 0.9)], sg, GREEN2, cap_top=False)   # balkon
+            m.revolve(x, y, ZR + 11.4, [(0.75, 0), (0.75, 4.2)], sg, PIL)
+            m.revolve(x, y, ZR + 15.6, [(1.05, 0), (1.05, 0.4), (0.75, 0.4)], sg, GOLD if lod == 0 else GREEN2)
+            dome(m, x, y, ZR + 16.0, 1.05, 2.0, sg, 5 if lod == 0 else 3, GREEN, GREEN2 if lod == 0 else None)
+            if lod == 0:
+                m.revolve(x, y, ZR + 3.0, [(1.0, 0), (1.0, 0.4), (0.9, 0.4)], sg, GREEN2)
+                _mustaka(m, x, y, ZR + 18.0, 0.3, 4)
+
+    def menara_azan(m, lod):
+        x, y = xy(MU, MV)
+        if lod == 2:
+            m.revolve(x, y, 0, [(2.0, 0), (1.5, 26.0), (0, 34.0)], 4, PIL)
+            return
+        sg = 8 if lod == 0 else 6
+        kotak(m, MU - 2.2, MU + 2.2, MV - 2.2, MV + 2.2, 0, 6.0, WALL)                       # alas persegi
+        kotak(m, MU - 2.4, MU + 2.4, MV - 2.4, MV + 2.4, 6.0, 6.6, GREEN2)
+        m.revolve(x, y, 6.6, [(1.9, 0), (1.6, 11.4)], sg, PIL)                               # tingkat 1 meruncing
+        m.revolve(x, y, 18.0, [(1.6, 0), (2.6, 0.7), (2.6, 1.0), (1.4, 1.0)], sg, GREEN2)    # balkon 1
+        m.revolve(x, y, 19.0, [(1.4, 0), (1.2, 8.0)], sg, PIL)                               # tingkat 2 meruncing
+        m.revolve(x, y, 27.0, [(1.2, 0), (2.2, 0.6), (2.2, 0.9), (1.0, 0.9)], sg, GREEN2)    # balkon 2
+        m.revolve(x, y, 27.9, [(1.0, 0), (1.0, 2.0)], sg, PIL)                               # lentera
+        m.revolve(x, y, 29.9, [(1.35, 0), (1.35, 0.4), (1.0, 0.4)], sg, GOLD, cap_top=False)
+        dome(m, x, y, 30.3, 1.4, 2.6, sg if lod else 16, 5 if lod == 0 else 3, GREEN, GREEN2 if lod == 0 else None)
+        _mustaka(m, x, y, 32.9, 0.5, 6 if lod == 0 else 4)
+        if lod == 0:
+            m.revolve(x, y, 18.0 + 1.0, [(2.6, 0), (2.6, 0.7)], sg, PIL)                      # pagar balkon 1
+            m.revolve(x, y, 27.9, [(2.2, 0), (2.2, 0.6)], sg, PIL)                            # pagar balkon 2
+            for zb, rr in ((9.0, 1.83), (21.5, 1.33)):        # rr = radius batang di kaki panel
+                for k in range(4):
+                    a = math.pi / 2 * k + math.pi / 8          # tengah muka revolve segi-8 (sudut dunia)
+                    n = (math.cos(a), math.sin(a))
+                    r = rr * math.cos(math.pi / 8)
+                    _lengkung(m, (x + r * n[0], y + r * n[1]), (-n[1], n[0]), n, 0.1, 0.7, zb, zb + 1.4, 0.6, DARK, arcseg=3)
+            for nn in ((1, 0), (-1, 0), (0, 1), (0, -1)):                                     # ceruk alas
+                n = (TU[0] * nn[0] + TV[0] * nn[1], TU[1] * nn[0] + TV[1] * nn[1])
+                _lengkung(m, xy(MU + nn[0] * 2.2, MV + nn[1] * 2.2), (-n[1], n[0]), n, 0.05, 1.6, 1.0, 3.6, 1.2, DARK, arcseg=4)
+
+    def build(lod):
+        m = Mesh()
+        batur(m, lod)
+        badan(m, lod)
+        serambi(m, lod)
+        mihrab(m, lod)
+        kubah_utama(m, lod)
+        kubah_sudut(m, lod)
+        enam_tiang(m, lod)
+        menara_azan(m, lod)
+        return m
+    return fr, build
+
+
 # ---------------- tugu / monumen ----------------
 def at_node(nid):
     n = FOOT["node"][str(nid)]
@@ -1704,7 +2023,7 @@ SPECS = [
     dict(id="plaza-citra", name="Plaza Citra", fn=b_mal, ways=[318513887], wall="#d9d6cf", accent="#2e7d7a", sign=22, **MAL),
     dict(id="pasar-bawah", name="Pasar Bawah", fn=b_mal, ways=[1253091010], wall="#d9c9a8", accent="#a0482a", sign=20, fh=4.2, levels=4),
     dict(id="hotel-furaya", name="Hotel Furaya", fn=b_mal, ways=[737845378], wall="#e9e5da", accent="#8a6d2a", sign=20, fh=3.5, levels=7),
-    dict(id="masjid-raya-senapelan", name="Masjid Raya Senapelan", fn=b_masjid, ways=[1293729477], dome="#3f8f5a", dome2="#2f7a4a"),
+    dict(id="masjid-raya-senapelan", name="Masjid Raya Senapelan", fn=b_masjid_senapelan, ways=[1293729477], dome="#3f8f5a", dome2="#2f7a4a"),
     dict(id="tugu-selais", name="Tugu Selais Tiga Sepadan", fn=b_tugu_selais, node=12007849467),
     dict(id="tugu-zapin", name="Tugu Zapin 0 KM", fn=b_tugu_zapin, node=3221127383),
     dict(id="tugu-keris", name="Tugu Keris", fn=b_tugu_keris, node=3101596368),
