@@ -115,7 +115,7 @@ async function main() {
   // Pack orang (warga low poly ber-skin, 1 draw call/orang) dimuat paralel; dipakai kit NPC distrik bila termuat.
   const orangAssets = loadOrangAssets(loadModel, import.meta.env.BASE_URL);
   // Karakter + klip Mixamo (public/models/mixamo/, manifest.json): pemain jalan & NPC sekre. Manifest tak ada → null (Humanoid lama).
-  const mixamoAssets = loadMixamoAssets(loadModel, import.meta.env.BASE_URL);
+  const mixamoAssets = loadMixamoAssets(loadModel, import.meta.env.BASE_URL, new URLSearchParams(window.location.search).get('mixamoDir') ?? undefined); // ?mixamoDir=<folder>: uji aset lain (dev)
 
   // Pembongkaran berurutan terbalik (LIFO); dipakai __sim.teardown() di mode dev.
   const lifecycle = createDisposerStack();
