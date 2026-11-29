@@ -35,13 +35,21 @@ export class HUD {
       hide: () => { toastEl.className = 'hidden'; },
     });
     this._last = {};
+    this._promptListeners = new Set();
     this._fpsAcc = 0;
     this._fpsFrames = 0;
     this._fps = 0;
     this._frameMs = 0;
     this.shopOpen = false;
     this.onBuy = null;
+    /** Tombol "Tutup" toko (layar sentuh/klik): jalur penutupan milik sistem toko (mis. input.press('Escape')). */
+    this.onCloseShop = null;
     this.el.shopList.addEventListener('click', (e) => this.#onShopClick(e));
+    this.el.shopClose.addEventListener('click', () => {
+      this.el.shopClose.blur();
+      if (this.onCloseShop) this.onCloseShop();
+      else this.closeShop();
+    });
   }
 
   #set(key, text) {
@@ -95,9 +103,20 @@ export class HUD {
     return this.#set('cam', `POV: ${povLabel} (${hint})`);
   }
 
+  /** Satu-satunya pintu masuk prompt interaksi ("Tekan E — …"); dipanggil tiap frame, DOM & pendengar hanya saat berubah. */
   setPrompt(text) {
-    this.#set('prompt', text ?? '');
-    this.el.prompt.classList.toggle('hidden', !text);
+    const t = text ?? '';
+    if (this._last.prompt === t) return;
+    this.#set('prompt', t);
+    this.el.prompt.classList.toggle('hidden', !t);
+    for (const fn of this._promptListeners) fn(t);
+  }
+
+  /** Dengarkan perubahan prompt (ActionDock: tombol aksi E). Langsung dipanggil sekali; kembalikan pelepas. */
+  onPrompt(fn) {
+    this._promptListeners.add(fn);
+    fn(this._last.prompt ?? '');
+    return () => this._promptListeners.delete(fn);
   }
 
   /** Tampilkan/sembunyikan baris FPS (settings performance.showStats). */
@@ -169,12 +188,18 @@ function buildLayout(root) {
   const shopTitle = el('h2', { id: 'hud-shop-title' });
   const shopList = el('div', { id: 'hud-shop-list' });
   const shopHint = el('p', { className: 'muted' }, 'Klik item untuk membeli · Esc / E untuk tutup');
-  const shop = el('div', { id: 'hud-shop', className: 'hidden', role: 'dialog', 'aria-labelledby': 'hud-shop-title' }, shopTitle, shopList, shopHint);
+  const shopClose = el('button', { id: 'hud-shop-close', type: 'button' }, 'Tutup (Esc)');
+  const shop = el('div', { id: 'hud-shop', className: 'hidden', role: 'dialog', 'aria-labelledby': 'hud-shop-title' }, shopTitle, shopList, shopHint, shopClose);
 
+  // Tata letak berbasis wadah (hud.css "Sistem posisi HUD"): kolom kiri (kecepatan + kartu misi dari StoryHUD),
+  // kolom atas-tengah (skor + toast), tumpukan bawah-tengah (dialog cerita, tombol aksi, hotbar). Modul lain
+  // menempelkan elemennya ke wadah ini lewat id (#hud-left, #hud-bottom) agar tidak ada posisi tetap yang saling tindih.
   root.replaceChildren(
-    el('div', { id: 'hud-top-left' }, speed, time, cam, fps),
+    el('div', { id: 'hud-left' }, el('div', { id: 'hud-top-left' }, speed, time, cam, fps)),
     el('div', { id: 'hud-top-right' }, el('div', { className: 'label' }, 'Dompet'), wallet, items),
-    score, prompt, toast, shop,
+    el('div', { id: 'hud-top-center' }, score, toast),
+    el('div', { id: 'hud-bottom' }),
+    prompt, shop,
   );
-  return { speed, time, cam, fps, wallet, items, score, prompt, toast, shop, shopTitle, shopList };
+  return { speed, time, cam, fps, wallet, items, score, prompt, toast, shop, shopTitle, shopList, shopClose };
 }

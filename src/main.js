@@ -72,6 +72,7 @@ import { setupFastTravel } from './app/fastTravelSetup.js';
 import { setupPortal } from './app/portalSetup.js';
 import { setupStory } from './app/storySetup.js';
 import { setupMinimap } from './app/minimapSetup.js';
+import { setupActionDock } from './app/actionDock.js';
 
 const START_SETTLE_TIMEOUT_MS = 6000; // batas tunggu streaming area awal (berjalan di belakang menu)
 const START_BUTTON_WAIT_MS = 4000; // tombol Mulai aktif paling lambat sekian setelah dunia bisa digambar
@@ -296,6 +297,9 @@ async function main() {
     app, input, rig, ents, isActive: () => session.started && portalKit.portal.state === 'outside',
   });
   lifecycle.add(() => inventory.dispose());
+  // Tombol interaksi lewat UI (aksi E + Tas/Jurnal/Kendaraan/Kamera/Pindah/Kota) — klik = input.press, sama dengan keyboard.
+  const dock = setupActionDock({ app, hud, input, rig, portal: portalKit.portal, travel, inventory, story, session, touch, hasCity: Boolean(city) });
+  lifecycle.add(() => dock.dispose());
   // R18: suasana per kawasan + suara sepeda (dijeda di mode Kota dan interior)
   const worldSound = createWorldSound({
     audioBus, store, time, bike: ents.bike, getFocus: () => ents.bike.state,
@@ -307,7 +311,7 @@ async function main() {
   const farm = setupFarm({ // kebun dekat sekre ERC; juga sebelum 'keymap' (E kebun lebih dulu dari cerita/toko)
     app, input, hud, ents, inventory, terrain, time, store, sfx: (n) => audioBus.sfx(n), onWalletChanged: () => story.saveNow(),
     isBlocked: () => hud.shopOpen || inventory.open || rig.freezesBike || portalKit.portal.state !== 'outside',
-    onSeedContext: (on) => touchUi.setButtonVisible('benih', on), // tombol layar "Ganti" (B) di kotak benih
+    onSeedContext: (on) => { touchUi.setButtonVisible('benih', on); dock.setSeed(on); }, // tombol "Ganti" (B) di kotak benih
   });
   lifecycle.add(() => farm.dispose());
   const inStadion = () => regionContains(stadionDef, ents.bike.state.x, ents.bike.state.z); // skor pertandingan hanya di kawasan stadion
@@ -414,7 +418,7 @@ async function main() {
     exposeDevTools({
       app, ents, rig, time, weather, store, audioBus, story, colliders, city, remountRegion, regions, scheduler, terrain, district: unri,
       fastTravel: (id) => travel.go(id), teardown: () => lifecycle.disposeAll(),
-      portal: portalKit.portal, regionIdAt,
+      portal: portalKit.portal, regionIdAt, hud, input, session,
     });
   }
 }

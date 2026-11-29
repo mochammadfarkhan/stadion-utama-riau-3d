@@ -43,3 +43,25 @@ describe('HUD: skor', () => {
     expect(byId('hud-score').classList.contains('hidden')).toBe(false);
   });
 });
+
+describe('HUD: onPrompt (ActionDock)', () => {
+  it('pendengar dipanggil sekali saat daftar, lalu hanya saat teks berubah (setPrompt dipanggil tiap frame)', () => {
+    const { hud } = makeHud();
+    const seen = [];
+    const off = hud.onPrompt((t) => seen.push(t));
+    hud.setPrompt('Tekan E — Masuk');
+    hud.setPrompt('Tekan E — Masuk');
+    hud.setPrompt(null);
+    hud.setPrompt(null);
+    off();
+    hud.setPrompt('Tekan E — Lagi');
+    expect(seen).toEqual(['', 'Tekan E — Masuk', '']);
+  });
+
+  it('wadah tata letak ada: kolom kiri, atas-tengah, tumpukan bawah', () => {
+    const { byId } = makeHud();
+    expect(byId('hud-left').contains(byId('hud-top-left'))).toBe(true);
+    expect(byId('hud-top-center').contains(byId('hud-toast'))).toBe(true);
+    expect(byId('hud-bottom')).not.toBeNull();
+  });
+});

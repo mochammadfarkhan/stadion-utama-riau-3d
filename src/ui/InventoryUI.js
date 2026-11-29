@@ -35,7 +35,9 @@ export function createInventoryUI({ hotbar, size, root = document.body, onSelect
     children: [h('h2', '', { text: 'Tas' }), bag, h('div', 'inv-sep', { text: 'Hotbar' }), hot, info,
       h('p', 'inv-hint', { text: 'Klik item lalu klik slot tujuan: pindah, gabung, atau tukar. Esc / I untuk menutup.' }), close],
   });
-  root.append(barWrap, panel);
+  // Hotbar masuk tumpukan bawah HUD (#hud-bottom, lihat hud.css) agar tersusun dengan dialog & tombol aksi.
+  (root.ownerDocument?.getElementById('hud-bottom') ?? root).append(barWrap);
+  root.append(panel);
 
   let picked = null;
   let state = { inv: null, selected: 0, defs: {} };

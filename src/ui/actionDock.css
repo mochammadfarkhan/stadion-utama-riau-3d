@@ -1,0 +1,64 @@
+/* ActionDock (ui/ActionDock.js): tombol aksi E di tumpukan bawah HUD + deretan tombol di kiri bawah.
+   Posisi memakai variabel sistem posisi HUD (hud.css): --hud-edge, --hud-gap, --hud-attrib-h, --hud-side.
+   Tema dasar gelap mengikuti HUD; perkamen saat gaya kartun (html[data-gaya='kartun']). */
+
+/* Tombol aksi besar: menggantikan pil teks #hud-prompt secara visual. */
+#action-main {
+  order: 2; pointer-events: auto; display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; max-width: 100%; box-sizing: border-box; padding: 6px 18px 6px 8px;
+  border: 2px solid var(--hud-accent); border-radius: 999px; background: var(--hud-bg); color: var(--hud-fg);
+  font: 600 calc(15px * var(--ui-text-scale, 1)) / 1.25 var(--font); cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); animation: action-pulse 1.4s infinite;
+}
+#action-main:hover { filter: brightness(1.08); }
+#action-main:active { transform: translateY(1px); }
+.action-main-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes action-pulse { 50% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(242, 183, 5, 0.2); } }
+
+/* Kunci keyboard kecil (E, I, J, …). */
+.action-key {
+  display: inline-grid; place-items: center; min-width: 18px; height: 22px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 6px; background: var(--hud-accent); color: #1a1a1a;
+  font: 700 calc(13px * var(--ui-text-scale, 1)) / 1 var(--font); flex: none;
+}
+#action-main .action-key { min-width: 30px; height: 30px; border-radius: 50%; font-size: calc(15px * var(--ui-text-scale, 1)); }
+
+/* Deretan tombol: kiri bawah, di atas pita atribusi, selebar kolom samping (tidak menyentuh tumpukan tengah). */
+#action-dock {
+  position: absolute; left: max(var(--hud-edge), env(safe-area-inset-left)); bottom: var(--hud-attrib-h);
+  width: calc(var(--hud-side) - var(--hud-edge) - var(--hud-gap));
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; align-content: end;
+}
+.dock-btn {
+  pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-height: 38px; padding: 0 8px 0 10px; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: var(--hud-bg); color: var(--hud-fg);
+  font: 600 calc(13px * var(--ui-text-scale, 1)) / 1.2 var(--font); cursor: pointer; text-align: left;
+  backdrop-filter: blur(6px);
+}
+.dock-btn[hidden] { display: none; }
+.dock-btn:hover { border-color: var(--hud-accent); }
+.dock-btn:active { transform: translateY(1px); }
+.dock-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Mode foto / menu: tanpa tombol. */
+body.is-photo #action-dock, body.is-photo #action-main { display: none !important; }
+
+/* Tema perkamen (gaya kartun = default pemain). Kunci: aksen perkamen #9a4612 + teks terang (kontras ≥ 4,5 : 1). */
+html[data-gaya='kartun'] #action-main,
+html[data-gaya='kartun'] .dock-btn {
+  background: var(--hud-bg); color: var(--hud-fg); border: 2px solid #8b6b3d; backdrop-filter: none;
+  box-shadow: 0 3px 0 rgba(90, 60, 25, 0.4), 0 6px 14px rgba(60, 40, 15, 0.25);
+}
+html[data-gaya='kartun'] #action-main { border-color: var(--hud-accent); }
+html[data-gaya='kartun'] .dock-btn:hover { border-color: var(--hud-accent); background: #efe0bd; }
+html[data-gaya='kartun'] .action-key { background: var(--hud-accent); color: #fff7e6; }
+
+@media (prefers-reduced-motion: reduce) { #action-main { animation: none; } }
+html[data-kurangi-gerak] #action-main { animation: none; }
+
+/* Layar sentuh: tombol aksi lebih ringkas (tombol layar E sudah ada); dock disembunyikan oleh model (touch). */
+@media (pointer: coarse) {
+  #action-main { min-height: 36px; padding: 3px 12px 3px 4px; font-size: calc(14px * var(--ui-text-scale, 1)); }
+  #action-main .action-key { min-width: 26px; height: 26px; }
+}

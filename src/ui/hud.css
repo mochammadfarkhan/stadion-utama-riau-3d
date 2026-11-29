@@ -6,7 +6,24 @@
   --hud-green: #1f7a3a;
   --hud-red: #b71f1f; /* teks putih ≥ 4,5 : 1 */
   --font: system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* --- Sistem posisi HUD (satu sumber ukuran; tanpa angka ajaib per elemen) ---
+     Wadah tetap: #hud-left (kecepatan + kartu misi, kiri atas), #hud-top-center (skor + toast), #hud-top-right (dompet),
+     #hud-bottom (tumpukan bawah-tengah: dialog cerita -> tombol aksi E -> nama item -> hotbar), #action-dock (kiri bawah),
+     #minimap2d (kanan bawah), #map-attribution (pita dasar kiri). Elemen dalam wadah mengalir (flex), jadi tidak ada
+     dua elemen yang dipatok ke koordinat sama. Kolom samping bawah (--hud-side) selebar minimap/dock sehingga
+     tumpukan tengah tidak pernah menyentuh keduanya. */
+  --hud-edge: 16px;          /* jarak dari tepi layar */
+  --hud-gap: 8px;            /* jarak antar elemen dalam wadah */
+  --hud-attrib-h: 24px;      /* pita atribusi peta di dasar layar (font 10 px + padding tautan) */
+  --hud-minimap: 200px;      /* sisi minimap (#minimap2d) */
+  --hud-dock-min: 252px;     /* lebar minimum kolom kiri bawah: dock 2 kolom tombol >= 108 px (252 - 16 - 8 = 2 x 108 + 6 + 6) */
+  --hud-center-max: 620px;   /* lebar maksimum tumpukan bawah-tengah */
+  --hud-side: max(var(--hud-dock-min), calc(var(--hud-minimap) + 12px + var(--hud-gap)), calc(50vw - var(--hud-center-max) / 2));
+  --hud-top-side: 272px;     /* kolom atas kiri/kanan (kotak kecepatan; dompet + rail) yang tidak boleh dimasuki toast */
+  --hud-modal-inset: 64px;   /* panel modal (tas, toko, jurnal) menyisakan pita atas untuk toast */
 }
+@media (max-height: 660px) { :root { --hud-minimap: 150px; } } /* layar pendek: minimap tidak menyentuh rail pengaturan */
 
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1016; font-family: var(--font); }
 #app canvas { display: block; }
@@ -17,27 +34,47 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1016; fon
 #hud .label { font-size: calc(13px * var(--ui-text-scale, 1)); text-transform: uppercase; letter-spacing: 1.5px; color: var(--hud-muted); }
 
 #hud-top-left, #hud-top-right {
-  position: absolute; top: 16px; padding: 10px 14px; border-radius: 10px;
+  padding: 10px 14px; border-radius: 10px;
   background: var(--hud-bg); backdrop-filter: blur(6px); min-width: 150px;
 }
-#hud-top-left { left: max(16px, env(safe-area-inset-left)); }
+#hud-top-right { position: absolute; top: var(--hud-edge); }
+/* Kolom kiri: kotak kecepatan lalu kartu misi (StoryHUD menempel ke sini) - mengalir, tidak saling tindih. */
+#hud-left {
+  position: absolute; top: var(--hud-edge); left: max(var(--hud-edge), env(safe-area-inset-left));
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--hud-gap);
+}
+/* Atas-tengah: pil skor lalu toast, di antara kolom kiri dan kanan atas. */
+#hud-top-center {
+  position: absolute; top: var(--hud-edge); left: var(--hud-top-side); right: var(--hud-top-side);
+  display: flex; flex-direction: column; align-items: center; gap: var(--hud-gap);
+}
+/* Bawah-tengah: dialog cerita, tombol aksi E, nama item + hotbar; di atas pita atribusi, di antara dock dan minimap. */
+#hud-bottom {
+  position: absolute; left: var(--hud-side); right: var(--hud-side); bottom: var(--hud-attrib-h);
+  display: flex; flex-direction: column; align-items: center; gap: var(--hud-gap);
+}
+#hud-bottom > * { max-width: 100%; }
 #hud-time { font-size: 13px; font-weight: 600; color: var(--hud-accent); margin: 2px 0 4px; letter-spacing: 0.3px; }
 /* 16u = tepi kiri rail pengaturan (14u, lihat .ui-rail di panel.css) + jarak 2u */
 #hud-top-right { right: max(calc(var(--ui-u) * 16), calc(env(safe-area-inset-right) + var(--ui-u) * 13)); text-align: right; }
 
 .pill {
-  position: absolute; left: 50%; transform: translateX(-50%);
   padding: 8px 16px; border-radius: 999px; background: var(--hud-bg);
   font-size: 14px; font-weight: 600; white-space: nowrap;
 }
-#hud-score { top: 16px; border: 1px solid var(--hud-accent); }
-#hud-prompt { bottom: 48px; border: 1px solid var(--hud-accent); animation: pulse 1.4s infinite; }
+#hud-score { border: 1px solid var(--hud-accent); }
+#hud-prompt { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--hud-attrib-h) + 64px); border: 1px solid var(--hud-accent); animation: pulse 1.4s infinite; }
+/* ActionDock terpasang: teks prompt tampil sebagai tombol aksi (#action-main); pil tetap ada untuk pembaca layar. */
+body.has-action-main #hud-prompt {
+  left: 0; bottom: 0; transform: none; width: 1px; height: 1px; padding: 0; border: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; animation: none;
+}
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(242, 183, 5, 0.18); } }
 @media (prefers-reduced-motion: reduce) { #hud-prompt { animation: none; } }
 
-/* Di atas tengah (bukan bawah) supaya tidak tertutup dialog cerita (#story-dialog, bawah layar). */
+/* Di atas tengah (#hud-top-center, di bawah pil skor) supaya tidak tertutup dialog cerita di bawah. */
 #hud-toast {
-  position: absolute; left: 50%; top: 96px; transform: translateX(-50%); max-width: min(520px, 90vw);
+  max-width: min(520px, 100%); box-sizing: border-box;
   padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-align: center;
   color: #f4f6f8; /* di atas hijau/merah: tidak mewarisi teks perkamen gelap */
 }
@@ -46,7 +83,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1016; fon
 
 #hud-shop {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: 320px; padding: 18px 20px; border-radius: 14px; background: rgba(10, 18, 28, 0.9);
+  width: 320px; max-height: calc(100vh - 2 * var(--hud-modal-inset)); overflow: auto; box-sizing: border-box; padding: 18px 20px; border-radius: 14px; background: rgba(10, 18, 28, 0.9);
   pointer-events: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 #hud-shop h2 { margin: 0 0 12px; font-size: 18px; color: var(--hud-accent); }
@@ -58,6 +95,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1016; fon
 }
 #hud-shop-list button:hover { border-color: var(--hud-accent); background: #1d2c3c; }
 #hud-shop p { margin: 12px 0 0; }
+#hud-shop-close {
+  margin-top: 10px; width: 100%; min-height: 36px; border: 0; border-radius: 8px; background: var(--hud-accent); color: #1a1a1a;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+html[data-gaya='kartun'] #hud-shop-close { color: #fff7e6; }
 
 .hidden { display: none !important; }
 
@@ -94,8 +136,8 @@ body.is-photo .vendor-label { display: none !important; }
 
 /* --- Cerita / misi --- */
 #story-card {
-  position: fixed; left: 16px; top: 200px; width: 270px; padding: 12px 14px; border-radius: 12px;
-  background: rgba(10, 18, 28, 0.78); color: var(--hud-fg); z-index: 5; pointer-events: none;
+  width: 270px; max-width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px;
+  background: rgba(10, 18, 28, 0.78); color: var(--hud-fg); pointer-events: none;
   border-left: 4px solid var(--hud-accent);
 }
 #story-card .story-title { font-weight: 700; color: var(--hud-accent); }
@@ -103,14 +145,14 @@ body.is-photo .vendor-label { display: none !important; }
 #story-card .story-goal { font-size: 14px; line-height: 1.4; }
 #story-card .story-timer { margin-top: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #story-dialog {
-  position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); width: min(620px, 90vw);
+  order: 1; width: min(620px, 100%); box-sizing: border-box;
   padding: 16px 20px; border-radius: 14px; background: rgba(10, 18, 28, 0.92); color: var(--hud-fg);
-  border: 1px solid var(--hud-accent); z-index: 9; cursor: pointer; font-size: 16px; line-height: 1.5;
+  border: 1px solid var(--hud-accent); cursor: pointer; font-size: 16px; line-height: 1.5;
 }
 #story-dialog, #story-journal { pointer-events: auto; } /* #hud mewariskan pointer-events:none */
 #story-dialog .story-dialog-hint { margin-top: 8px; font-size: calc(13px * var(--ui-text-scale, 1)); color: var(--hud-muted); text-align: right; }
 #story-journal {
-  position: fixed; inset: 0; margin: auto; width: min(560px, 92vw); height: fit-content; max-height: 80vh; overflow: auto;
+  position: fixed; inset: 0; margin: auto; width: min(560px, 92vw); height: fit-content; max-height: calc(100vh - 2 * var(--hud-modal-inset)); overflow: auto;
   padding: 20px 24px; border-radius: 16px; background: rgba(10, 18, 28, 0.96); color: var(--hud-fg); z-index: 11;
 }
 #story-journal h2 { margin: 0 0 8px; color: var(--hud-accent); }
@@ -126,9 +168,10 @@ body.is-photo .vendor-label { display: none !important; }
 /* Minimap 2D (canvas kecil; peta dasar di-bake sekali) */
 #minimap2d {
   position: fixed; right: 12px; bottom: 12px; z-index: 4; pointer-events: none;
+  width: var(--hud-minimap) !important; height: var(--hud-minimap) !important; /* menimpa ukuran inline Minimap2D */
   border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
-@media (max-width: 640px) { #minimap2d { width: 130px !important; height: 130px !important; right: 8px; bottom: auto; top: 64px; } }
+@media (max-width: 640px) { :root { --hud-minimap: 130px; } #minimap2d { right: 8px; bottom: auto; top: 64px; } }
 
 /* --- Menu utama --- */
 #overlay.menu-away { background: none; pointer-events: none; }
@@ -166,14 +209,16 @@ body.is-menu #hud-travel { visibility: hidden !important; }
 
 /* Ponsel landscape (tinggi pendek): HUD diringkas agar tidak menutupi pandangan */
 @media (max-height: 480px) {
-  #hud-top-left, #hud-top-right { padding: 5px 9px; top: 8px; min-width: 0; }
+  #hud-top-left, #hud-top-right { padding: 5px 9px; min-width: 0; }
   #hud .big { font-size: 20px; }
   #hud-fps, #hud-cam { display: none; }
-  #story-card { top: 78px; width: 220px; padding: 7px 10px; }
+  :root { --hud-edge: 8px; --hud-gap: 6px; --hud-minimap: 110px; }
+  #story-card { width: 220px; padding: 7px 10px; }
   #story-card .story-rank { display: none; }
-  #story-dialog { bottom: 12px; width: min(560px, 46vw); font-size: 14px; padding: 10px 14px; } /* tidak menutup joystick */
-  #minimap2d { width: 110px !important; height: 110px !important; top: 8px; bottom: auto; right: calc(var(--ui-u) * 16 + 150px); }
-  #hud-score { top: 8px; font-size: calc(13px * var(--ui-text-scale, 1)); padding: 5px 12px; }
+  #story-dialog { font-size: 14px; padding: 8px 12px; line-height: 1.4; }
+  #story-dialog .story-dialog-hint { margin-top: 2px; }
+  #minimap2d { top: 8px; bottom: auto; right: calc(var(--ui-u) * 16 + 150px); }
+  #hud-score { font-size: calc(13px * var(--ui-text-scale, 1)); padding: 5px 12px; }
   #overlay .panel.menu { padding: 14px 16px; }
   #overlay h1 { font-size: 22px; }
 }
@@ -194,6 +239,8 @@ body.is-menu #hud-travel { visibility: hidden !important; }
 }
 #map-attribution a { color: inherit; padding: 4px 0; }
 /* Perjalanan cepat (tombol G): tombol HUD, panel tujuan, dan layar perjalanan. */
+/* Desktop: dock punya tombol "Pindah (G)", jadi tombol atas ini disembunyikan selama dock tampil (tidak menindih toast). */
+body:has(#action-dock:not(.hidden)) #hud-travel { display: none; }
 #hud-travel {
   position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 5;
   padding: 4px 12px; border-radius: 999px; border: 1px solid var(--hud-accent);
@@ -201,6 +248,7 @@ body.is-menu #hud-travel { visibility: hidden !important; }
 }
 #fast-travel {
   position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 7;
+  max-height: calc(100vh - 96px - var(--hud-modal-inset)); overflow: auto; box-sizing: border-box;
   min-width: 260px; padding: 14px 16px; border-radius: 12px; background: rgba(10, 14, 20, 0.92); color: var(--hud-fg);
 }
 #fast-travel h2 { margin: 0 0 10px; font-size: 16px; }
@@ -215,7 +263,7 @@ body.is-menu #hud-travel { visibility: hidden !important; }
 
 /* Cincin fokus keyboard (R21). */
 #overlay button:focus-visible, #story-journal button:focus-visible, #hud-shop-list button:focus-visible,
-.inv-slot:focus-visible, .touch-btn:focus-visible { outline: 3px solid var(--hud-accent); outline-offset: 2px; }
+.inv-slot:focus-visible, .touch-btn:focus-visible, #hud-shop-close:focus-visible, #action-main:focus-visible, .dock-btn:focus-visible { outline: 3px solid var(--hud-accent); outline-offset: 2px; }
 
 /* Kurangi gerakan: preferensi sistem ATAU setelan aksesibilitas.reduceMotion (data-kurangi-gerak). Isi dua blok sama. */
 @media (prefers-reduced-motion: reduce) {
@@ -230,3 +278,15 @@ html[data-kurangi-gerak] { --ui-dur: 1ms; --ui-dur-slow: 1ms; }
 /* Jarak + arah ke tujuan di kartu misi (StoryHUD.setGoalInfo). */
 #story-card .story-where { margin-top: 6px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
 #story-card .story-arrow { display: inline-block; color: var(--hud-accent); }
+
+/* --- Kebijakan modal (satu aturan untuk semua) ---
+   Panel modal (tas, toko, jurnal, perjalanan cepat) terbuka -> HUD permainan lain DISEMBUNYIKAN (kolom kiri, dompet,
+   skor, tumpukan bawah, dock, minimap, tombol sentuh). Yang tetap tampil hanya modal, toast (naik ke pita atas,
+   modal dibatasi --hud-modal-inset), dan rail pengaturan. Jadi tidak ada HUD tampil yang tertutup modal. */
+body:has(:is(#inventory-panel, #hud-shop, #story-journal, #fast-travel):not(.hidden))
+  :is(#hud-left, #hud-top-right, #hud-score, #hud-bottom, #action-dock, #minimap2d, #touch-ui, #hud-travel) { visibility: hidden !important; }
+
+/* Mode Kota: hotbar & tombol aksi tidak dipakai (bilah jam kota di bawah tengah); bilah kota naik di atas pita atribusi.
+   Spesifisitas body #… menimpa cityPreview.css (dimuat sesudah hud.css). */
+body.is-city-preview #hotbar-wrap, body.is-city-preview #action-main { display: none !important; }
+body #city-controls { bottom: var(--hud-attrib-h); max-width: calc(100vw - 2 * var(--hud-side)); box-sizing: border-box; }

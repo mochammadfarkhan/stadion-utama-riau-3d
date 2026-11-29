@@ -1,6 +1,7 @@
 /* Hotbar & panel tas (ui/InventoryUI.js). Gaya dasar gelap mengikuti HUD; perkamen saat gaya kartun. */
+/* Hotbar berada di tumpukan bawah HUD (#hud-bottom, hud.css): mengalir di bawah dialog cerita & tombol aksi. */
 #hotbar-wrap {
-  position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 5;
+  order: 3;
   display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;
 }
 #hotbar { pointer-events: auto; }
@@ -27,6 +28,7 @@
 
 #inventory-panel {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6;
+  max-height: calc(100vh - 2 * var(--hud-modal-inset, 64px)); overflow: auto; box-sizing: border-box; /* kebijakan modal: hud.css */
   padding: 16px 18px; border-radius: 14px; background: rgba(10, 18, 28, 0.92); color: var(--hud-fg, #eee);
   pointer-events: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
@@ -35,10 +37,6 @@
 .inv-info { margin: 10px 0 2px; font-size: 14px; }
 .inv-hint { margin: 0 0 10px; font-size: calc(13px * var(--ui-text-scale, 1)); color: var(--hud-muted, #9ab); }
 .inv-close { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--hud-accent, #f5a623); color: #fff; font: inherit; cursor: pointer; }
-
-/* Hotbar menempati bawah layar: prompt & dialog cerita naik sedikit. */
-body.has-hotbar #hud-prompt { bottom: 82px; }
-body.has-hotbar #story-dialog { bottom: 124px; }
 
 @media (max-width: 640px) {
   .inv-row, .inv-grid { grid-template-columns: repeat(9, 34px); gap: 3px; }
@@ -56,13 +54,9 @@ html[data-gaya='kartun'] .inv-slot { background: #efe0bd; border-color: #b39463;
 html[data-gaya='kartun'] .inv-count { color: #fff7e6; text-shadow: 0 1px 2px #3b2a1a; }
 html[data-gaya='kartun'] .inv-close { color: #fff7e6; }
 
-/* Layar sentuh: hotbar di antara joystick dan tombol layar (9×36 + 8×4 + padding + border = 368 px).
-   Di sini, bukan touch.css: inventory.css dimuat belakangan. */
+/* Layar sentuh: slot 36 px (9×36 + 8×4 + padding + border = 368 px) agar muat di antara joystick dan tombol layar;
+   posisi kolomnya diatur #hud-bottom di touch.css. Di sini, bukan touch.css: inventory.css dimuat belakangan. */
 @media (pointer: coarse) {
-  #hotbar-wrap {
-    left: max(162px, calc(env(safe-area-inset-left) + 152px)); /* joystick berakhir di 160; 162 + 368 = 530 < tombol 532 (812 px) */ transform: none;
-    bottom: max(8px, env(safe-area-inset-bottom));
-  }
   #hotbar-wrap .inv-row { grid-template-columns: repeat(9, 36px); }
   #hotbar-wrap .inv-slot { width: 36px; height: 36px; }
 }

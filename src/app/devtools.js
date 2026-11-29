@@ -27,9 +27,10 @@ export function parseFlagParam(search, name) {
 export function exposeDevTools({
   app, ents, rig, time, weather, store, audioBus, story, colliders, city = null, remountRegion = null, fastTravel = null,
   regions = null, scheduler = null, terrain = null, district = null, portal = null, regionIdAt = () => null, teardown,
+  hud = null, input = null, session = null,
 }) {
   window.__sim = {
-    app, ents, rig, time, weather, store, audioBus, story, city, remountRegion, fastTravel, regions, scheduler, terrain, district, portal, colliders, regionIdAt,
+    app, ents, rig, time, weather, store, audioBus, story, city, remountRegion, fastTravel, regions, scheduler, terrain, district, portal, colliders, regionIdAt, hud, input, session,
     teleport(x, z, yaw = 0) {
       ents.bike.state = { ...ents.bike.state, x, z, yaw, v: 0 };
       ents.bike.setCollider(createCollider({ x, z }, colliders.isWalkable, colliders.penetration));

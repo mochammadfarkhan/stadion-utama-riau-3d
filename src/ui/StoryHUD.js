@@ -29,7 +29,9 @@ export class StoryHUD {
     this.dialogHint = el('div', { className: 'story-dialog-hint' }, 'E / klik untuk lanjut');
     this.dialog = el('div', { id: 'story-dialog', className: 'hidden' }, this.dialogText, this.dialogHint);
     this.dialog.addEventListener('click', onAdvance);
-    root.append(this.card, this.dialog);
+    // Wadah tata letak HUD (HUD.buildLayout): kartu di kolom kiri, dialog di tumpukan bawah; tanpa wadah = root.
+    (root.querySelector?.('#hud-left') ?? root).append(this.card);
+    (root.querySelector?.('#hud-bottom') ?? root).append(this.dialog);
     this._last = '';
   }
 

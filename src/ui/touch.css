@@ -36,20 +36,31 @@ body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 @media (max-height: 480px), (max-width: 640px) {
   .touch-btn { font-size: calc(13px * var(--ui-text-scale, 1)); }
   .touch-stick { width: 120px; height: 120px; }
-  #hud-top-left, #hud-top-right { min-width: 0; padding: 6px 10px; top: 10px; }
-  #hud-top-left { left: 10px; max-width: 42vw; }
+  :root { --hud-edge: 10px; }
+  #hud-top-left, #hud-top-right { min-width: 0; padding: 6px 10px; }
+  #hud-left { max-width: 42vw; }
   #hud-top-right { max-width: 34vw; }
   #hud .big { font-size: 22px; }
   .pill { font-size: calc(13px * var(--ui-text-scale, 1)); padding: 5px 12px; }
-  #hud-prompt { bottom: 180px; }
   #overlay .panel { max-width: 92vw; padding: 20px 18px; }
 }
 
-/* Pointer kasar: dialog cerita dinaikkan agar tidak tertutup tombol layar. */
+/* Pointer kasar: tumpukan bawah (dialog, tombol aksi, hotbar) berada di antara joystick (kiri, 140 px) dan
+   tombol layar (kanan, 4×60 + 3×8 = 264 px), di atas pita atribusi. Toast di bawah tombol perjalanan cepat (top 60). */
 @media (pointer: coarse) {
-  #story-dialog { bottom: 180px; }
-  #hud-toast { top: 96px; } /* di bawah tombol perjalanan cepat (#hud-travel top 60) */
+  :root {
+    --hud-touch-left: calc(max(20px, env(safe-area-inset-left)) + 140px + 4px + 4px); /* joystick + border 2×2 + jarak */
+    --hud-touch-right: calc(max(16px, env(safe-area-inset-right)) + 264px + 2px);
+  }
+  #story-dialog .story-dialog-hint { display: none; } /* ketuk dialog / tombol layar E untuk lanjut */
+  #hud-bottom { left: var(--hud-touch-left); right: var(--hud-touch-right); bottom: max(var(--hud-attrib-h), env(safe-area-inset-bottom)); }
+  #hud-top-center { top: 96px; }
 }
-
-/* HP landscape: dialog di atas tombol layar (2 baris), di bawah kartu misi. */
-@media (pointer: coarse) and (max-height: 480px) { #story-dialog { bottom: 150px; } }
+/* HP landscape: joystick 120 px. */
+@media (pointer: coarse) and (max-height: 480px) {
+  :root { --hud-touch-left: calc(max(20px, env(safe-area-inset-left)) + 120px + 4px + 4px); }
+  #hud-top-center { top: 92px; }
+  /* Kartu misi lebih lebar & ringkas: judul satu baris, kartu tidak turun sampai tumpukan bawah. */
+  #story-card { width: 250px; }
+  #story-card .story-goal { font-size: calc(13px * var(--ui-text-scale, 1)); line-height: 1.3; }
+}
