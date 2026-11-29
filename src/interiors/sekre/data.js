@@ -358,7 +358,7 @@ export const SLOTS = freeze([
   slot('gitar', -1.35, 2.2, 2.58, 'guitarStrum', 0.4),
   slot('rebahan', -0.1, 2.35, -PI / 2, 'lieDown', 0.85),
   slot('whiteboard', 1.55, -1.2, PI / 2, 'writeBoard', 0.3),
-  slot('ngobrol-1', 0.15, -1.85, PI / 2, 'standTalk', 0.3),
+  slot('ngobrol-1', 0.05, -1.2, PI / 2, 'standTalk', 0.3), // ≥ 1,2 m dari SPAWN (dulu z −1,85 = 0,55 m: pandangan pertama tertutup NPC)
   freeze({ id: 'ngobrol-2', x: 1.05, z: -1.45, yaw: -PI / 2, poseId: 'standTalk', block: 0.3 }), // kursi ukir menempati tempat lama
   freeze({ id: 'minum', x: 1.06, z: -2.2, yaw: 0, poseId: 'drinkCup', block: 0.3 }),
 ]);

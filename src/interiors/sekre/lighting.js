@@ -20,7 +20,7 @@ import { SELASAR, WINDOW, WINDOW_CENTER, DOOR, TL_POS, ROOM } from './data.js';
 
 export const TL_ON_FROM = 17.5;
 export const TL_ON_UNTIL = 6;
-const TL_INTENSITY = 9;
+const TL_INTENSITY = 1.1; // dulu 9: disetel saat draw ber-cahaya gagal (GL mismatch); dinding+ubin putih memantul, 1,1 cd cukup
 const WINDOW_SPOT = 16;
 const DOOR_SPOT = 12;
 const FLICKER_S = 0.6;
@@ -57,10 +57,11 @@ function createSorotSore() {
   spot.shadow.bias = -0.0008;
   spot.shadow.camera.near = 0.5;
   spot.shadow.camera.far = 14;
+  spot.shadow.needsUpdate = true; // lihat catatan matahari-jendela: peta bayangan tidak boleh null
   return spot;
 }
 export const soreFactor = (h) => smoothstep(14.6, 15.4, wrapHour(h)) * (1 - smoothstep(17.1, 17.7, wrapHour(h)));
-const LED_INTENSITY = 16;
+const LED_INTENSITY = 3; // 16 → 7 menyapu seluruh ruang ungu setelah draw ber-cahaya diperbaiki; 3 = aksen, TL tetap penerang utama
 
 /** Empat batang tipis menempel di sudut dinding-plafon (persegi hw × hd), satu geometri. */
 function mergeStrips(hw, hd, y) {
@@ -150,6 +151,11 @@ export function createSekreLighting({ renderer = null, scene }) {
   sun.shadow.blurSamples = 8;
   sun.shadow.autoUpdate = false;
   sun.target.position.set(WINDOW_CENTER.x, 0, -1.0);
+  // WAJIB: render peta bayangan SEKALI walau sinar mati. Peta yang belum pernah dirender (shadow.map null) membuat
+  // three r186 mengikat DepthTexture kosong tanpa compareFunction ke sampler2DShadow larik → GL_INVALID_OPERATION,
+  // SEMUA draw bahan ber-cahaya dibuang (dulu: ruangan putih pudar di siang, hitam di malam).
+  sun.shadow.needsUpdate = true;
+  sun.name = 'matahari-jendela';
   const laptopGlow = new THREE.PointLight(0x9cc4ff, 0, 3, 2);
   laptopGlow.position.set(1.5, 1.05, 1.2);
   const motes = createMotes();
@@ -233,7 +239,7 @@ export function createSekreLighting({ renderer = null, scene }) {
       const beam = windowSunFactor(dir) * day * (1 - clamp01(rain * 2));
       sorot.intensity = SOROT_SORE.intensity * sore * day;
       sorot.shadow.autoUpdate = sorot.intensity > 0.01;
-      const redup = 1 - 0.85 * sore;
+      const redup = 1 - 0.65 * sore;
       hemi.intensity *= redup;
       hemi.color.lerp(HANGAT, 0.6 * sore); // grading hangat sore
       windowSpot.intensity *= redup;
@@ -252,8 +258,8 @@ export function createSekreLighting({ renderer = null, scene }) {
       laptopGlow.intensity = laptop ? (level > 0.5 ? 0.25 : 0.9) : 0;
       if (s.screenMaterial) s.screenMaterial.emissiveIntensity = laptop ? 1.4 : 0;
       if (scene.background?.isColor) scene.background.setHex(p.fogColor).multiplyScalar(0.6 + 0.4 * wet);
-      scene.environmentIntensity = (0.08 + 0.25 * day * wet + 0.12 * level) * (1 - 0.8 * sore);
-      s.setExposure?.(0.92 + 0.08 * day * (1 - level));
+      scene.environmentIntensity = (0.05 + 0.25 * day * wet + 0.04 * level) * (1 - 0.8 * sore);
+      s.setExposure?.(0.7 + 0.3 * day); // malam lebih rendah: TL + LED tetap terbaca, ruang tidak pucat
     },
     /** Lepas sumber daya di luar pohon scene: peta bayangan & env map. */
     dispose() {

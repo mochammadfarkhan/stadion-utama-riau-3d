@@ -41,7 +41,9 @@ export async function openSim({ port = Number(process.env.SIM_PORT) || 5176, gpu
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // Galat GL (mis. "Mismatch between texture format and sampler type") datang sebagai WARNING dan membuat draw dibuang diam-diam
+  // (sekre putih pudar, 2026-11-29): tangkap juga, bukan hanya console.error.
+  page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /GL_INVALID|INVALID_OPERATION|Mismatch between texture/i.test(m.text()))) errors.push(m.text()); });
   page.on('response', (res) => { if (res.status() >= 400) errors.push(`HTTP ${res.status()} ${res.url()}`); });
   if (beforeGoto) await beforeGoto(page); // mis. addInitScript untuk menyuntik localStorage
   await page.goto(`http://localhost:${port}/${query}`, { waitUntil: 'load', timeout: 180000 });

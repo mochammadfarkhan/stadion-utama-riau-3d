@@ -20,6 +20,7 @@ import { BLOOM, TILT_SHIFT } from '../config/lowpoly.js';
 
 const MAX_DT = 0.05;
 const MAX_PIXEL_RATIO = RENDER.pixelRatio;
+const SHADOW_LIGHT_RESCAN = 300;  // frame: pindai ulang daftar lampu ber-shadow (lampu baru / scene berubah)
 const SHADOW_INTERVAL = 2;         // peta bayangan dirender ulang tiap N frame (pass shadow ±25% biaya frame)
 const ADAPTIVE_MIN_RATIO = 0.6;   // resolusi adaptif tidak turun di bawah ini
 const ADAPTIVE_TARGET_MS = 20;    // target waktu frame (50 fps)
@@ -82,6 +83,7 @@ export class App {
   #aoWanted = RENDER.ao;
   #aoLoading = false;
   #gate = null; // (id) => boolean; null = semua sistem jalan (lihat setSystemGate)
+  #shadowLights = { scene: null, list: [], frame: -Infinity }; // lampu ber-shadow view aktif (lihat #shadowMapMissing)
 
   constructor(container) {
     this.container = container;
@@ -619,13 +621,40 @@ export class App {
     const h = window.innerHeight;
     r.autoClear = false;
     r.info.reset(); // info.render dihitung per frame (semua pass), bukan per pass
-    r.shadowMap.needsUpdate = ctx?.shadowFrame !== false; // shadow pass tiap SHADOW_INTERVAL frame (hanya kamera utama)
-    r.setViewport(0, 0, w, h);
     const { scene, camera } = this.view;
+    // shadow pass tiap SHADOW_INTERVAL frame (hanya kamera utama), KECUALI ada peta bayangan yang belum ada.
+    r.shadowMap.needsUpdate = this.#shadowMapMissing(scene) || ctx?.shadowFrame !== false;
+    r.setViewport(0, 0, w, h);
     scene.updateMatrixWorld();
     this.post.composer.render(); // pass pertama membersihkan buffer; OutputPass menulis ke layar
     this.labelRoot.children = this.labels.refresh(scene); // anak semu: induk asli label tidak berubah
     this.labelRenderer.render(this.labelRoot, camera);
+  }
+
+  /**
+   * true bila ada lampu castShadow dengan shadow.map null (belum pernah dirender, atau dibuang saat ganti ukuran /
+   * kualitas). Tanpa peta, three r186 mengikat DepthTexture kosong TANPA compareFunction ke sampler2DShadow larik →
+   * GL_INVALID_OPERATION "Mismatch between texture format and sampler type" dan SEMUA draw bahan ber-cahaya dibuang
+   * (interior sekre dulu putih pudar/hitam; di luar: satu frame rusak tiap ganti kualitas bayangan). Lampu itu
+   * dipaksa needsUpdate agar dirender pada frame ini. Daftar lampu di-cache per scene (pindai ulang tiap
+   * SHADOW_LIGHT_RESCAN frame); per frame hanya loop beberapa lampu, tanpa alokasi.
+   */
+  #shadowMapMissing(scene) {
+    const c = this.#shadowLights;
+    if (c.scene !== scene || this.frame - c.frame >= SHADOW_LIGHT_RESCAN) {
+      c.scene = scene;
+      c.frame = this.frame;
+      c.list.length = 0;
+      scene.traverse((o) => { if (o.isLight && o.shadow) c.list.push(o); });
+    }
+    let missing = false;
+    for (const l of c.list) {
+      if (l.castShadow && !l.shadow.map) {
+        l.shadow.needsUpdate = true;
+        missing = true;
+      }
+    }
+    return missing;
   }
 
   /**

@@ -86,7 +86,7 @@ async function main() {
   mkdirSync(o.out, { recursive: true });
   const shots = JSON.parse(readFileSync(o.spec, 'utf8'));
   const vite = await import(pathToFileURL(join(ROOT, 'node_modules', 'vite', 'dist', 'node', 'index.js')).href);
-  const server = await vite.createServer({ root: ROOT, configFile: join(ROOT, 'vite.config.js'), server: { port: PORT, strictPort: true, fs: { strict: false } }, logLevel: 'error' });
+  const server = await vite.createServer({ root: ROOT, configFile: join(ROOT, 'vite.config.js'), server: { port: PORT, strictPort: true, hmr: false, fs: { strict: false } }, logLevel: 'error' });
   await server.listen();
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch({ headless: true, args: GPU_ARGS[o.gpu] ?? GPU_ARGS.d3d11 });
