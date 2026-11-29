@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyGroundDetail } from './groundDetail.js';
+import { applyFarGround } from './farGround.js';
 import { applyFacade } from './facade.js';
 import { NEW as TILE_PALETTE, hexToLinear } from './tilePalette.js';
 import { applyTreeSway } from './treeSway.js';
@@ -314,6 +315,7 @@ export async function createFarCity({
     const glow = manifest.glow ? own(await loadTexture(`${baseUrl}far/${manifest.glow}`).catch(() => null)) : null; // peta pendar malam (opsional)
     if (glow) { glow.colorSpace = THREE.NoColorSpace; glow.anisotropy = 2; }
     const base = applyGroundDetail(new THREE.MeshLambertMaterial({ map: tex }), 'far', 0); // tanpa butir halus (hanya dilihat jauh)
+    applyFarGround(base, { densityMap: glow }); // guna lahan di klien: kota krem-abu, air biru, bercak vegetasi (farGround.js)
     const mat = own(glow ? applyNightGlow(base, { strength: 2.0, glowMap: glow }) : base);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'tanahJauh';

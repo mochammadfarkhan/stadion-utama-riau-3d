@@ -30,7 +30,7 @@ export const NEW = Object.freeze({
   landuse: Object.freeze({
     residential: '#e0d4b4', commercial: '#e8dcc0', retail: '#eadcbc', industrial: '#cfc8bd', education: '#9fcf6a', religious: '#a6d070',
     construction: '#d6c39a', farmland: '#a9d060', cemetery: '#8fc46a', forest: '#3f9a34', scrub: '#6fb04a', wetland: '#6aa878',
-    grass: '#7cc655', park: '#6cc04a', pitch: '#5cb844', parking: '#5a5d66',
+    grass: '#7cc655', park: '#6cc04a', pitch: '#5cb844', parking: '#a6a59f', // parkir: beton terang (B1 2026-11-29; '#5a5d66' terbaca lubang biru-tua dari kamera Kota)
   }),
   roads: Object.freeze({ pedestrian: '#e2d7bd', track: '#b08a5c', footway: '#e6dcc4', path: '#d6c9a8' }),
 });

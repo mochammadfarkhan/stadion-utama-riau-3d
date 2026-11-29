@@ -24,11 +24,17 @@ const NEAR_RANGE = Object.freeze([0.3, 120]);
 /** Gaya maket sore emas (pilihan user 2026-11-13): jam, tilt-shift kuat (pita tajam di tengah), bloom. */
 const MAKET = Object.freeze({ hour: 16.75, band: 0.3, falloff: 0.32, radiusScale: 1.3 }); // pita tajam lebar (arah seni 2026-11-16): blur hanya di tepi atas/bawah
 /** Grading khusus pratinjau kota (arah seni 2026-11-16, gambar target user): hangat, jenuh, kontras tegas; dipulihkan saat keluar. */
-const KOTA_GRADE = Object.freeze({ saturation: 1.35, contrast: 1.14, strength: 0.45, highlight: 0xffd49a, shadow: 0x46679a, satKnee: 0.62, satCeil: 0.93, vignette: 0.2 });
+// B1 2026-11-29: bayangan 0x46679a (biru tua, ×1,6 kanal biru) membuat bayangan & parkir terbaca biru-tua jenuh → ungu netral lembut.
+const KOTA_GRADE = Object.freeze({ saturation: 1.35, contrast: 1.14, strength: 0.36, highlight: 0xffd49a, shadow: 0x7b7290, satKnee: 0.62, satCeil: 0.93, vignette: 0.2 });
 const GRADE_KEYS = Object.freeze(['saturation', 'contrast', 'strength', 'satKnee', 'satCeil', 'vignette', 'highlight', 'shadow']);
 /** Bayangan sudut skala kota (CityAoPass); mati di kualitas rendah. */
 // Nilai hasil 3 putaran bidikan (2026-11-26): intensity < 3 tak terlihat, 8 terlalu gelap + berbintik; bias 0,0008 menjaga atap datar tetap terang.
 const KOTA_AO = Object.freeze({ radius: 12, intensity: 5, power: 1.2, bias: 0.0008, strength: 0.8, samples: 24 });
+/** Kolam cahaya PJU (TimeOfDay.lights.js, cakram 18 m) terbaca polkadot krem dari kamera Kota: dipindah ke lapisan tak terlihat
+ *  selama pratinjau; halo bohlam kecil (NightHalos) tetap jadi titik cahaya hangat. Dipindai ulang berkala (set lampu baru). */
+const POOL_NAME = 'kolamCahayaPJU';
+const HIDDEN_LAYER = 31;
+const POOL_SCAN_S = 3;
 const AUDIO_STEP_S = 0.25;        // jeda pembaruan volume suara (setLevel memakai rampa, tak perlu tiap frame)
 const PHOTO_SCALE = 2;          // foto Kota: resolusi ×2 (label & bar disembunyikan lewat body.is-photo)
 const INTRO_ZOOM = 9;          // intro terbang: mulai dari ketinggian ini lalu menukik ke stadion
@@ -55,6 +61,18 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
   let gradeSaved = null;       // uniform grading sebelum pratinjau (KOTA_GRADE)
   let sound = null;            // { hum, wind } loop suara ambient
   let audioClock = 0;
+  const pools = new Set();      // kolam cahaya yang dipindah lapisan selama pratinjau
+  let poolClock = 0;
+  const hidePool = (o) => {
+    if (o.name !== POOL_NAME || pools.has(o)) return;
+    o.layers.set(HIDDEN_LAYER);
+    pools.add(o);
+  };
+  const scanPools = () => { app.scene.traverse(hidePool); };
+  const restorePools = () => {
+    for (const o of pools) o.layers.set(0);
+    pools.clear();
+  };
   const light = lighting?.userData ?? {};
   const labels = createCityLabels(document.body, {
     landmarks, onSelect: (l) => rig.director.flyTo(l.x, l.z, LABEL_ZOOM),
@@ -182,6 +200,7 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
     labels.setVisible(true);
     controls.setVisible(true);
     shadowSaved = light.getShadowExtent?.() ?? null;
+    scanPools();
     if (light.clouds) light.clouds.visible = false; // kubah awan (±2,2 km) menutupi kota di luar radiusnya dengan kerudung putih
     hud.toast(HINT, true);
     const home = landmarks.find((l) => l.id === stadionId) ?? landmarks[0];
@@ -214,6 +233,7 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
     controls.reset();
     tour = null;
     lapse = false;
+    restorePools();
     if (light.clouds) light.clouds.visible = true;
     if (shadowSaved != null) { light.setShadowExtent?.(shadowSaved); shadowSaved = null; }
     app.setPixelCap?.(styleCap);
@@ -245,6 +265,8 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
       if (Math.abs(extent - (light.getShadowExtent?.() ?? extent)) / extent > 0.1) light.setShadowExtent?.(extent);
       labels.update(camera, dist);
       updateSound(dist, dt);
+      poolClock += dt;
+      if (poolClock > POOL_SCAN_S) { poolClock = 0; scanPools(); }
       proxy?.setNight(nightFactor(time.hour)); // lampu sorot proxy stadion menyala malam
       if (lapse) time.setHour(advanceHour(time.hour, dt));
       controls.setHour(time.hour);
