@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MainMenu, CONFIRM_MS } from '../src/ui/MainMenu.js';
 import { hasAnyProgress } from '../src/ui/menuModel.js';
 import { createRotatePrompt } from '../src/ui/orientation.js';
+import { startAtSekre } from '../src/app/session.js';
 
 function dom() {
   document.body.className = '';
@@ -20,6 +21,10 @@ describe('MainMenu', () => {
     expect(document.getElementById('start').textContent).toBe('Lanjutkan');
     expect(document.getElementById('menu-new').classList.contains('hidden')).toBe(false);
     expect(document.getElementById('menu-hint').textContent).toMatch(/Klik/);
+    // kursor tetap terlihat (seret untuk melihat), selalu mulai dari sekre ERC; tidak lagi "terkunci"
+    expect(document.getElementById('menu-hint').textContent).toMatch(/seret/i);
+    expect(document.getElementById('menu-hint').textContent).toMatch(/sekre ERC/);
+    expect(document.getElementById('menu-hint').textContent).not.toMatch(/terkunci/);
   });
 
   it('tanpa progres: tombol "Mulai dari awal" tetap tersembunyi', () => {
@@ -50,6 +55,20 @@ describe('MainMenu', () => {
     expect(document.getElementById('overlay').classList.contains('menu-away')).toBe(false);
     m.hide();
     expect(document.getElementById('overlay').classList.contains('hidden')).toBe(true);
+  });
+});
+
+describe('startAtSekre (Mulai/Lanjutkan selalu dari sekre)', () => {
+  it('ada startFresh: dipanggil walau ada tempat tersimpan; restore TIDAK dipanggil', async () => {
+    const calls = [];
+    await startAtSekre({ restore: () => { calls.push('restore'); return true; }, startFresh: () => calls.push('fresh') });
+    expect(calls).toEqual(['fresh']);
+  });
+
+  it('startFresh null (distrik UNRI gagal): perilaku lama, restore dipakai', async () => {
+    const calls = [];
+    await startAtSekre({ restore: () => { calls.push('restore'); return false; }, startFresh: null });
+    expect(calls).toEqual(['restore']);
   });
 });
 

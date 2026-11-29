@@ -25,7 +25,7 @@ export function menuModel({ hasProgress, touch }) {
     startLabel: hasProgress ? 'Lanjutkan' : 'Mulai Petualangan',
     showNewGame: Boolean(hasProgress),
     hint: touch
-      ? 'Ketuk tombol untuk mulai. Game dimainkan dalam mode landscape.'
-      : 'Klik tombol untuk mulai; mouse akan terkunci (Esc untuk melepas).',
+      ? 'Ketuk tombol untuk mulai dari sekre ERC. Game dimainkan dalam mode landscape.'
+      : 'Klik tombol untuk mulai dari sekre ERC. Kursor tetap terlihat: seret mouse di layar untuk melihat sekeliling.',
   };
 }

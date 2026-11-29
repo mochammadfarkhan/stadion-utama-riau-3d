@@ -16,6 +16,7 @@ export const CONTROL_HELP = Object.freeze([
   { keys: ['M'], text: 'Minimap' },
   { keys: ['Esc'], text: 'Tutup jurnal / toko / menu, keluar sekre' },
   { group: 'Kamera' },
+  { keys: ['Seret mouse'], text: 'Lihat sekeliling (kursor tetap terlihat)', menu: true },
   { keys: ['V'], text: 'Orang pertama / ketiga, atau keluar dari POV', menu: true },
   { keys: ['C'], text: 'Kamera 3/4 dari atas (nyala/mati)' },
   { keys: ['Q', 'Z'], text: 'Putar kamera 3/4 (atau seret mouse; roda = zoom)' },

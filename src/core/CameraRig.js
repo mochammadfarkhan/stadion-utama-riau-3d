@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PovDirector } from './PovDirector.js';
+import { bindLookDrag } from './lookDrag.js';
 import { CITY, EXIT_KEY, POV_BY_KEY } from './cameraPresets.js';
 import {
   ANGLED, angledOffset, clampDistance, decayYawOffset, shouldSnapAngled, stepPosition, stepYaw, wrap as wrapYaw, zoomDistance,
@@ -25,7 +26,8 @@ const FIRST_ROLL = 0.5;     // orang pertama: cakrawala miring setengah lean
  * CameraRig: kamera pemain third-person (default) atau first-person, ditambah sudut
  * pandang (POV) lewat PovDirector. Selalu SATU kamera yang sama, sehingga rantai
  * post-processing, label, dan bayangan tidak perlu diganti saat pindah POV.
- * Mouse (pointer lock) mengatur pandangan pemain, atau orbit saat POV aktif.
+ * Mouse mengatur pandangan pemain, atau orbit saat POV aktif: default SERET di kanvas (kursor tetap terlihat,
+ * lookDrag.js); pointer lock hanya bila `kunciKursor` (setelan camera.kunciKursor, mode lama).
  */
 export class CameraRig {
   constructor(camera, domElement) {
@@ -40,6 +42,8 @@ export class CameraRig {
     this._snap = true;                       // loncat ke pose ideal pada frame berikutnya (awal, ganti mode, teleport)
     this.obstacleTest = null;                // (x, z) => bool bebas; dipakai menarik kamera dari dinding
     this.locked = false;
+    /** Mode lama: true = requestLock() mengunci pointer (kursor hilang). Default false: kursor selalu terlihat. */
+    this.kunciKursor = false;
     this.sensitivity = 1;                    // pengali MOUSE_SENSITIVITY (settings camera.sensitivity)
     this.followSmoothing = FOLLOW_SMOOTHING; // 1/s (settings camera.followSmoothing)
     this.distanceScale = 1; // pengali jarak orang ketiga (mis. traktor lebih besar dari sepeda)
@@ -93,8 +97,10 @@ export class CameraRig {
         if (e.buttons) this.lookBy(e.movementX, 0);
         return;
       }
-      if (this.locked) this.lookBy(e.movementX, e.movementY);
+      if (this.locked) this.lookBy(e.movementX, e.movementY); // mode lama (kunciKursor)
     }, { signal });
+    // Orang ketiga/pertama/POV: seret yang dimulai di kanvas (Kota & 3/4 memakai jalur e.buttons di atas).
+    bindLookDrag(this.dom, (dx, dy) => this.lookBy(dx, dy), signal, () => !this.director.isCity && !this.#angledActive);
     this.dom.addEventListener('wheel', (e) => {
       if (this.#angledActive) this.setAngledDistance(zoomDistance(this.angledDistance, e.deltaY));
       else this.director.zoomBy(e.deltaY);
@@ -173,7 +179,9 @@ export class CameraRig {
     this._abort.abort();
   }
 
+  /** Kunci pointer (mode lama). kunciKursor false: tidak berbuat apa-apa, kursor tetap terlihat. */
   requestLock() {
+    if (!this.kunciKursor) return;
     try {
       const p = this.dom.requestPointerLock?.();
       p?.catch?.(() => { this.locked = false; }); // ditolak (mis. iframe): tetap third-person

@@ -3,11 +3,12 @@
  * langit-langit (offset diskalakan agar kamera tetap di bawah plafon − margin) dan uji dinding (pullInOffset
  * terhadap isCameraClear). Mode foto: kamera bebas (W/A/S/D maju-geser mengikuti arah pandang, Q/E turun-naik,
  * Shift cepat) dibatasi kotak `bounds`, preset {position, target, fov}. Intip: kamera ke pose tertentu (jendela)
- * selama beberapa detik lalu kembali. Mouse (pointer lock pada `dom`), stick kanan gamepad, dan geser sentuh
+ * selama beberapa detik lalu kembali. Mouse (seret di `dom`, kursor tetap terlihat; pointer lock bila mode lama), stick kanan gamepad, dan geser sentuh
  * memanggil lookBy (dirutekan composition root). Konvensi yaw = CameraRig/sepeda.
  */
 import * as THREE from 'three';
 import { firstPersonDirection, pullInOffset, thirdPersonOffset, wrapAngle } from './cameraMath.js';
+import { bindLookDrag } from './lookDrag.js';
 
 const MOUSE_SENSITIVITY = 0.0022;
 const PITCH_LIMIT = Math.PI / 2.3;
@@ -65,8 +66,9 @@ export class InteriorCameraRig {
     this._abort = new AbortController();
     if (dom && typeof document !== 'undefined') {
       document.addEventListener('mousemove', (e) => {
-        if (document.pointerLockElement === dom) this.lookBy(e.movementX, e.movementY);
+        if (document.pointerLockElement === dom) this.lookBy(e.movementX, e.movementY); // mode lama (kunciKursor)
       }, { signal: this._abort.signal });
+      bindLookDrag(dom, (dx, dy) => this.lookBy(dx, dy), this._abort.signal); // default: seret, kursor terlihat
     }
   }
 

@@ -30,6 +30,11 @@ export function bindCamera(store, { rig, camera, hud = null, app = null }) {
   on('camera.touchSensitivity', (v) => { rig.touchSensitivity = v; });
   on('camera.padSensitivity', (v) => { rig.padSensitivity = v; });
   on('camera.invertY', (v) => { rig.invertY = Boolean(v); });
+  // Mode lama: kunci kursor. Mati (default) = kursor selalu terlihat; lock yang masih aktif dilepas.
+  on('camera.kunciKursor', (v) => {
+    rig.kunciKursor = Boolean(v);
+    if (!v && typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.();
+  });
   try { on('aksesibilitas.reduceMotion', (v) => { rig.reduceMotion = Boolean(v); }); } catch { /* setelan aksesibilitas belum ada (R21) */ }
   on('camera.followSmoothing', (v) => { rig.followSmoothing = v; });
 

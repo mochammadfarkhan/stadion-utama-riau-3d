@@ -8,7 +8,18 @@ import { mountSettingsPanel } from '../ui/mountSettingsPanel.js';
 export const session = { started: false };
 
 /**
- * Menu utama: Mulai/Lanjutkan, Mulai dari awal, Pengaturan; klik kanvas mengunci pointer sesudah mulai.
+ * Mulai/Lanjutkan: SELALU ke titik mulai (depan sekre ERC) lewat startFresh; kemajuan (cerita, dompet, kebun, tas)
+ * tidak disentuh. startFresh null (distrik UNRI gagal) → perilaku lama: pulihkan tempat terakhir.
+ * @returns {Promise<unknown>}
+ */
+export function startAtSekre({ restore = null, startFresh = null }) {
+  if (startFresh) return Promise.resolve(startFresh());
+  return Promise.resolve(restore?.());
+}
+
+/**
+ * Menu utama: Mulai/Lanjutkan, Mulai dari awal, Pengaturan. Kursor selalu terlihat (seret untuk melihat);
+ * pointer lock hanya bila setelan camera.kunciKursor (rig.requestLock tidak berbuat apa-apa bila mati).
  * @returns {Promise<{panel: object|null, dispose(): void}>} hasil mountSettingsPanel
  */
 export function setupMenu({ app, rig, hud, store, touchUi, touch, menu, story, input = null, restore = null, startFresh = null, resetGame = () => story.reset() }) {
@@ -23,12 +34,12 @@ export function setupMenu({ app, rig, hud, store, touchUi, touch, menu, story, i
       touchUi.setVisible(true); // pointer lock tidak ada di ponsel; kontrol layar menggantikannya
       requestLandscape(); // layar penuh + kunci landscape (gestur pengguna = tombol Mulai)
     } else {
-      rig.requestLock();
+      rig.requestLock(); // mode lama saja (kunciKursor); default kursor tetap terlihat
     }
   };
   menu.on({
-    // Lanjutkan: kembali ke tempat + kendaraan terakhir; tanpa simpanan tempat → titik mulai (sekre). Layar perjalanan menutupi.
-    start: () => { begin(); Promise.resolve(restore?.()).then((moved) => { if (!moved) startFresh?.(); }); },
+    // Mulai/Lanjutkan: selalu dari sekre ERC (kemajuan tetap). Layar perjalanan menutupi.
+    start: () => { begin(); startAtSekre({ restore, startFresh }); },
     newGame: () => { resetGame(); begin(); startFresh?.(); }, // cerita + dompet + kebun + tas; mulai di depan sekre ERC
     settings: () => { menu.away(true); panel?.togglePanel?.(true); },
   });
@@ -39,7 +50,7 @@ export function setupMenu({ app, rig, hud, store, touchUi, touch, menu, story, i
   }).then((mounted) => {
     panel = mounted.panel;
     if (!mounted.panel) {
-      // tanpa panel: klik kanvas mengunci pointer (panel memasang handler sendiri, cek isPointerOverUI)
+      // tanpa panel: klik kanvas mengunci pointer bila kunciKursor (panel memasang handler sendiri, cek isPointerOverUI)
       app.renderer.domElement.addEventListener('click', () => {
         if (started && !hud.shopOpen && !touch) rig.requestLock();
       });

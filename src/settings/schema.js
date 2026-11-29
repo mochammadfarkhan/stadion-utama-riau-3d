@@ -104,6 +104,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
           touchSensitivity: range('Kepekaan sentuh', 1, 0.3, 3, 0.05, { unit: '×' }),
           padSensitivity: range('Kepekaan gamepad', 1, 0.3, 3, 0.05, { unit: '×' }),
           invertY: toggle('Balik sumbu Y', false),
+          kunciKursor: toggle('Kunci kursor saat melihat (mode lama)', false),
           followSmoothing: range('Kehalusan kamera', 6, 1, 15, 0.5),
           kotaMaket: toggle('Pratinjau Kota (K): gaya maket sore emas', true),
           kotaSuara: toggle('Pratinjau Kota (K): suara ambient', true),

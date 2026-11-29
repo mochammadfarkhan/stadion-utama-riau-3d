@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { CONTROL_HELP } from '../src/config/controlsHelp.js';
 
 const SOURCES = ['src/app/keymap.js', 'src/entities/Bicycle.js', 'src/app/inventory.js', 'src/app/farm.js',
-  'src/core/cameraPresets.js', 'src/ui/Panel.js', 'src/core/Input.js', 'src/app/shop.js'];
+  'src/core/cameraPresets.js', 'src/ui/Panel.js', 'src/core/Input.js', 'src/app/shop.js',
+  'src/core/lookDrag.js'];
 const code = SOURCES.map((p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } }).join('\n');
 
 /** Label tombol di bantuan → pola yang harus muncul di kode. */
@@ -18,6 +19,7 @@ const pattern = (k) => {
   if (k === 'Shift') return /Shift/;
   if (k === 'Space') return /Space/;
   if (k === 'F1') return /F1/;
+  if (k === 'Seret mouse') return /addEventListener\('pointerdown'[\s\S]*lookDragMove/; // seret-untuk-melihat terpasang
   return null;
 };
 
