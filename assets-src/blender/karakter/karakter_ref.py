@@ -122,6 +122,21 @@ def arm_runs(front, z):
     return out
 
 
+def leg_runs(front, z):
+    """Dua run kaki terpisah di dekat sumbu (di bawah selangkangan): {'L'|'R': [pusat keluar (m), setengah lebar]}."""
+    lim = 0.30 / front.s
+    runs = [ab for ab in front.runs(z) if abs((ab[0] + ab[1]) / 2 - front.c) < lim and (ab[1] - ab[0]) * front.s < 0.26]
+    left = [ab for ab in runs if (ab[0] + ab[1]) / 2 < front.c]   # kiri gambar = kanan karakter
+    right = [ab for ab in runs if (ab[0] + ab[1]) / 2 > front.c]
+    if not left or not right:
+        return {}
+    out = {}
+    for side, cand, sgn in (('R', left, -1), ('L', right, 1)):
+        a, b = max(cand, key=lambda ab: ab[1] - ab[0])
+        out[side] = [round(sgn * ((a + b) / 2 - front.c) * front.s, 4), round((b - a + 1) / 2 * front.s, 4)]
+    return out
+
+
 def profiles(front, side, back):
     prof = []
     for z in np.arange(0.0, front.bot * front.s + 0.2, BIN):
@@ -132,7 +147,8 @@ def profiles(front, side, back):
                      'front': [round(v, 4) for v in e] if e else None,
                      'side': [round(v, 4) for v in f] if f else None,
                      'back': [round(v, 4) for v in bk] if bk else None,
-                     'arm': arm_runs(front, z) if 0.55 < z < 1.30 else {}})
+                     'arm': arm_runs(front, z) if 0.55 < z < 1.30 else {},
+                     'legs': leg_runs(front, z) if 0.05 < z < 0.80 else {}})
     return prof
 
 

@@ -34,7 +34,7 @@ def unlit(obj):
     mat.use_backface_culling = False
 
 
-def build(out, pids=('cardigan_hijab', 'tactical_blonde')):
+def build(out, pids=('cardigan_hijab', 'tactical_blonde', 'tactical_hijab')):
     K = runpy.run_path(os.path.join(HERE, 'karakter_preset.py'))
     lines = []
     for pid in pids:

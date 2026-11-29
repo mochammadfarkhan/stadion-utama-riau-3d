@@ -44,7 +44,7 @@ def score(out, pid):
 
 if __name__ == '__main__':
     out = sys.argv[1]
-    for pid in sys.argv[2:] or ('cardigan_hijab', 'tactical_blonde'):
+    for pid in sys.argv[2:] or ('cardigan_hijab', 'tactical_blonde', 'tactical_hijab'):
         r = score(out, pid)
         mean_iou = sum(v[0] for v in r.values()) / 3
         print(pid, r, f'IoU rata-rata {mean_iou:.3f}')

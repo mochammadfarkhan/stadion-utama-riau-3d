@@ -15,13 +15,13 @@ EYE_H, BROW_H, LIP_H = 0.107, 0.137, 0.041  # tinggi fitur dari dagu
 
 
 
-def paint_atlas(path, brow_hex, iris_hex=0x6B4423):
+def paint_atlas(path, brow_hex, skin_hex=SKIN, iris_hex=0x6B4423):
     from PIL import Image, ImageDraw, ImageFilter
     S = 4  # supersampling
     A = 512 * S
     img = Image.new('RGB', (A, A), (255, 255, 255))
     d = ImageDraw.Draw(img)
-    skin = ((SKIN >> 16) & 255, (SKIN >> 8) & 255, SKIN & 255)
+    skin = ((skin_hex >> 16) & 255, (skin_hex >> 8) & 255, skin_hex & 255)
     d.rectangle((0, 0, A // 2, A // 2), fill=skin)
 
     def px(x, h):  # wajah: x meter, h dari dagu → piksel kuadran kiri atas
@@ -93,4 +93,4 @@ def paint_atlas(path, brow_hex, iris_hex=0x6B4423):
 
 
 if __name__ == '__main__':
-    paint_atlas(sys.argv[1], int(sys.argv[2], 16))
+    paint_atlas(sys.argv[1], int(sys.argv[2], 16), int(sys.argv[3], 16) if len(sys.argv) > 3 else SKIN)

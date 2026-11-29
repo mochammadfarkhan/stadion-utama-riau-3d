@@ -3,11 +3,11 @@ Karakter jadi DIBANGUN DARI KODE mengikuti gambar rujukan user (sumber/preset/re
 (E:/laragon/www/golden-temple/.claude/skills/procedural-3d-object): satuan meter dari satu SPEC, bagian = loft irisan
 penampang, render berdampingan dengan rujukan → perbaiki → ulangi.
 
-Mode rujukan (alur user "plane 2D → maju-mundurkan vertex"): karakter_ref.py menganalisis lembar rujukan
-(kalibrasi tiap tampak, sudut lengan A-pose, profil siluet). Model dibangun dalam A-pose yang SAMA, vertex
-didorong-tarik ke profil siluet, lalu UV tiap face diproyeksikan dari tampak yang menghadapnya (depan/belakang/
-samping) sehingga warna, wajah, batik, dan lipatan persis gambar konsep. Terakhir lengan diputar ke pose game
-(REST_TILT); UV ikut vertex. Bagian tanpa rujukan (hijab pada varian kargo) memakai warna vertex + strip putih.
+Mode rujukan (alur user "plane 2D → maju-mundurkan vertex"; BENTUK yang disamakan, bukan gambar ditempel):
+karakter_ref.py menganalisis lembar rujukan (kalibrasi tiap tampak, sudut lengan A-pose, profil siluet, run lengan &
+kaki per baris). Model dibangun dalam A-pose yang SAMA, vertex didorong-tarik ke siluet per baris (badan, kepala,
+lengan & kaki per sisi), warna datar tiap bagian diambil dengan pipet dari rujukan (median piksel di posisi face
+bagian itu), lalu lengan diputar ke pose game (REST_TILT). Tekstur hanya atlas kecil: mata/alis/bibir & motif batik.
 
 Bobot 13 tulang (nama = pivot Humanoid) dihitung saat membangun: tiap bagian tahu tulangnya.
 Keluaran: public/models/karakter/preset-<id>.glb (+ sumber/preset/<id>-rig.blend dengan plane rujukan).
@@ -27,7 +27,7 @@ OUT = os.path.join(ROOT, 'public', 'models', 'karakter')
 PRESETS = ('tactical_blonde', 'tactical_hijab', 'cardigan_hijab')
 # Lembar rujukan per preset (+ apakah kepala ikut dicocokkan: hijab taktis memakai badan rujukan pirang).
 AUTO_FIT = False
-REFS = {'tactical_blonde': ('ref-tactical_blonde.jpg', True), 'tactical_hijab': ('ref-tactical_blonde.jpg', False),
+REFS = {'tactical_blonde': ('ref-tactical_blonde.jpg', True), 'tactical_hijab': ('ref-tactical_hijab.jpg', True),
         'cardigan_hijab': ('ref-cardigan_hijab.jpg', True)}
 TAU = math.tau
 
@@ -37,13 +37,14 @@ HEAD_H = 0.245
 HEAD_K = HEAD_H / 0.225  # skala profil kepala
 NECK_Z = 1.40          # pivot kepala
 HIP_Z = 0.86           # body/spine + sendi pinggul
-HIP_X = 0.085
+HIP_X = 0.10            # rujukan: pusat paha ±0,10 m, celah antar kaki sampai z≈0,84
 KNEE_Z = 0.46
-SHOULDER = (0.145, 1.32)
+SHOULDER_SPEC = (0.145, 1.29)  # rujukan: bahu landai, lengan keluar di z ≈ 1,29
+SHOULDER = SHOULDER_SPEC  # per karakter diganti dari rujukan (build_one)
 REST_TILT = math.radians(7)   # pose game
 ARM_TILT = REST_TILT          # kemiringan lengan saat MEMBANGUN (mode rujukan: sudut A-pose rujukan)
-UPPER_ARM = 0.225       # diukur dari rujukan: ujung jari A-pose di z ≈ 0,81–0,84
-FOREARM = 0.205
+UPPER_ARM = 0.20        # diukur dari rujukan: bahu z 1,29 → ujung jari A-pose z ≈ 0,83 (0,52 m)
+FOREARM = 0.18
 GRIP = 0.06
 ARM_K = (UPPER_ARM + FOREARM) / 0.495  # posisi lengan baju/gelang ditulis untuk pergelangan 0,495            # titik pegang = pergelangan + GRIP
 BONES = ('body', 'spine', 'headPivot', 'shoulderL', 'elbowL', 'handL', 'shoulderR', 'elbowR', 'handR',
@@ -156,11 +157,13 @@ class Mesh:
         self.w = []
         self.f = []  # (indeks, warna, region|None)
         self.ft = []  # tag bagian per face ('hijab', 'rambut', …)
+        self.vt = []  # tag bagian per vertex (fit per bagian mengukur loft utama saja)
         self.tag = 'badan'
 
     def vert(self, p, weigh):
         self.v.append(Vector(p))
         self.w.append(weigh(Vector(p)))
+        self.vt.append(self.tag)
         return len(self.v) - 1
 
     def face(self, idx, color, region=None):
@@ -268,6 +271,12 @@ def head_rings(scale=1.0, grow=0.0, h_from=0.0, window=None, n=16, bottom=()):
 
 
 def build_head(m, skin, ears=True):
+    prev, m.tag = m.tag, 'kepala'
+    _build_head(m, skin, ears)
+    m.tag = prev
+
+
+def _build_head(m, skin, ears):
     face_region = lambda c, n: 'face' if n.y < -0.25 and abs(c.x) < FACE_W / 2 and c.z > CHIN_Z - 0.005 else None  # noqa: E731
     m.loft(head_rings(), skin, w_head, cap0=True, cap1=True, region=face_region)
     # Hidung: piramida kecil (ikut terproyeksi tekstur wajah).
@@ -301,13 +310,17 @@ def build_sleeve(m, sx, color, secs, w=None):
     """secs = [(t, ru, rv)] sepanjang sumbu lengan."""
     s, d, u = arm_axis(sx)
     v = Vector((0, 1, 0))
+    prev, m.tag = m.tag, 'lengan'
     m.loft([ring_axis(s + d * (t * ARM_K), u, v, ru, rv, 10) for t, ru, rv in secs], color, w or w_arm(sx), cap0=True, cap1=True)
+    m.tag = prev
 
 
 def build_legs(m, color, secs, cap1=True):
+    prev, m.tag = m.tag, 'kaki'
     for sx in (1, -1):
         m.loft([ring_z(z, rx, ry, ry, n=12, cx=sx * HIP_X + sx * ox) for z, rx, ry, ox in secs], color, w_legs,
                cap0=True, cap1=cap1)
+    m.tag = prev
 
 
 def build_foot(m, sx, color, sole, h=0.10, length=0.25, w=0.048, shaft=None, x=None):
@@ -353,6 +366,21 @@ def torso_secs_shirt():
             (1.335, 0.134, 0.074, 0.072), (1.365, 0.105, 0.060, 0.062), (1.39, 0.062, 0.050, 0.052), (1.405, 0.048, 0.046, 0.048))
 
 
+def build_buttons(m, color, z0=0.99, z1=1.29, n=6):
+    """Plaket kemeja + kancing kecil di garis tengah depan (mengikuti permukaan torso)."""
+    secs = {round(z, 3): (rx, ryf) for z, rx, ryf, _ in torso_secs_shirt()}
+    keys = sorted(secs)
+
+    def front_y(z):
+        lo = max([k for k in keys if k <= z] or [keys[0]])
+        hi = min([k for k in keys if k >= z] or [keys[-1]])
+        t = (z - lo) / (hi - lo) if hi > lo else 0
+        return -(secs[lo][1] * (1 - t) + secs[hi][1] * t)
+    for i in range(n):
+        z = lerp(z0, z1, i / (n - 1))
+        m.box((0.0, front_y(z) - 0.004, z), (0.005, 0, 0), (0, 0.003, 0), (0, 0, 0.005), color, w_torso)
+
+
 def build_tactical(m, hijab):
     skin = hexlin(SKIN)
     shirt = hexlin(0xF3F3F6)
@@ -372,24 +400,31 @@ def build_tactical(m, hijab):
                                                (sx * 0.056, -0.090, 1.335), (sx * 0.074, -0.058, 1.385))]
             m.face(q if sx > 0 else q[::-1], shirt)
         m.torus((0, -0.03, 1.355), (1, 0, 0), (0, -0.55, -0.35), 0.05, 0.003, gold, w_torso, n=10, m=3)  # kalung
-    for sx in (1, -1):  # lengan kemeja digulung sampai bawah siku
+    build_buttons(m, hexlin(0xD8D8DE))
+    for sx in (1, -1):  # lengan kemeja digulung
+        e = 0.37 if hijab else 0.30  # rujukan: hijab-kargo digulung 3/4, pirang tepat di bawah siku
         build_sleeve(m, sx, shirt, ((-0.02, 0.018, 0.022), (0.015, 0.040, 0.044), (0.06, 0.047, 0.049), (0.16, 0.044, 0.046),
-                                    (0.27, 0.046, 0.046), (0.285, 0.054, 0.054), (0.33, 0.052, 0.052)))
-        build_sleeve(m, sx, skin, ((0.31, 0.036, 0.038), (0.40, 0.030, 0.032), (0.49, 0.022, 0.026)))
+                                    (e - 0.06, 0.044, 0.044), (e - 0.045, 0.054, 0.054), (e, 0.052, 0.052)))
+        build_sleeve(m, sx, skin, ((e - 0.02, 0.036, 0.038), (0.40, 0.030, 0.032), (0.49, 0.022, 0.026)))
         build_hand(m, sx, skin)
         s, d, u = arm_axis(sx)
         for k in (0.0, 0.012):  # gelang emas
             m.torus(s + d * ((0.475 + k) * ARM_K), u, Vector((0, 1, 0)), 0.029, 0.0035, gold, w_arm(sx), n=10, m=3)
     # Celana kargo + saku.
     m.loft([ring_z(z, rx, ryf, ryb, n=16) for z, rx, ryf, ryb in
-            ((0.995, 0.124, 0.088, 0.088), (0.93, 0.150, 0.100, 0.110), (0.85, 0.162, 0.100, 0.116), (0.78, 0.150, 0.094, 0.100))],
+            ((0.995, 0.124, 0.088, 0.088), (0.93, 0.150, 0.100, 0.110), (0.88, 0.160, 0.100, 0.114), (0.845, 0.130, 0.090, 0.100))],
            olive, w_legs, cap0=True, cap1=True)
-    build_legs(m, olive, ((0.86, 0.086, 0.088, 0.0), (0.70, 0.080, 0.084, 0.004), (0.50, 0.066, 0.068, 0.006),
-                          (0.44, 0.064, 0.066, 0.006), (0.32, 0.062, 0.064, 0.006), (0.23, 0.060, 0.062, 0.006)))
+    build_legs(m, olive, ((0.88, 0.084, 0.088, 0.0), (0.74, 0.084, 0.084, 0.004), (0.62, 0.074, 0.074, 0.008),
+                          (0.50, 0.066, 0.068, 0.010), (0.40, 0.068, 0.068, 0.014), (0.30, 0.064, 0.064, 0.020),
+                          (0.23, 0.056, 0.058, 0.025)))
     for sx in (1, -1):
-        x = sx * (HIP_X + 0.082)
+        x = sx * (HIP_X + 0.084)
         m.box((x, 0.0, 0.565), (0.012, 0, 0), (0, 0.048, 0), (0, 0, 0.068), olive_dk, w_legs)
         m.box((x + sx * 0.004, 0.0, 0.632), (0.013, 0, 0), (0, 0.051, 0), (0, 0, 0.016), olive, w_legs)
+    m.box((0.0, -0.099, 0.90), (0.004, 0, 0), (0, 0.003, 0), (0, 0, 0.06), olive_dk, w_legs)  # jahitan depan
+    for sx in (1, -1):  # saku belakang + tutup
+        m.box((sx * 0.065, 0.112, 0.87), (0.038, 0, 0), (0, 0.006, 0), (0, 0, 0.045), olive_dk, w_legs)
+        m.box((sx * 0.065, 0.118, 0.905), (0.042, 0, 0), (0, 0.006, 0), (0, 0, 0.012), olive, w_legs)
     # Sabuk hitam + ekor menjuntai.
     belt = hexlin(0x1E1E20)
     m.loft([ring_z(z, 0.131, 0.093, 0.093, n=16) for z in (0.94, 0.975)], belt, w_torso)
@@ -397,10 +432,19 @@ def build_tactical(m, hijab):
     m.box((0.042, -0.098, 0.86), (0.014, 0, 0), (0, 0.003, 0), (0, 0, 0.09), belt, w_legs)
     # Sepatu bot.
     boot, sole = hexlin(0x5B3A28), hexlin(0x2A1E17)
+    lace = hexlin(0x3A2418)
     for sx in (1, -1):
-        build_foot(m, sx, boot, sole, h=0.10, length=0.27, w=0.052, shaft=(0.05, 0.25, 0.062))
+        x = sx * (HIP_X + 0.028)
+        build_foot(m, sx, boot, sole, h=0.10, length=0.24, w=0.044, shaft=(0.05, 0.25, 0.049), x=x)
+        m.box((x, -0.02, 0.016), (0.048, 0, 0), (0, 0.15, 0), (0, 0, 0.016), sole, w_legs)  # sol tebal
+        m.box((x, 0.075, 0.03), (0.043, 0, 0), (0, 0.035, 0), (0, 0, 0.03), sole, w_legs)   # tumit
+        for k in range(5):  # tali silang di depan batang bot
+            z = 0.10 + k * 0.03
+            yf = -0.036  # muka depan batang (pusat batang y=0,015, jari-jari 0,049)
+            m.box((x, yf, z), (0.022, 0, 0.010), (0, 0.002, 0), (0.003, 0, -0.002), lace, w_legs)
+            m.box((x, yf, z), (0.022, 0, -0.010), (0, 0.002, 0), (0.003, 0, 0.002), lace, w_legs)
     if hijab:
-        build_hijab(m, hexlin(0xD9BE93), hexlin(0x8E7458), tail=False, drape=0.86)
+        build_hijab(m, hexlin(0xE6D3A3), hexlin(0xB8A27A), tail=True, drape=0.92)
         build_sunglasses(m, CHIN_Z + HEAD_H + 0.030, -0.040, hexlin(0x1C1C1E))
     else:
         build_blonde_hair(m, hexlin(0xEDCD78), hexlin(0x2A2A2C))
@@ -446,9 +490,13 @@ def _build_hijab(m, cloth, under, tail, drape_k=1.0):
 
     def col(c, n):
         return under if (c.z > CHIN_Z + 0.135 and c.y < -0.05 and c.z < CHIN_Z + 0.185) else cloth
-    wrap = ((-0.035, 0.058, 0.060, 0.062, 0.010), (-0.012, 0.062, 0.066, 0.066, 0.000), (0.004, 0.064, 0.070, 0.068, -0.004),
-            (0.036, 0.064, 0.072, 0.064, -0.006))
+    wrap = ((-0.035, 0.050, 0.058, 0.064, 0.010), (-0.012, 0.052, 0.062, 0.064, 0.000), (0.004, 0.055, 0.066, 0.066, -0.004),
+            (0.036, 0.058, 0.070, 0.064, -0.006))
     rings = head_rings(scale=1.08, grow=0.013, h_from=0.05, window=window, bottom=wrap)
+    for r in rings:  # tudung menggembung di belakang kepala (ikatan/ciput di balik kain, rujukan samping)
+        for q in r:
+            if q.y > 0.02 and q.z > CHIN_Z + 0.03:
+                q.y += 0.022 * ramp(q.z, CHIN_Z + 0.03, CHIN_Z + 0.12) * (1 - ramp(q.z, CHIN_Z + 0.20, CHIN_Z + 0.27))
     m.loft(rings, col, w_hood, closed=False, cap1=True)
     # Kain jatuh menutup bahu & dada (ujung depan lebih panjang).
     def drape(z, rx, ryf, ryb, drop=0.0):
@@ -460,9 +508,13 @@ def _build_hijab(m, cloth, under, tail, drape_k=1.0):
             drape(1.355, 0.160, 0.118, 0.108, 0.04), drape(1.32, 0.172, 0.126, 0.116, 0.10),
             drape(1.295, 0.176, 0.130, 0.118, 0.15)],
            cloth, w_torso)
-    if tail:
-        path = [(0.02, 0.095, 1.40), (0.035, 0.130, 1.28), (0.045, 0.140, 1.14), (0.05, 0.138, 1.02)]
-        m.loft(tube(path, (0.035, 0.042, 0.040, 0.030), up=(1, 0, 0), n=8, flat=0.25), cloth, w_spine, cap1=True)
+    # Lilitan kain di bawah dagu (kain melingkar leher, sedikit miring) — tampak di rujukan depan & samping.
+    loop = [Vector((math.sin(a) * 0.084, -math.cos(a) * 0.088 - 0.006, CHIN_Z - 0.040 - 0.022 * math.cos(a)))
+            for a in (TAU * i / 16 for i in range(17))]
+    m.loft(tube(loop, [0.022] * 17, up=(0, 0, 1), n=6, flat=0.7), cloth, w_hood)
+    if tail:  # ekor kain dari tengkuk ke punggung, sisi kanan karakter (−X), menjuntai sampai pinggang
+        path = [(-0.03, 0.095, 1.42), (-0.05, 0.110, 1.31), (-0.06, 0.112, 1.19), (-0.064, 0.108, 1.08), (-0.065, 0.104, 1.00)]
+        m.loft(tube(path, (0.040, 0.050, 0.050, 0.046, 0.036), up=(1, 0, 0), n=8, flat=0.28), cloth, w_spine, cap1=True)
 
 
 def build_cardigan(m):
@@ -479,8 +531,20 @@ def build_cardigan(m):
     def gap(z):
         return math.radians(lerp(30, 20, ramp(z, 1.0, 1.36)))
     secs = ((1.375, 0.150, 0.080, 0.078), (1.33, 0.170, 0.100, 0.092), (1.22, 0.152, 0.130, 0.098), (1.10, 0.142, 0.115, 0.097),
-            (1.00, 0.152, 0.116, 0.104), (0.88, 0.180, 0.128, 0.122), (0.76, 0.192, 0.134, 0.132), (0.65, 0.200, 0.138, 0.138))
+            (1.00, 0.152, 0.116, 0.104), (0.88, 0.184, 0.132, 0.124), (0.76, 0.205, 0.142, 0.136), (0.65, 0.216, 0.148, 0.142))
     m.loft([ring_z(z, rx, ryf, ryb, n=20, a0=gap(z), a1=TAU - gap(z)) for z, rx, ryf, ryb in secs], maroon, w_coat, closed=False)
+    lapel = hexlin(0x6E2D29)
+    for sx in (1, -1):  # kerah balik: pita miring di tepi bukaan, melebar ke dada atas
+        rings = []
+        for z, rx, ryf, ryb in secs:
+            if z < 0.95:
+                continue
+            a = gap(z)
+            e0 = ring_z(z, rx + 0.004, ryf + 0.004, ryb, n=2, a0=sx * a, a1=sx * a)[0]
+            wdt = lerp(0.018, 0.045, ramp(z, 1.0, 1.3))
+            e1 = ring_z(z, rx + 0.008, ryf + 0.010, ryb, n=2, a0=sx * (a + wdt / max(rx, 0.05)), a1=sx * (a + wdt / max(rx, 0.05)))[0]
+            rings.append([e0, e1])
+        m.loft(rings, lapel, w_coat, closed=False)
     for sx in (1, -1):  # lengan balon bermanset
         # Lengan balon: ramping di lengan atas, menggembung di lengan bawah, manset di pergelangan (rujukan).
         build_sleeve(m, sx, maroon, ((-0.02, 0.020, 0.024), (0.015, 0.040, 0.044), (0.06, 0.046, 0.048), (0.18, 0.048, 0.050),
@@ -499,14 +563,15 @@ def build_cardigan(m):
             m.blob(p, 0.0055, 0.0055, 0.0055, hexlin(GOLD), w_arm(-1), n=5, m=3)
     # Kulot lebar + pergelangan kaki + loafer.
     m.loft([ring_z(z, rx, ryf, ryb, n=16) for z, rx, ryf, ryb in
-            ((1.02, 0.120, 0.086, 0.086), (0.95, 0.150, 0.100, 0.108), (0.85, 0.166, 0.106, 0.116), (0.77, 0.158, 0.100, 0.104))],
+            ((1.02, 0.120, 0.086, 0.086), (0.95, 0.150, 0.100, 0.108), (0.88, 0.166, 0.106, 0.116), (0.80, 0.150, 0.100, 0.104))],
            taupe, w_legs, cap0=True, cap1=True)
-    build_legs(m, taupe, ((0.86, 0.090, 0.092, 0.0), (0.60, 0.100, 0.100, 0.010), (0.34, 0.112, 0.112, 0.016),
-                          (0.165, 0.122, 0.122, 0.020)), cap1=True)
+    build_legs(m, taupe, ((0.86, 0.084, 0.088, 0.0), (0.60, 0.092, 0.096, 0.0), (0.34, 0.106, 0.110, 0.004),
+                          (0.165, 0.116, 0.120, 0.006)), cap1=True)
     for sx in (1, -1):
         m.loft([ring_z(z, 0.030, 0.032, 0.032, n=8, cx=sx * 0.115, cy=0.01) for z in (0.03, 0.19)], skin, w_legs)
         build_foot(m, sx, hexlin(0x3E2A20), hexlin(0x241812), h=0.08, length=0.25, w=0.05, x=sx * 0.115)
         m.box((sx * 0.115, 0.05, 0.02), (0.032, 0, 0), (0, 0.024, 0), (0, 0, 0.02), hexlin(0x241812), w_legs)
+        m.box((sx * 0.115, -0.06, 0.006), (0.046, 0, 0), (0, 0.13, 0), (0, 0, 0.006), hexlin(0x241812), w_legs)
     # Tas selempang di pinggul kiri + tali dari bahu kiri.
     bag = hexlin(0x7B4B2B)
     m.box((0.215, 0.0, 0.84), (0.026, 0, 0), (0, 0.072, 0), (0, 0, 0.058), bag, w_spine)
@@ -518,12 +583,16 @@ def build_cardigan(m):
 
 
 # ---------------------------------------------------------------- atlas (wajah + batik): karakter_atlas.py (PIL, Python sistem)
-def paint_atlas(path, brow_hex):
+BROWS = {'tactical_blonde': 0xA9824A, 'tactical_hijab': 0x4A3426, 'cardigan_hijab': 0x3A2418}
+
+
+def paint_atlas(path, brow_hex, skin_hex=None):
     import subprocess
     import sys as _sys
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'karakter_atlas.py')
     py = os.environ.get('PYTHON_SISTEM', 'python')
-    r = subprocess.run([py, script, path, hex(brow_hex)], capture_output=True, text=True)
+    args = [py, script, path, hex(brow_hex)] + ([hex(skin_hex)] if skin_hex is not None else [])
+    r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f'atlas gagal: {r.stderr}')
     return _sys
@@ -592,8 +661,6 @@ def region_uv(reg, p):
     if isinstance(reg, str) and reg.startswith('proj:'):
         parts = reg.split(':')
         return proj_uv(parts[1], p, parts[2] if len(parts) > 2 else None)
-    if reg == 'putih':
-        return white_uv()
     if reg == 'face':
         u = (p.x + FACE_W / 2) / FACE_W
         v = (p.z - CHIN_Z) / HEAD_H
@@ -625,7 +692,7 @@ def to_object(m, pid, atlas_path):
     for fi, (poly, (_idx, c, reg)) in enumerate(zip(me.polygons, m.f)):
         for k, li in enumerate(poly.loop_indices):
             vi = me.loops[li].vertex_index
-            col.data[li].color = (*c, 1.0) if reg in (None, 'putih') else (1.0, 1.0, 1.0, 1.0)
+            col.data[li].color = (*c, 1.0) if reg is None else (1.0, 1.0, 1.0, 1.0)
             uv.data[li].uv = frozen[fi][k] if frozen else region_uv(reg, m.v[vi])
         poly.use_smooth = False
     me.color_attributes.active_color = col
@@ -682,6 +749,15 @@ def analyse_ref(pid, height):
     return data
 
 
+def ref_shoulder_x(data, tilt):
+    """x sendi bahu dari garis tengah lengan rujukan di z 1,30 (sisi bertas bisa melebar: ambil yang lebih sempit)."""
+    xs = [a['x_at'][0] for a in data['arm'].values()]
+    if not xs:
+        return SHOULDER[0]
+    x = min(xs) if max(xs) - min(xs) > 0.02 else sum(xs) / len(xs)
+    return max(0.12, min(0.17, x - (SHOULDER[1] - 1.30) * math.tan(tilt)))
+
+
 def ref_tilt(data):
     """Sudut lengan A-pose rujukan: sisi dengan sampel terbanyak (sisi lain bisa terganggu tas/kuncir)."""
     arms = sorted(data['arm'].values(), key=lambda a: -a['samples'])
@@ -689,32 +765,36 @@ def ref_tilt(data):
 
 
 def _bands(f, n=5):
+    """Rata-rata nilai dalam jendela ±(n//2) cm di sekitar tiap baris (bukan ±n//2 kunci: cincin bisa berjauhan)."""
     keys = sorted(f)
-    out = {}
-    for i, k in enumerate(keys):
-        win = [f[keys[j]] for j in range(max(0, i - n // 2), min(len(keys), i + n // 2 + 1))]
-        out[k] = sum(win) / len(win)
-    return out
+    half = n // 2
+    return {k: sum(f[j] for j in keys if abs(j - k) <= half) / sum(1 for j in keys if abs(j - k) <= half) for k in keys}
 
 
-def _at(f, z):
+def _at(f, z, neutral=1.0):
+    """Nilai medan di z; menjauh > 2 cm dari baris berdata memudar ke `neutral` (habis di 5 cm) — tidak
+    menginterpolasi melintasi celah (mis. baris bahu tanpa data di antara pinggang & leher)."""
     if not f:
-        return 1.0
+        return neutral
     keys = sorted(f)
     k = z / 0.01
+
+    def fade(key):
+        return f[key] if neutral is None else lerp(f[key], neutral, ramp(abs(k - key), 2, 5))
     if k <= keys[0]:
-        return f[keys[0]]
+        return fade(keys[0])
     if k >= keys[-1]:
-        return f[keys[-1]]
+        return fade(keys[-1])
     lo = max(kk for kk in keys if kk <= k)
     hi = min(kk for kk in keys if kk >= k)
     t = (k - lo) / (hi - lo) if hi > lo else 0
-    return f[lo] * (1 - t) + f[hi] * t
+    return fade(lo) * (1 - t) + fade(hi) * t
 
 
 FIT_LO, FIT_HI = 0.7, 1.45
 DY_MAX = 0.08  # geser samping maksimum (m)
 FRONT_FIT_MAX_Z = 1.24  # di atas ketiak siluet depan rujukan menyatu dengan lengan A-pose
+NECK_FIT_MIN_Z = 1.40   # di atas bahu (leher, lilitan hijab) lengan tidak lagi ikut siluet
 
 
 def arm_weight(w):
@@ -744,7 +824,8 @@ def fit_profile(m):
         hw = max(abs(m.v[i].x) for i in vs)
         ymin = min(m.v[i].y for i in vs)
         ymax = max(m.v[i].y for i in vs)
-        if e['front'] and hw > 0.01 and (g == 'kepala' or z <= FRONT_FIT_MAX_Z):
+        legs_split = bool(e.get('legs')) and z < 0.80  # dua run kaki: fit_legs (skala dari sumbu menutup celah); panggul tetap
+        if e['front'] and hw > 0.01 and not legs_split and (g == 'kepala' or z <= FRONT_FIT_MAX_Z or z >= NECK_FIT_MIN_Z):
             fx[(g, k)] = min(FIT_HI, max(FIT_LO, min(e['front']) / hw))
         if e['side']:
             front, back = -e['side'][1], e['side'][0]
@@ -767,19 +848,20 @@ def fit_profile(m):
         if g == 'badan':
             ctr[k] = (min(m.v[i].y for i in vs) + max(m.v[i].y for i in vs)) / 2
     ctr = _bands(ctr)
-    shoulder_dy = _at(dy, SHOULDER[1])
+    shoulder_dy = _at(dy, SHOULDER[1], 0.0)
     for i, w in enumerate(m.w):
         v = m.v[i]
         a = min(1.0, arm_weight(w))
         if a >= 0.3:
-            v.y += shoulder_dy * a + _at(dy, v.z) * (1 - a)
+            v.y += shoulder_dy * a + _at(dy, v.z, 0.0) * (1 - a)
             continue
         head = w.get('headPivot', 0) > 0.5
-        v.x *= _at(fx_h if head else fx_b, v.z)
+        if not (head and m.vt[i] == 'kepala'):  # kulit kepala/wajah tidak dilebarkan: fitur lukis tetap proporsional
+            v.x *= _at(fx_h if head else fx_b, v.z)
         if not head and fk:
-            c = _at(ctr, v.z)
+            c = _at(ctr, v.z, None)
             v.y = c + (v.y - c) * _at(fk, v.z)
-        v.y += _at(dy, v.z)
+        v.y += _at(dy, v.z, 0.0)
     return {n: (round(min(f.values()), 3), round(max(f.values()), 3)) for n, f in
             (('lebar', fx_b), ('lebar kepala', fx_h), ('tebal', fk), ('geser', dy)) if f}
 
@@ -806,42 +888,127 @@ def fit_arm_length(m):
 
 
 def fit_arms(m):
-    """Lengan (A-pose) ke run lengan rujukan per baris: pusat & setengah lebar di tampak depan."""
-    prof = {round(e['z'] / 0.01): e.get('arm', {}) for e in REF['profile']}
+    """Lengan (A-pose) ke run lengan rujukan per baris: diukur dari loft lengan, aksesori (gelang, jam) ikut."""
     rep = {}  # panjang lengan dari spec (skala per sisi menggeser sendi dari tulang); fit_arm_length = alat ukur
     for side, sx in (('L', 1), ('R', -1)):
-        rows = {}
-        for i, w in enumerate(m.w):
-            if sum(w.get(f'{j}{side}', 0) for j in ('shoulder', 'elbow', 'hand')) >= 0.5:
-                rows.setdefault(round(m.v[i].z / 0.01), []).append(i)
-        dc, kk = {}, {}
-        for k, vs in rows.items():
-            tgt = prof.get(k, {}).get(side)
-            if not tgt:
-                continue
-            xs = [sx * m.v[i].x for i in vs]
-            c_m, hw_m = (max(xs) + min(xs)) / 2, (max(xs) - min(xs)) / 2
-            if hw_m < 0.01:
-                continue
-            dc[k] = max(-0.08, min(0.08, tgt[0] - c_m))
-            kk[k] = max(0.7, min(1.4, tgt[1] / hw_m))
-        if not dc:
-            continue
-        dc, kk = _bands(dc, 7), _bands(kk, 7)
-        top = max(dc) * 0.01
-        for k, vs in rows.items():
-            z = k * 0.01
-            fade = 1.0 - ramp(z, top, top + 0.08)  # di atas ketiak (tanpa data) memudar ke tanpa perubahan
-            if fade <= 0:
-                continue
-            for i in vs:
-                v = m.v[i]
-                xs = sx * v.x
-                c_m = (max(sx * m.v[j].x for j in vs) + min(sx * m.v[j].x for j in vs)) / 2
-                nx = c_m + _at(dc, z) + (xs - c_m) * _at(kk, z)
-                v.x = sx * (xs + (nx - xs) * fade)
-        rep[side] = (round(min(dc.values()), 3), round(max(dc.values()), 3))
+        arm = lambda i, side=side: sum(m.w[i].get(f'{j}{side}', 0) for j in ('shoulder', 'elbow', 'hand')) >= 0.5  # noqa: E731
+        r = _fit_part_rows(m, 'arm', side, sx, arm, lambda i, arm=arm: arm(i) and m.vt[i] == 'lengan', 0.08, (0.7, 1.4), 0.08)
+        if r:
+            rep[side] = r
     return rep
+
+
+def _fit_part_rows(m, prof_key, side, sx, member, measure, dc_lim, k_lim, fade_up):
+    """Fit satu bagian per baris ke run rujukan (pusat & setengah lebar, tampak depan). Diukur dari vertex
+    `measure` (loft utama), diterapkan ke semua vertex `member` (aksesori bagian itu ikut)."""
+    prof = {round(e['z'] / 0.01): e.get(prof_key, {}) for e in REF['profile']}
+    rows = {}
+    for i in range(len(m.v)):
+        if measure(i):
+            rows.setdefault(round(m.v[i].z / 0.01), []).append(i)
+    cm, dc, kk = {}, {}, {}
+    for k, vs in rows.items():
+        xs = [sx * m.v[i].x for i in vs]
+        c_m, hw_m = (max(xs) + min(xs)) / 2, (max(xs) - min(xs)) / 2
+        cm[k] = c_m
+        tgt = prof.get(k, {}).get(side)
+        if not tgt or hw_m < 0.01:
+            continue
+        dc[k] = max(-dc_lim, min(dc_lim, tgt[0] - c_m))
+        kk[k] = max(k_lim[0], min(k_lim[1], tgt[1] / hw_m))
+    if not dc:
+        return None
+    dc, kk = _bands(dc, 5), _bands(kk, 5)
+    top = max(dc) * 0.01
+    for i in range(len(m.v)):
+        if not member(i):
+            continue
+        v = m.v[i]
+        fade = 1.0 - ramp(v.z, top, top + fade_up)
+        if fade <= 0:
+            continue
+        c_m = _at(cm, v.z, None)
+        xo = sx * v.x
+        nx = c_m + _at(dc, v.z, 0.0) + (xo - c_m) * _at(kk, v.z)
+        v.x = sx * (xo + (nx - xo) * fade)
+    return (round(min(kk.values()), 2), round(max(kk.values()), 2))
+
+
+def fit_legs(m):
+    """Kaki (di bawah selangkangan) ke run kaki rujukan per baris & per sisi."""
+    rep = {}
+    for side, sx in (('L', 1), ('R', -1)):
+        leg = lambda i, side=side: arm_weight(m.w[i]) < 0.3 and m.w[i].get(f'hip{side}', 0) + m.w[i].get(f'knee{side}', 0) >= 0.5  # noqa: E731
+        r = _fit_part_rows(m, 'legs', side, sx, leg, lambda i, leg=leg: leg(i) and m.vt[i] == 'kaki', 0.05, (0.75, 1.35), 0.03)
+        if r:
+            rep[side] = r
+    return rep
+
+
+def _srgb(c):
+    return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+
+
+def _to_srgb(c):
+    return [12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055 for v in c]
+
+
+def eyedrop_colors(m, keep=()):
+    """Pipet: warna datar tiap bagian = median piksel rujukan di pusat face bagian itu (tampak depan untuk face
+    menghadap depan, belakang untuk yang menghadap belakang), hanya piksel jauh dari tepi siluet. Mengembalikan
+    {warna lama → warna baru (linear)}; bagian dengan < 6 sampel tetap warna rancangan."""
+    import numpy as np
+    img = bpy.data.images.load(REF['ref_path'], check_existing=True)
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    rgb = px.reshape(h, w, 4)[::-1, :, :3]  # baris 0 = atas, nilai sRGB
+    bg = np.median(np.concatenate([rgb[:30, :30].reshape(-1, 3), rgb[:30, -30:].reshape(-1, 3)]), axis=0)
+    mask = np.linalg.norm(rgb - bg, axis=2) > 0.08
+    core = mask.copy()
+    for dy in range(-3, 4):  # erosi 7×7: jauhi tepi siluet & garis bayangan tepi
+        for dx in range(-3, 4):
+            core &= np.roll(np.roll(mask, dy, 0), dx, 1)
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons([tuple(v) for v in m.v], [f[0] for f in m.f])
+    samples = {}
+    for fi, ((idx, col, reg), tag) in enumerate(zip(m.f, m.ft)):
+        if reg or col in keep:
+            continue
+        pts = [m.v[i] for i in idx]
+        n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+        if n.length < 1e-12:
+            continue
+        n.normalize()
+        c = sum(pts, Vector()) / len(pts)
+        if n.y < -0.55:
+            v = REF['views'][0]
+            col_px = v['x0'] + v['c'] + c.x / v['s']
+            hit = tree.ray_cast(Vector((c.x, -5.0, c.z)), Vector((0, 1, 0)))
+        elif n.y > 0.55:
+            v = REF['views'][2]
+            col_px = v['x0'] + v['c'] - c.x / v['s']
+            hit = tree.ray_cast(Vector((c.x, 5.0, c.z)), Vector((0, -1, 0)))
+        else:
+            continue
+        if hit[2] != fi and (hit[0] is None or abs(hit[0].y - c.y) > 0.004):
+            continue  # tertutup bagian lain di tampak itu (mis. kemeja di balik kain hijab)
+        row = int(round(v['bot'] - c.z / v['s']))
+        cc = int(round(col_px))
+        if 0 <= row < h and 0 <= cc < w and core[row, cc]:
+            samples.setdefault(col, []).append(rgb[row, cc])
+    out = {}
+    for col, ss in samples.items():
+        if len(ss) >= 6:
+            arr = np.array(ss)
+            lum = arr @ np.array([0.2126, 0.7152, 0.0722])
+            pick = arr[np.argsort(lum)[int(0.7 * (len(arr) - 1))]]  # persentil terang ke-70: bayangan rujukan +
+            out[col] = tuple(_srgb([float(x) for x in pick]))       # bayangan game tidak menggelapkan dua kali
+    return out
+
+
+def apply_colors(m, mapping):
+    m.f = [(idx, mapping.get(col, col), reg) for (idx, col, reg) in m.f]
 
 
 def assign_projection(m, plain_tags=()):
@@ -920,26 +1087,34 @@ def ref_planes(data):
 
 def build_one(pid, export=True, pose='game'):
     """pose='ref': lengan tetap A-pose rujukan (untuk skor pembanding); 'game': lengan diluruskan lalu diekspor."""
-    global ARM_TILT, REF
+    global ARM_TILT, REF, SHOULDER
     bpy.ops.wm.read_factory_settings(use_empty=True)
     probe = Mesh()  # tinggi model (kalibrasi skala rujukan) tidak bergantung sudut lengan
     ARM_TILT = REST_TILT
+    SHOULDER = SHOULDER_SPEC
     (build_cardigan if pid == 'cardigan_hijab' else lambda mm: build_tactical(mm, hijab=pid == 'tactical_hijab'))(probe)
     height = max(v.z for v in probe.v)
     REF = analyse_ref(pid, height)
     REF['_rows'] = {round(e['z'] / 0.01): e for e in REF['profile']}
     ARM_TILT = ref_tilt(REF)
+    SHOULDER = (ref_shoulder_x(REF, ARM_TILT), SHOULDER_SPEC[1])
     m = Mesh()
     (build_cardigan if pid == 'cardigan_hijab' else lambda mm: build_tactical(mm, hijab=pid == 'tactical_hijab'))(m)
     report = fit_profile(m)
     report['lengan'] = fit_arms(m)
+    report['kaki'] = fit_legs(m)
     print(f'{pid} fit: {report}')
-    assign_projection(m, plain_tags=('hijab',) if pid == 'tactical_hijab' else ())
-    # Bekukan UV di A-pose (tempat proyeksi cocok dengan rujukan); lengan baru diputar sesudahnya.
+    REF['ref_path'] = os.path.join(SRC, REFS[pid][0])
+    mapping = eyedrop_colors(m)
+    apply_colors(m, mapping)
+    skin = mapping.get(hexlin(SKIN), hexlin(SKIN))
+    skin_hex = int(''.join(f'{max(0, min(255, round(v * 255))):02x}' for v in _to_srgb(skin)), 16)
+    atlas = os.path.join(SRC, f'{pid}-atlas.png')
+    paint_atlas(atlas, BROWS[pid], skin_hex)
     m.uvs = [[region_uv(reg, m.v[i]) for i in idx] for (idx, _c, reg) in m.f]
     if pose == 'game':
         straighten_arms(m, ARM_TILT, REST_TILT)
-    obj = to_object(m, pid, REF['tex'])
+    obj = to_object(m, pid, atlas)
     arm_data = bpy.data.armatures.new(f'rig_{pid}')
     arm = bpy.data.objects.new(f'rig_{pid}', arm_data)
     bpy.context.scene.collection.objects.link(arm)
