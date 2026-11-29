@@ -284,7 +284,9 @@ html[data-kurangi-gerak] { --ui-dur: 1ms; --ui-dur-slow: 1ms; }
    skor, tumpukan bawah, dock, minimap, tombol sentuh). Yang tetap tampil hanya modal, toast (naik ke pita atas,
    modal dibatasi --hud-modal-inset), dan rail pengaturan. Jadi tidak ada HUD tampil yang tertutup modal. */
 body:has(:is(#inventory-panel, #hud-shop, #story-journal, #fast-travel):not(.hidden))
-  :is(#hud-left, #hud-top-right, #hud-score, #hud-bottom, #action-dock, #minimap2d, #touch-ui, #hud-travel) { visibility: hidden !important; }
+  :is(#hud-left, #hud-score, #hud-bottom, #action-dock, #minimap2d, #touch-ui, #hud-travel) { visibility: hidden !important; }
+/* Dompet tetap tampil di toko (saldo dibutuhkan saat membeli); modal lain menyembunyikannya. */
+body:has(:is(#inventory-panel, #story-journal, #fast-travel):not(.hidden)) #hud-top-right { visibility: hidden !important; }
 
 /* Mode Kota: hotbar & tombol aksi tidak dipakai (bilah jam kota di bawah tengah); bilah kota naik di atas pita atribusi.
    Spesifisitas body #… menimpa cityPreview.css (dimuat sesudah hud.css). */
