@@ -4,7 +4,10 @@
  * tanpa memuat dunia. Parameter URL (juga dari panel):
  *   model=<path relatif public>[,<path>…]   mis. models/sekre-hq/meja.glb
  *   orang=<id pack>                          mis. kasual-pria-g (pack orang, src/entities/Orang.js)
- *   anim=<klip>                              klip pack (jalan-p, diam-w, …) atau klip bawaan GLB; kosong = pose bind
+ *   mixamo=<id>[&hijab=<hex>]                mis. james / louise&hijab=8e44ad (karakter Mixamo, src/entities/Mixamo.js);
+ *     mixamoDir=<folder>                      folder aset (default models/mixamo/; fixture: models/_fixture/mixamo/)
+ *     pose=<poseId>                           pose NPC sekre (sitCrossLegged, drinkCup, …) → klip menurut POSE_ROLES
+ *   anim=<klip>                              klip pack (jalan-p, diam-w, …) / peran Mixamo (idle, walk, sitChair, …) / klip bawaan GLB; kosong = pose bind
  *   palet=<baju>-<kulit>                     mis. biru-sawo
  *   cam=depan|samping|belakang|34|atas|dekat  putar=1 (model berputar)  tulang=1 (SkeletonHelper)
  *   cahaya=siang|sore|malam                   bersih=1 (sembunyikan panel; untuk skrip bidikan)
@@ -16,11 +19,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   ORANG_KARAKTER, ORANG_BAJU, ORANG_KULIT, loadOrangAssets, createOrangFactory, playOrang,
 } from '../entities/Orang.js';
+import { MIXAMO_DIR, POSE_ROLES, loadMixamoAssets, createMixamoFactory, resolvePoseRole } from '../entities/Mixamo.js';
 
 const params = new URLSearchParams(window.location.search);
 const state = {
   model: params.get('model') ?? '',
-  orang: params.get('orang') ?? (params.get('model') ? '' : 'kasual-pria-g'),
+  mixamo: params.get('mixamo') ?? '',
+  hijab: params.get('hijab') ?? '',
+  mixamoDir: params.get('mixamoDir') ?? MIXAMO_DIR,
+  pose: params.get('pose') ?? '',
+  orang: params.get('orang') ?? (params.get('model') || params.get('mixamo') ? '' : 'kasual-pria-g'),
   anim: params.get('anim') ?? 'diam-p',
   palet: params.get('palet') ?? 'biru-sawo',
   cam: params.get('cam') ?? '34',
@@ -153,6 +161,8 @@ const loader = new GLTFLoader();
 const loadGlb = (path) => loader.loadAsync(`${BASE}${path}`).then((g) => { g.scene.animations = g.animations ?? []; return g.scene; });
 let orangAssets = null;
 let factory = null;
+let mixamoAssets = null;
+let mixamoFactory = null;
 const stage = new THREE.Group();
 scene.add(stage);
 let active = { obj: null, h: null, mixer: null, helper: null, clips: [] };
@@ -185,7 +195,16 @@ async function load() {
   stage.clear();
   active.helper?.removeFromParent();
   active = { obj: null, h: null, mixer: null, helper: null, clips: [] };
-  if (state.orang) {
+  if (state.mixamo) {
+    mixamoAssets ??= await loadMixamoAssets(loadGlb, BASE, state.mixamoDir);
+    mixamoFactory ??= mixamoAssets && createMixamoFactory(mixamoAssets);
+    if (!mixamoFactory) throw new Error(`aset Mixamo tidak ada / tak lengkap di ${state.mixamoDir}`);
+    const hex = state.hijab ? Number.parseInt(state.hijab, 16) : null;
+    const h = mixamoFactory.create(state.mixamo, { hijab: Number.isFinite(hex) ? hex : null });
+    if (!h) throw new Error(`karakter Mixamo "${state.mixamo}" tidak ada (ada: ${mixamoFactory.ids().join(', ')})`);
+    stage.add(h.group);
+    active = { obj: h.group, h, mixer: h.mixer, helper: null, clips: [...mixamoFactory.clips.keys()] };
+  } else if (state.orang) {
     orangAssets ??= await loadOrangAssets(loadGlb, BASE);
     factory ??= orangAssets && createOrangFactory(orangAssets);
     const [baju, kulit] = state.palet.split('-');
@@ -239,7 +258,13 @@ function frame(box) {
 }
 
 function tick(dt) {
-  if (active.h && state.anim) playOrang(active.h, factory.clips, state.anim, (active.h.t = (active.h.t ?? 0) + dt), dt);
+  if (active.h?.mixamo) {
+    const h = active.h;
+    h.t = (h.t ?? 0) + dt;
+    const role = state.pose ? resolvePoseRole(state.pose, (r) => h.has(r)) : (state.anim ? (h.has(state.anim) ? state.anim : 'idle') : null);
+    if (role) h.play(role, h.t, dt);
+    else h.skinned?.skeleton.pose();
+  } else if (active.h && state.anim) playOrang(active.h, factory.clips, state.anim, (active.h.t = (active.h.t ?? 0) + dt), dt);
   else if (active.h) active.h.skinned?.skeleton.pose();
   else active.mixer?.update(dt);
   if (state.putar) stage.rotation.y += dt * 0.6;
@@ -264,7 +289,12 @@ function syncUrl() {
 }
 function renderPanel() {
   panel.replaceChildren(
-    sel('orang', state.orang, ['', ...Object.keys(ORANG_KARAKTER)], (v) => { state.orang = v; syncUrl(); load(); }),
+    sel('orang', state.orang, ['', ...Object.keys(ORANG_KARAKTER)], (v) => { state.orang = v; state.mixamo = ''; syncUrl(); load(); }),
+    ...(mixamoFactory ? [
+      sel('mixamo', state.mixamo, ['', ...mixamoFactory.ids()], (v) => { state.mixamo = v; syncUrl(); load(); }),
+      sel('hijab', state.hijab, ['', '2c3e50', '8e44ad', '16a085'], (v) => { state.hijab = v; syncUrl(); load(); }),
+      sel('pose', state.pose, ['', ...Object.keys(POSE_ROLES)], (v) => { state.pose = v; syncUrl(); }),
+    ] : []),
     sel('anim', state.anim, ['', ...active.clips], (v) => { state.anim = v; syncUrl(); }),
     sel('palet', state.palet, ORANG_BAJU.flatMap((b) => ORANG_KULIT.map((k) => `${b}-${k}`)), (v) => { state.palet = v; syncUrl(); load(); }),
     sel('kamera', state.cam, Object.keys(CAMS), (v) => { state.cam = v; syncUrl(); frame(measure(stage)); }),

@@ -269,6 +269,23 @@ export const GLB_ASET = freeze({
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */
 export const GUITAR_HOLD = freeze({ pos: freeze([-0.23, 0.08, 0.2]), rot: freeze([0, PI, 1.22]) });
 
+/**
+ * Properti di karakter Mixamo (src/entities/Mixamo.js). Jangkar tulang searah badan: +Y atas, +Z depan, −X kanan,
+ * titik asal = sendi (tangan: pergelangan; gitar: pinggul). [INFERENSI] nilai awal; disetel dari bidikan klip
+ * Drinking / Guitar Playing / Talking (tools/shots/ruang-uji `mixamo=…&pose=drinkCup`).
+ */
+export const MIXAMO_HOLD = freeze({
+  cup: freeze({ pos: freeze([-0.07, 0, 0.03]), rot: freeze([PI / 2, 0, 0]) }),
+  marker: freeze({ pos: freeze([-0.07, -0.02, 0]), rot: freeze([0, 0, 0]) }),
+  guitar: freeze({ pos: freeze([0, 0.05, 0.22]), rot: freeze([0, PI, 1.22]) }),
+});
+/** Pengganti Humanoid lama: gelas/spidol di pivot handR. */
+export const HUMANOID_HOLD = freeze({
+  cup: freeze({ pos: freeze([0, -0.02, 0.05]), rot: freeze([0, 0, 0]) }),
+  marker: freeze({ pos: freeze([0, -0.02, 0.04]), rot: freeze([0, 0, 0]) }),
+  guitar: GUITAR_HOLD,
+});
+
 /** 12 map ordner (S10) di dua rak kaca lemari S09 (lemari menghadap −Z); koordinat ruang. */
 export function ordnerSlots() {
   const L = ASET.S09.items[0];

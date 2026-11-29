@@ -206,10 +206,11 @@ export function buildFurniture({ materials, hq = false }) {
     guitar.position.set(gitarRest.x, gitarRest.y, gitarRest.z);
     guitar.rotation.set(gitarRest.miring, propRy(gitarRest.hadap), 0, 'YXZ');
   };
-  const holdGuitar = (spine) => {
-    spine.add(guitar);
-    guitar.position.fromArray(GUITAR_HOLD.pos);
-    guitar.rotation.set(GUITAR_HOLD.rot[0], GUITAR_HOLD.rot[1], GUITAR_HOLD.rot[2], 'XYZ');
+  /** Gitar ke tangan NPC: induk = pivot spine Humanoid atau jangkar pinggul Mixamo; `hold` = { pos, rot } relatif induk. */
+  const holdGuitar = (parent, hold = GUITAR_HOLD) => {
+    parent.add(guitar);
+    guitar.position.fromArray(hold.pos);
+    guitar.rotation.set(hold.rot[0], hold.rot[1], hold.rot[2], 'XYZ');
   };
 
   function bindFanModel(model) {

@@ -50,6 +50,7 @@ import { mountDistrict } from './app/districtMount.js';
 import { unriDistrict } from './districts/unri/index.js';
 import { createStudentKit } from './entities/Student.js';
 import { loadOrangAssets, createOrangFactory, createOrangKit, setOrangFactory } from './entities/Orang.js';
+import { loadMixamoAssets, createMixamoFactory, setMixamoFactory } from './entities/Mixamo.js';
 import { UNRI_VENDORS } from './story/chapters.unri.js';
 import { createLocalContext } from './app/regionContext.js';
 import { withPlacement, regionContains } from './regions/Region.js';
@@ -113,6 +114,8 @@ async function main() {
 
   // Pack orang (warga low poly ber-skin, 1 draw call/orang) dimuat paralel; dipakai kit NPC distrik bila termuat.
   const orangAssets = loadOrangAssets(loadModel, import.meta.env.BASE_URL);
+  // Karakter + klip Mixamo (public/models/mixamo/, manifest.json): pemain jalan & NPC sekre. Manifest tak ada → null (Humanoid lama).
+  const mixamoAssets = loadMixamoAssets(loadModel, import.meta.env.BASE_URL);
 
   // Pembongkaran berurutan terbalik (LIFO); dipakai __sim.teardown() di mode dev.
   const lifecycle = createDisposerStack();
@@ -219,6 +222,8 @@ async function main() {
   const orangLoaded = await orangAssets;
   const orangFactory = orangLoaded && store.get('graphics.orangPack') !== false ? createOrangFactory(orangLoaded) : null;
   setOrangFactory(orangFactory);
+  const mixamoLoaded = await mixamoAssets;
+  setMixamoFactory(mixamoLoaded ? createMixamoFactory(mixamoLoaded) : null);
   const wallet = createWallet();
   // Jangkar region: entitas & objek cerita region-lokal ditempel di bawah grup ber-placement.
   const anchor = applyPlacement(new THREE.Group(), frame.placement);
