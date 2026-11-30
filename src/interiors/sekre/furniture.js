@@ -168,10 +168,10 @@ export function buildFurniture({ materials, hq = false }) {
   ASET.S12.items.forEach((it) => {
     const s = placed(buildSpanduk(m), it);
     s.rotation.set(it.miring, propRy(it.hadap), 0, 'YXZ');
-    staticGroup.add(s);
+    proc('spanduk', s);
   });
-  ASET.S18.items.forEach((it) => staticGroup.add(placed(buildGelas(m, it.isi), it)));
-  ASET.S21.items.forEach((it) => staticGroup.add(placed(buildSepatu(m, it.warna), it)));
+  ASET.S18.items.forEach((it) => proc('gelas', placed(buildGelas(m, it.isi), it)));
+  ASET.S21.items.forEach((it) => proc('sepatu', placed(buildSepatu(m, it.warna), it)));
   proc('karpet', buildKarpet(m, ASET.S22.items[0]));
   ASET.S23.items.forEach((it) => proc('bantal', placed(buildBantal(m, it.warna), it)));
   staticGroup.add(buildTL(m));
@@ -255,6 +255,7 @@ export function buildFurniture({ materials, hq = false }) {
   async function loadModels(isCancelled = () => false) {
     const jobs = [];
     for (const [id, path] of Object.entries(GLB_ASET)) {
+      if (kunciR29.has(id)) continue; // diganti model R29 (BLENDER_ASET berkunci id ini), kontainernya disembunyikan
       for (const container of containers.get(id) ?? []) {
         jobs.push(instantiateModel(hq && GLB_ASET_HQ[id] ? GLB_ASET_HQ[id] : path).then((model) => {
           if (isCancelled()) return;
@@ -274,7 +275,7 @@ export function buildFurniture({ materials, hq = false }) {
         }
         dynamicGroup.add(group);
         group.updateMatrixWorld(true);
-        for (const key of kunci) for (const o of hqProc.get(key) ?? []) o.visible = false;
+        for (const key of kunci) for (const o of [...(hqProc.get(key) ?? []), ...(containers.get(key) ?? [])]) o.visible = false;
         (dynamicGroup.parent ?? dynamicGroup).traverse((o) => { // bingkai/baki papan (boards.js tandaR29)
           if (o.userData.r29 && kunci.includes(o.userData.r29)) o.visible = false;
         });

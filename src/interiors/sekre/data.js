@@ -296,6 +296,19 @@ export const BLENDER_ASET = freeze({
   whiteboard: r29('whiteboard', 's03-whiteboard', ASET.S03.items),
   piagam: r29('piagam', 's06-piagam-bingkai', ASET.S06.items),
   benderaStand: r29('benderaStand', 's08-bendera-meja', ASET.S08.items),
+  /** Alas kaki 4 jenis, urut S21: hitam = kets, biru = sandal jepit, coklat = pantofel, abu muda = sandal gunung (warna = tint). */
+  sepatuKets: r29('sepatu', 's21-sepatu-kets', [ASET.S21.items[0]], { tint: 'r29:kain' }),
+  sandalJepit: r29('sepatu', 's21-sandal-jepit', [ASET.S21.items[1]], { tint: 'r29:plastik' }),
+  pantofel: r29('sepatu', 's21-pantofel', [ASET.S21.items[2]], { tint: 'r29:kulit' }),
+  sandalGunung: r29('sepatu', 's21-sandal-gunung', [ASET.S21.items[3]], { tint: 'r29:kain' }),
+  gelasKopi: r29('gelas', 's18-gelas-kopi', ASET.S18.items.filter((it) => it.isi === 'kopi')),
+  esTeh: r29('gelas', 's18-es-teh', ASET.S18.items.filter((it) => it.isi === 'plastik')),
+  spanduk: r29('spanduk', 's12-spanduk', ASET.S12.items),
+  /** Kunci = id GLB_ASET: GLB lama (kontainer) tidak dimuat dan disembunyikan; ?sekrelama memakai GLB lama lagi. */
+  tas: r29('S20', 's20-tas-ransel-r29', ASET.S20.items, { tint: 'r29:kain' }),
+  pialaTiang: r29('S07', 's07-piala-tiang', [ASET.S07.items[0]]),
+  pialaCawan: r29('S07', 's07-piala-cawan', [ASET.S07.items[1]]),
+  pialaMangkuk: r29('S07', 's07-piala-mangkuk', [ASET.S07.items[2]]), // "satu sudah kehilangan tutupnya" (TEKS.piala)
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */

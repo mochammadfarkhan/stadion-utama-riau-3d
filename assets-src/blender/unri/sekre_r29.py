@@ -1052,6 +1052,252 @@ def s08_bendera_meja():
     return "R29_S08_BenderaMeja"
 
 
+# ---------------------------------------------------------------- langkah 7: alas kaki, gelas, ransel, spanduk, piala
+
+def ubah(o, fn):
+    """Ubah posisi verteks lokal objek: fn(Vector) → (x, y, z)."""
+    for v in o.data.vertices:
+        v.co = fn(v.co.copy())
+    o.data.update()
+    return o
+
+
+def _telapak(panjang=0.28, lebar=0.1, n=2):
+    """Garis keliling telapak (x = panjang, tumit di −x, jari di +x), simetris kiri-kanan."""
+    L, W = panjang / 2, lebar / 2
+    half = catmull([(-L, 0.0), (-L + 0.01, W * 0.62), (-L + 0.04, W * 0.76), (-0.04 * L / 0.14, W * 0.72), (0.04 * L / 0.14, W * 0.96),
+                    (0.1 * L / 0.14, W * 0.92), (L - 0.012, W * 0.58), (L, 0.0)], n=n)
+    return [(x, y) for x, y in half] + [(x, -y) for x, y in reversed(half[1:-1])]
+
+
+def _sepatu_kets(name, loc, rot, tinggi=0.075):
+    """Satu sepatu kets: sol karet putih bervelk, badan kain (diwarnai runtime) berpuncak di punggung kaki, lubang leher gelap,
+    lidah, 5 tali silang, garis samping, tab tumit."""
+    e = empty(name, loc, (0, 0, rot))
+    out = _telapak()
+    prisma(f"{name}-sol", out, 0.024, (0, 0, 0), "plastik", "#f4f3ef", bev=0.004, seg=1, parent=e)
+    up = prisma(f"{name}-badan", [(x * 0.95, y * 0.93) for x, y in out], 0.05, (0, 0, 0.022), "kain", "#ffffff", parent=e)
+
+    def h(x):  # tinggi badan: jari rendah, punggung kaki naik, leher di belakang
+        return 0.018 + (tinggi - 0.022 - 0.018) * smooth01(0.13, -0.02, x) - 0.012 * smooth01(-0.06, -0.12, x)
+    ubah(up, lambda c: (c.x, c.y, c.z if c.z < 0.001 else h(c.x)))
+    bevel(up, 0.012, 1, angle=50)
+    bola(f"{name}-leher", 0.032, (-0.075, 0, h(-0.075) + 0.022 + 0.001), "plastik", "#1c1c1c", seg=10, ring=4, scale=(1.25, 0.95, 0.12), parent=e)
+    kotak(f"{name}-lidah", (0.05, 0.04, 0.008), (-0.035, 0, h(-0.035) + 0.026), "kain", "#d0d0d0", rot=(0, -0.45, 0), bev=0.003, parent=e)
+    for k in range(5):
+        x = -0.02 + k * 0.017
+        kotak(f"{name}-tali-{k}", (0.006, 0.052, 0.004), (x, 0, h(x) + 0.024), "plastik", "#f6f6f6", rot=(0, -0.35, 0), bev=0.0, parent=e)
+    for s in (-1, 1):
+        kotak(f"{name}-garis-{s}", (0.11, 0.003, 0.012), (-0.01, s * 0.0445, 0.04), "plastik", "#e9e9e9", rot=(0, 0.18, 0), bev=0.0, parent=e)
+    kotak(f"{name}-tab", (0.008, 0.02, 0.03), (-0.139, 0, 0.055), "plastik", "#e9e9e9", bev=0.003, parent=e)
+    return e
+
+
+def s21_sepatu_kets():
+    """Sepasang kets (S21, warna badan dari data: hitam/putih lewat tint r29:kain)."""
+    _sepatu_kets("kanan", (0.0, -0.062, 0.0), -0.04)
+    _sepatu_kets("kiri", (0.012, 0.062, 0.0), 0.07)
+    selesai(ao=dict(jarak=0.04, kuat=0.5, occ=[rect_occ("z", 0.0, -0.4, 0.4, -0.3, 0.3)]), sudut=45)
+    return "R29_S21_SepatuKets"
+
+
+def s21_sandal_jepit():
+    """Sepasang sandal jepit (S21 biru): sol dua lapis (atas putih, bawah berwarna = tint r29:plastik), tali Y melengkung
+    dari tiang jari ke kedua sisi."""
+    for name, y, a in (("kanan", -0.06, -0.08), ("kiri", 0.064, 0.12)):
+        e = empty(name, (0.0, y, 0.0), (0, 0, a))
+        out = _telapak(0.26, 0.095)
+        prisma(f"{name}-sol-bawah", out, 0.008, (0, 0, 0), "plastik", "#ffffff", bev=0.002, parent=e)
+        prisma(f"{name}-sol-atas", [(x * 0.99, yy * 0.99) for x, yy in out], 0.007, (0, 0, 0.008), "kain", "#f2f2ee", bev=0.002, parent=e)
+        for s in (-1, 1):
+            tabung(f"{name}-tali-{s}", [(0.07, 0.0, 0.016), (0.055, s * 0.012, 0.03), (0.02, s * 0.03, 0.033), (-0.015, s * 0.043, 0.024),
+                                       (-0.025, s * 0.045, 0.016)], 0.0055, "plastik", "#ffffff", sisi=5, parent=e)
+        silinder(f"{name}-tiang", 0.005, 0.012, (0.07, 0.0, 0.019), "plastik", "#ffffff", seg=8, parent=e)
+    selesai(ao=dict(jarak=0.03, kuat=0.45, occ=[rect_occ("z", 0.0, -0.4, 0.4, -0.3, 0.3)]), sudut=45)
+    return "R29_S21_SandalJepit"
+
+
+def s21_pantofel():
+    """Sepasang sepatu pantofel kulit (S21 coklat = tint r29:kulit): sol tipis gelap + hak, badan kulit mengilap rendah,
+    jahitan apron di punggung, 3 tali, lubang leher."""
+    for name, y, a in (("kanan", -0.058, 0.05), ("kiri", 0.06, -0.1)):
+        e = empty(name, (0.0, y, 0.0), (0, 0, a))
+        out = _telapak(0.285, 0.095)
+        prisma(f"{name}-sol", out, 0.012, (0, 0, 0), "plastik", "#2b211c", bev=0.002, parent=e)
+        kotak(f"{name}-hak", (0.06, 0.07, 0.02), (-0.105, 0, 0.01), "plastik", "#2b211c", bev=0.003, parent=e)
+        up = prisma(f"{name}-badan", [(x * 0.97, yy * 0.94) for x, yy in out], 0.05, (0, 0, 0.012), "kulit", "#ffffff", parent=e)
+
+        def h(x):
+            return 0.022 + 0.034 * smooth01(0.13, 0.0, x) - 0.008 * smooth01(-0.07, -0.13, x)
+        ubah(up, lambda c, h=h: (c.x, c.y, c.z if c.z < 0.001 else h(c.x)))
+        bevel(up, 0.01, 1, angle=50)
+        bola(f"{name}-leher", 0.03, (-0.072, 0, h(-0.072) + 0.013), "plastik", "#181412", seg=10, ring=4, scale=(1.3, 0.95, 0.12), parent=e)
+        cincin(f"{name}-apron", 0.026, 0.0018, (0.055, 0, h(0.055) + 0.011), "kulit", "#b0b0b0", rot=(0, 0, -PI / 2), seg=12, sseg=4, busur=PI, parent=e)
+        for k in range(3):
+            kotak(f"{name}-tali-{k}", (0.005, 0.04, 0.003), (-0.03 + k * 0.016, 0, h(-0.03 + k * 0.016) + 0.012), "plastik", "#1a1410",
+                  rot=(0, -0.3, 0), bev=0.001, parent=e)
+    selesai(ao=dict(jarak=0.04, kuat=0.5, occ=[rect_occ("z", 0.0, -0.4, 0.4, -0.3, 0.3)]), sudut=45)
+    return "R29_S21_Pantofel"
+
+
+def s21_sandal_gunung():
+    """Sepasang sandal gunung (S21 abu muda = tint r29:kain pada tali): sol karet tebal bergerigi, alas kaki, 3 tali
+    anyaman melengkung + gesper logam."""
+    for name, y, a in (("kanan", -0.062, -0.02), ("kiri", 0.064, 0.09)):
+        e = empty(name, (0.0, y, 0.0), (0, 0, a))
+        out = _telapak(0.27, 0.1)
+        prisma(f"{name}-sol", out, 0.022, (0, 0, 0), "plastik", "#2a2b2d", bev=0.003, seg=1, parent=e)
+        prisma(f"{name}-alas", [(x * 0.97, yy * 0.93) for x, yy in out], 0.006, (0, 0, 0.022), "plastik", "#5a4a3c", bev=0.002, parent=e)
+        for k in range(7):  # gerigi sol menonjol di sisi samping
+            kotak(f"{name}-gerigi-{k}", (0.008, 0.1, 0.006), (-0.11 + k * 0.035, 0, 0.004), "plastik", "#1d1e20", bev=0.0, parent=e)
+        for k, (x, w) in enumerate(((0.06, 0.03), (-0.02, 0.028), (-0.1, 0.022))):
+            tabung(f"{name}-tali-{k}", [(x, -0.05, 0.026), (x, -0.045, 0.05), (x, -0.02, 0.062), (x, 0.02, 0.062), (x, 0.045, 0.05), (x, 0.05, 0.026)],
+                   w / 2, "kain", "#ffffff", sisi=4, parent=e)
+            kotak(f"{name}-gesper-{k}", (0.022, 0.006, 0.018), (x, 0.047, 0.05), "logam", "#7b7f84", rot=(0.6, 0, 0), bev=0.0, parent=e)
+    selesai(ao=dict(jarak=0.04, kuat=0.5, occ=[rect_occ("z", 0.0, -0.4, 0.4, -0.3, 0.3)]), sudut=45)
+    return "R29_S21_SandalGunung"
+
+
+def s18_gelas_kopi():
+    """Mug keramik putih (S18 kopi): dinding sedikit melengkung, bibir tebal, kopi + cincin krema, gagang tebal."""
+    putar("mug", [(0.0, 0.0), (0.033, 0.0), (0.0365, 0.004), (0.039, 0.05), (0.0405, 0.094), (0.0385, 0.097), (0.0355, 0.094),
+                  (0.0345, 0.012), (0.0, 0.012)], (0, 0, 0), "cat-kilap", "#f4f2ec", seg=20, tutup=False)
+    silinder("kopi", 0.0352, 0.002, (0, 0, 0.078), "cat-kilap", "#3b2416", seg=20)
+    cincin("krema", 0.031, 0.002, (0, 0, 0.0795), "cat-kilap", "#a8774a", seg=20, sseg=4)
+    cincin("gagang", 0.024, 0.0065, (0.039, 0, 0.05), "cat-kilap", "#f4f2ec", rot=(PI / 2, PI / 2, 0), seg=10, sseg=6, busur=PI)
+    selesai(ao=dict(jarak=0.03, kuat=0.45, occ=[rect_occ("z", 0.0, -0.2, 0.2, -0.2, 0.2)]), sudut=50)
+    return "R29_S18_GelasKopi"
+
+
+def s18_es_teh():
+    """Gelas plastik es teh (S18 plastik): gelas bening kerucut terpancung, teh coklat-jingga + es batu, tutup segel datar
+    bermotif, sedotan merah menembus segel."""
+    putar("gelas", [(0.0, 0.0), (0.03, 0.0), (0.04, 0.1), (0.0415, 0.1), (0.0315, 0.0015), (0.0, 0.0015)], (0, 0, 0), "kaca", "#e8f2f4",
+          seg=20, tutup=False)
+    putar("teh", [(0.0, 0.003), (0.0298, 0.003), (0.0372, 0.074), (0.0, 0.074)], (0, 0, 0), "cat-kilap", "#a4561c", seg=20)
+    rng = ST["rng"]
+    for k in range(4):
+        kotak(f"es-{k}", (0.016, 0.016, 0.014), (rng.uniform(-0.012, 0.012), rng.uniform(-0.012, 0.012), 0.066 + k * 0.005), "kaca", "#f4fbff",
+              rot=(rng.uniform(0, 1), rng.uniform(0, 1), rng.uniform(0, 1)), bev=0.003)
+    silinder("segel", 0.0412, 0.0012, (0, 0, 0.1004), "plastik", "#f6f1de", seg=20)
+    cincin("segel-motif", 0.026, 0.0015, (0, 0, 0.1015), "plastik", "#d9452c", seg=16, sseg=4)
+    tabung("sedotan", [(0.008, 0.004, 0.02), (0.01, 0.005, 0.1), (0.014, 0.006, 0.16)], 0.0032, "plastik", "#d32f2f", sisi=6)
+    selesai(ao=dict(jarak=0.03, kuat=0.4, occ=[rect_occ("z", 0.0, -0.2, 0.2, -0.2, 0.2)]), sudut=50)
+    return "R29_S18_EsTeh"
+
+
+def s20_tas_ransel():
+    """
+    Ransel 0,3 × 0,2 × 0,45 (S20): badan membulat (kain PUTIH → tint r29:kain = warna per barang), saku depan, ritsleting
+    + penarik logam, saku jaring samping, alas gelap, tali bahu berbusa di punggung (−Y), pegangan atas, tempelan logo.
+    """
+    b = kotak("badan", (0.29, 0.17, 0.42), (0, 0, 0.215), "kain", "#ffffff", bev=0.05, seg=3)
+    inset_muka(b, (0, 0, 1), 0.06, 0.018)
+    inset_muka(b, (0, 1, 0), 0.05, 0.01)
+    s = kotak("saku-depan", (0.22, 0.06, 0.19), (0, 0.095, 0.14), "kain", "#d9d9d9", bev=0.028, seg=2)
+    inset_muka(s, (0, 1, 0), 0.04, 0.008)
+    kotak_ab("alas", (-0.135, -0.075, 0.0), (0.135, 0.075, 0.03), "plastik", "#1e1e20", bev=0.012, seg=2)
+    tabung("ritsleting-atas", [(-0.12, 0.072, 0.33), (-0.08, 0.083, 0.39), (0.0, 0.086, 0.41), (0.08, 0.083, 0.39), (0.12, 0.072, 0.33)],
+           0.004, "plastik", "#1e1e20", sisi=4)
+    tabung("ritsleting-saku", [(-0.09, 0.127, 0.2), (0.0, 0.13, 0.215), (0.09, 0.127, 0.2)], 0.0035, "plastik", "#1e1e20", sisi=4)
+    for nm, p in (("penarik-a", (0.07, 0.09, 0.385)), ("penarik-b", (0.05, 0.13, 0.205))):
+        kotak(nm, (0.012, 0.004, 0.028), p, "logam", "#b9bcc0", rot=(0.2, 0, 0), bev=0.0015)
+    for sx in (-1, 1):
+        k = kotak(f"saku-samping-{sx}", (0.03, 0.12, 0.14), (sx * 0.148, 0.0, 0.1), "kain", "#3a3a3a", bev=0.012, seg=2)
+        inset_muka(k, (sx, 0, 0), 0.015, -0.004)
+        tabung(f"tali-bahu-{sx}", [(sx * 0.07, -0.088, 0.39), (sx * 0.075, -0.11, 0.3), (sx * 0.08, -0.11, 0.16), (sx * 0.1, -0.09, 0.05)],
+               0.014, "kain", "#8a8a8a", sisi=4)
+    tabung("pegangan", [(-0.04, -0.03, 0.41), (-0.03, -0.035, 0.45), (0.03, -0.035, 0.45), (0.04, -0.03, 0.41)], 0.007, "plastik", "#1e1e20", sisi=5)
+    kotak("logo", (0.05, 0.003, 0.03), (0, 0.128, 0.11), "plastik", "#e8e2d0", bev=0.001)
+    selesai(ao=dict(jarak=0.06, kuat=0.5, occ=[rect_occ("z", 0.0, -0.5, 0.5, -0.5, 0.5)]), sudut=50)
+    return "R29_S20_TasRansel"
+
+
+def s12_spanduk():
+    """Spanduk vinil tergulung 2 m (S12): gulungan putih dengan lapisan cetak berwarna tersingkap, ujung spiral (cincin)
+    + inti pipa, 2 ikatan tali rafia."""
+    silinder("gulungan", 0.048, 1.98, (0, 0, 0.99), "plastik", "#f2efe6", seg=16, bev=0.006, bseg=2)
+    # lapisan cetak terluar tersingkap ±125° (sisi lain masih putih)
+    bm = bmesh.new()
+    a0, a1, n, r = 0.6, 2.8, 8, 0.0492
+    rows = [[bm.verts.new((r * math.cos(a0 + (a1 - a0) * i / n), r * math.sin(a0 + (a1 - a0) * i / n), z)) for i in range(n + 1)] for z in (0.2, 1.78)]
+    for i in range(n):
+        bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
+    _obj("lapis-cetak", bm, "plastik", "#d9661f")
+    for z, nm in ((1.985, "atas"), (-0.005 + 0.005, "bawah")):
+        for k, rr in enumerate((0.04, 0.03, 0.022)):
+            cincin(f"spiral-{nm}-{k}", rr, 0.0012, (0, 0, z), "plastik", "#cfcabd", seg=14, sseg=4)
+        silinder(f"inti-{nm}", 0.016, 0.006, (0, 0, z), "plastik", "#8a6a43", seg=12)
+        silinder(f"lubang-{nm}", 0.011, 0.007, (0, 0, z), "plastik", "#151515", seg=10)
+    for z in (0.45, 1.55):
+        cincin(f"tali-{z}", 0.05, 0.0028, (0, 0, z), "kain", "#c0392b", seg=16, sseg=4)
+    selesai(ao=dict(jarak=0.03, kuat=0.4), sudut=40)
+    return "R29_S12_Spanduk"
+
+
+EMAS, PERAK, PERUNGGU = "#d9b04a", "#c7cbd0", "#b9774a"
+
+
+def _alas_piala(name, w, h1, h2, z0=0.0):
+    kotak(f"{name}-kayu", (w, w, h1), (0, 0, z0 + h1 / 2), "kayu", "#3a2418", bev=0.004, seg=2)
+    kotak(f"{name}-marmer", (w * 0.74, w * 0.74, h2), (0, 0, z0 + h1 + h2 / 2), "cat-kilap", "#ece8e0", bev=0.003, seg=2)
+    kotak(f"{name}-plakat", (w * 0.42, 0.002, h1 * 0.5), (0, w / 2 + 0.001, z0 + h1 / 2), "krom", EMAS, bev=0.0)
+    return z0 + h1 + h2
+
+
+def s07_piala_cawan():
+    """Piala cawan klasik bertutup (emas): alas kayu + marmer + plakat, batang berbuku, cawan bergaris pinggang, 2 pegangan,
+    tutup + figur bintang."""
+    z = _alas_piala("alas", 0.15, 0.05, 0.06)
+    putar("batang", [(0.03, z), (0.026, z + 0.012), (0.012, z + 0.03), (0.018, z + 0.042), (0.011, z + 0.06), (0.02, z + 0.08), (0.0, z + 0.081)],
+          (0, 0, 0), "krom", EMAS, seg=16)
+    zc = z + 0.08
+    putar("cawan", [(0.0, zc), (0.02, zc), (0.045, zc + 0.03), (0.06, zc + 0.08), (0.064, zc + 0.12), (0.066, zc + 0.125), (0.0615, zc + 0.125),
+                    (0.0585, zc + 0.08), (0.0, zc + 0.06)], (0, 0, 0), "krom", EMAS, seg=20)
+    cincin("cawan-garis", 0.058, 0.0025, (0, 0, zc + 0.075), "krom", "#b8923a", seg=20, sseg=4)
+    for s in (-1, 1):  # pegangan setengah cincin tegak di sisi ±x, puncak menjauhi cawan (lebar total ≤ 0,15)
+        cincin(f"pegangan-{s}", 0.017, 0.005, (s * 0.057, 0, zc + 0.075), "krom", EMAS, rot=(PI / 2, s * PI / 2, 0), seg=10, sseg=6, busur=PI)
+    zt = zc + 0.125
+    putar("tutup", [(0.0, zt), (0.062, zt), (0.06, zt + 0.006), (0.035, zt + 0.025), (0.012, zt + 0.035), (0.008, zt + 0.05), (0.0, zt + 0.05)],
+          (0, 0, 0), "krom", EMAS, seg=20)
+    bola("figur", 0.016, (0, 0, zt + 0.064), "krom", EMAS, seg=10, ring=6)
+    selesai(ao=dict(jarak=0.04, kuat=0.45, occ=[rect_occ("z", 0.0, -0.3, 0.3, -0.3, 0.3)]), sudut=40)
+    return "R29_S07_PialaCawan"
+
+
+def s07_piala_tiang():
+    """Piala bertingkat (perak + tiang plastik biru, khas lomba kampus): 2 alas, 4 tiang biru, panggung, cawan kecil + bintang."""
+    z = _alas_piala("alas", 0.15, 0.045, 0.03)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            silinder(f"tiang-{sx}-{sy}", 0.008, 0.14, (sx * 0.038, sy * 0.038, z + 0.07), "cat-kilap", "#1f5fbf", seg=10)
+    kotak("panggung", (0.11, 0.11, 0.012), (0, 0, z + 0.146), "krom", PERAK, bev=0.003, seg=2)
+    z2 = z + 0.152
+    putar("cawan", [(0.0, z2), (0.022, z2), (0.012, z2 + 0.02), (0.016, z2 + 0.03), (0.042, z2 + 0.08), (0.045, z2 + 0.1), (0.041, z2 + 0.1),
+                    (0.038, z2 + 0.082), (0.0, z2 + 0.06)], (0, 0, 0), "krom", PERAK, seg=18)
+    star = [(0.028 * math.cos(PI / 2 + i * PI / 5) * (1 if i % 2 == 0 else 0.45), 0.028 * math.sin(PI / 2 + i * PI / 5) * (1 if i % 2 == 0 else 0.45))
+            for i in range(10)]
+    prisma("bintang", star, 0.008, (0, 0.004, z2 + 0.14), "krom", EMAS, rot=(PI / 2, 0, 0), bev=0.001)
+    silinder("bintang-batang", 0.004, 0.03, (0, 0, z2 + 0.105), "krom", PERAK, seg=8)
+    selesai(ao=dict(jarak=0.04, kuat=0.45, occ=[rect_occ("z", 0.0, -0.3, 0.3, -0.3, 0.3)]), sudut=40)
+    return "R29_S07_PialaTiang"
+
+
+def s07_piala_mangkuk():
+    """Piala mangkuk perunggu yang KEHILANGAN tutupnya (TEKS.piala): alas, kaki pendek, mangkuk lebar dengan alur dudukan
+    tutup kosong di bibir."""
+    z = _alas_piala("alas", 0.14, 0.05, 0.05)
+    putar("kaki", [(0.045, z), (0.03, z + 0.012), (0.014, z + 0.03), (0.016, z + 0.06), (0.0, z + 0.061)], (0, 0, 0), "krom", PERUNGGU, seg=18)
+    zc = z + 0.06
+    putar("mangkuk", [(0.0, zc), (0.025, zc), (0.055, zc + 0.03), (0.068, zc + 0.07), (0.07, zc + 0.095), (0.0665, zc + 0.095),
+                      (0.0645, zc + 0.07), (0.0, zc + 0.05)], (0, 0, 0), "krom", PERUNGGU, seg=22)
+    cincin("alur-tutup", 0.064, 0.002, (0, 0, zc + 0.09), "krom", "#7a4a2a", seg=22, sseg=4)
+    for k in range(2):
+        cincin(f"hias-{k}", 0.062 - k * 0.006, 0.0022, (0, 0, zc + 0.05 + k * 0.012), "krom", "#d79a62", seg=22, sseg=4)
+    selesai(ao=dict(jarak=0.04, kuat=0.45, occ=[rect_occ("z", 0.0, -0.3, 0.3, -0.3, 0.3)]), sudut=40)
+    return "R29_S07_PialaMangkuk"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -1069,6 +1315,17 @@ BUILDERS = {
     "s03-whiteboard": s03_whiteboard,
     "s06-piagam-bingkai": s06_piagam_bingkai,
     "s08-bendera-meja": s08_bendera_meja,
+    "s21-sepatu-kets": s21_sepatu_kets,
+    "s21-sandal-jepit": s21_sandal_jepit,
+    "s21-pantofel": s21_pantofel,
+    "s21-sandal-gunung": s21_sandal_gunung,
+    "s18-gelas-kopi": s18_gelas_kopi,
+    "s18-es-teh": s18_es_teh,
+    "s20-tas-ransel-r29": s20_tas_ransel,
+    "s12-spanduk": s12_spanduk,
+    "s07-piala-cawan": s07_piala_cawan,
+    "s07-piala-tiang": s07_piala_tiang,
+    "s07-piala-mangkuk": s07_piala_mangkuk,
 }
 
 

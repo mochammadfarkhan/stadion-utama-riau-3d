@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
-import { BLENDER_ASET, ROOM, REAR, ASET, ordnerSlots } from '../src/interiors/sekre/data.js';
+import { BLENDER_ASET, GLB_ASET, ROOM, REAR, ASET, ordnerSlots } from '../src/interiors/sekre/data.js';
 import { itemMatrix, bakeGeometry, mergeR29, r29Aktif } from '../src/interiors/sekre/perabot/blenderAset.js';
 
 const tri = (mat) => {
@@ -98,6 +98,8 @@ describe('R29 Jalur A: model Blender sekre', () => {
       ['s09-lemari-arsip', ASET.S09.dim, 0.03], ['s10-map-ordner', ASET.S10.dim, 0.005], ['s22-matras-busa', ASET.S22.dim, 0.001],
       ['s23-bantal-duduk', ASET.S23.dim, 0.006], ['sekre-sofa-kulit', { w: 2.2, d: 0.9, h: 0.9 }, 0.01],
       ['s30-daun-pintu', { w: ASET.S30.dim.w, d: 0.2, h: ASET.S30.dim.h }, 0.01], ['s19-gitar-akustik', ASET.S19.dim, 0.012],
+      ['s07-piala-cawan', ASET.S07.dim, 0.01], ['s07-piala-tiang', ASET.S07.dim, 0.01], ['s07-piala-mangkuk', ASET.S07.dim, 0.01],
+      ['s12-spanduk', ASET.S12.dim, 0.01], ['s20-tas-ransel-r29', ASET.S20.dim, 0.06],
     ];
     for (const [nama, dim, tol] of cek) {
       const b = glbBox(join('public', 'models', 'unri', `${nama}.glb`));
@@ -108,7 +110,7 @@ describe('R29 Jalur A: model Blender sekre', () => {
 
   it('BLENDER_ASET: GLB ada di public/, penempatan di dalam ruang/dinding, daun pintu = S30', () => {
     for (const spec of Object.values(BLENDER_ASET)) {
-      expect(spec.kunci).toMatch(/^[a-z]/);
+      expect(/^[a-z]/.test(spec.kunci) || spec.kunci in GLB_ASET).toBe(true); // kunci proc()/tanda boards, atau id kontainer GLB_ASET
       expect(existsSync(join('public', spec.glb))).toBe(true);
       for (const it of spec.items) {
         expect([it.x, it.y, it.z, it.hadap].every(Number.isFinite)).toBe(true);
