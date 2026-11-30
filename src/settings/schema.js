@@ -80,6 +80,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
           kartuDaun: toggle('Pohon rimbun kartu daun (kartun)', true),
           orangPack: toggle('Warga dari pack orang (mati = humanoid lama; berlaku setelah muat ulang)', true),
           bloom: toggle('Bloom (kartun/facet)', true),
+          efekInterior: toggle('Efek interior (AO, bloom, berkas sinar)', true),
           tiltShift: toggle('Efek maket (blur atas-bawah)', false),
           gradingStrength: range('Kekuatan grading', 1, 0, 1, 0.05, { format: 'percent' }),
           crowdDensity: range('Kepadatan penonton', 1, 0, 1, 0.05, { format: 'percent' }),

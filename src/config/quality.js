@@ -10,6 +10,7 @@ export const QUALITY_PRESETS = Object.freeze({
     'graphics.shadowQuality': 'rendah',
     'graphics.outline': false,
     'graphics.bloom': false,
+    'graphics.efekInterior': false, // interior: AO kontak, bloom, berkas sinar (grading tetap)
     'graphics.kartuDaun': false,
     'graphics.tanahPbr': 'rendah',
     'graphics.crowdDensity': 0.4,
@@ -21,6 +22,7 @@ export const QUALITY_PRESETS = Object.freeze({
     'graphics.shadowQuality': 'sedang',
     'graphics.outline': true,
     'graphics.bloom': true,
+    'graphics.efekInterior': true,
     'graphics.kartuDaun': true,
     'graphics.tanahPbr': 'sedang',
     'graphics.crowdDensity': 0.7,
@@ -32,6 +34,7 @@ export const QUALITY_PRESETS = Object.freeze({
     'graphics.shadowQuality': 'tinggi',
     'graphics.outline': true,
     'graphics.bloom': true,
+    'graphics.efekInterior': true,
     'graphics.kartuDaun': true,
     'graphics.tanahPbr': 'auto',
     'graphics.crowdDensity': 1,

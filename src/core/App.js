@@ -16,6 +16,7 @@ import { gateSystem } from '../engine/systemGate.js';
 import { createLabelList } from '../engine/hiddenSkip.js';
 import { GradingShader, tintVector } from './postprocessing/gradingShader.js';
 import { BloomLitePass, TiltShiftPass } from './postprocessing/efekLayar.js';
+import { applyInteriorLook, restorePost, snapshotPost } from './postprocessing/interiorLook.js';
 import { BLOOM, TILT_SHIFT } from '../config/lowpoly.js';
 
 const MAX_DT = 0.05;
@@ -82,6 +83,7 @@ export class App {
   #onResize = () => this.resize();
   #aoWanted = RENDER.ao;
   #aoLoading = false;
+  #lookSaved = null; // potret pasca-proses eksterior selama tampilan interior aktif (setInteriorLook)
   #gate = null; // (id) => boolean; null = semua sistem jalan (lihat setSystemGate)
   #shadowLights = { scene: null, list: [], frame: -Infinity }; // lampu ber-shadow view aktif (lihat #shadowMapMissing)
 
@@ -282,6 +284,20 @@ export class App {
     if (look) pass.setLook(look);
     pass.enabled = Boolean(look);
     return pass.enabled;
+  }
+
+  /**
+   * Tampilan pasca-proses interior (grading/bloom/AO/outline lewat pass yang ada). Panggilan pertama memotret keadaan
+   * eksterior; null memulihkannya. Aman dipanggil tiap frame (hanya uniform).
+   */
+  setInteriorLook(look = null) {
+    if (!look) {
+      if (this.#lookSaved) restorePost(this.post, this.#lookSaved);
+      this.#lookSaved = null;
+      return;
+    }
+    this.#lookSaved ??= snapshotPost(this.post);
+    applyInteriorLook(this.post, look);
   }
 
   /** Aktif/nonaktifkan garis tepi tipis (outline screen-space). */

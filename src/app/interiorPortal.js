@@ -122,6 +122,7 @@ export function createInteriorPortal({
     door,
     fov: Number(storeGet('camera.fov', 70)) || 70,
     setExposure: (v) => app.setBaseExposure?.(v),
+    setLook: (look) => app.setInteriorLook?.(look), // pasca-proses interior; dipulihkan saat keluar (mount undo)
     exit: () => exit(), // kontrak M4: interaktif pintu boleh keluar lewat ctx build
   });
 
@@ -171,6 +172,7 @@ export function createInteriorPortal({
       undo.push(() => app.setAO?.(store ? Boolean(storeGet('graphics.ao', prevAo)) : prevAo));
       app.setView({ scene: built.scene, camera: built.camera, aoRadius: INTERIOR_AO_RADIUS });
       undo.push(() => app.setView(null));
+      undo.push(() => app.setInteriorLook?.(null));
       weather?.setSoundEnabled?.(false);
       undo.push(() => weather?.setSoundEnabled?.(Boolean(storeGet('weather.sound', true))));
       undo.push(() => hud?.setPrompt?.(null));

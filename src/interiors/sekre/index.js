@@ -46,7 +46,8 @@ export function createSekreInterior({ exitTo }) {
 
 /**
  * @param {{scope:object, renderer?:THREE.WebGLRenderer|null, audioBus?:object|null, time?:object|null,
- *   weather?:object|null, door?:{worldYaw:number}|null, fov?:number, setExposure?:(v:number)=>void}} ctx
+ *   weather?:object|null, door?:{worldYaw:number}|null, fov?:number, setExposure?:(v:number)=>void,
+ *   setLook?:(look:object|null)=>void}} ctx
  */
 async function buildSekre(ctx) {
   let disposed = false;
@@ -107,7 +108,7 @@ async function buildSekre(ctx) {
       update: (dt) => lighting.update(dt, {
         hour: hour(), preset: ctx.time?.preset ?? FALLBACK_PRESET, azimuthOffsetDeg: ctx.time?.overrides?.azimuthOffset ?? 0,
         roomYaw, rain: rain(), laptopActive: npcs.isActive('laptop'), tlMaterial: materials.tl, screenMaterial: materials.screen,
-        setExposure: ctx.setExposure,
+        setExposure: ctx.setExposure, setLook: ctx.setLook, fx: ctx.store?.get?.('graphics.efekInterior') !== false,
       }),
     },
     {

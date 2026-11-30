@@ -17,6 +17,7 @@ import { sunFromHour } from '../../sim/dayCycle.js';
 import { directionFromAngles } from '../../world/Lighting.js';
 import { makeRng } from '../../entities/util.js';
 import { SELASAR, WINDOW, WINDOW_CENTER, DOOR, TL_POS, ROOM } from './data.js';
+import { sekreLook } from './look.js';
 
 export const TL_ON_FROM = 17.5;
 export const TL_ON_UNTIL = 6;
@@ -203,7 +204,8 @@ export function createSekreLighting({ renderer = null, scene }) {
     /**
      * @param {number} dt
      * @param {{hour:number, preset:object, azimuthOffsetDeg?:number, roomYaw?:number, rain?:number,
-     *   laptopActive?:boolean, tlMaterial?:THREE.Material, screenMaterial?:THREE.Material, setExposure?:(v:number)=>void}} s
+     *   laptopActive?:boolean, tlMaterial?:THREE.Material, screenMaterial?:THREE.Material, setExposure?:(v:number)=>void,
+     *   setLook?:(look:object)=>void, fx?:boolean}} s fx = efek interior (AO/bloom/sinar; mati di preset Rendah)
      */
     update(dt, s) {
       const d = Number.isFinite(dt) ? Math.max(0, dt) : 0;
@@ -259,7 +261,8 @@ export function createSekreLighting({ renderer = null, scene }) {
       if (s.screenMaterial) s.screenMaterial.emissiveIntensity = laptop ? 1.4 : 0;
       if (scene.background?.isColor) scene.background.setHex(p.fogColor).multiplyScalar(0.6 + 0.4 * wet);
       scene.environmentIntensity = (0.05 + 0.25 * day * wet + 0.04 * level) * (1 - 0.8 * sore);
-      s.setExposure?.(0.7 + 0.3 * day); // malam lebih rendah: TL + LED tetap terbaca, ruang tidak pucat
+      s.setExposure?.(0.7 + 0.06 * day); // malam lebih rendah: TL + LED tetap terbaca; siang 0,76 (dulu 1): dinding putih tidak terbakar, grading hangat terbaca
+      s.setLook?.(sekreLook({ day, sore, tl: level, rain, fx: s.fx !== false }));
     },
     /** Lepas sumber daya di luar pohon scene: peta bayangan & env map. */
     dispose() {
