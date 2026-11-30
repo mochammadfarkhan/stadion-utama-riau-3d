@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mixHex, sekreLook, SEKRE_GRADE } from '../src/interiors/sekre/look.js';
+import { beamEnd } from '../src/interiors/sekre/berkasSinar.js';
 
 describe('sekre look', () => {
   it('mixHex: ujung, tengah, clamp', () => {
@@ -30,5 +31,15 @@ describe('sekre look', () => {
     expect(hujan.strength).toBeLessThan(kering.strength);
     const g = sekreLook({ day: NaN, sore: undefined, tl: null }).grading;
     for (const v of [g.saturation, g.contrast, g.strength]) expect(Number.isFinite(v)).toBe(true);
+  });
+});
+
+describe('berkas sinar', () => {
+  it('beamEnd: berhenti di lantai searah sinar, dibatasi panjang maks', () => {
+    const e = beamEnd([0, 4, 0], [0, 2, 1]);
+    expect(e[1]).toBeCloseTo(0, 6);
+    expect(e[2]).toBeCloseTo(2, 6);
+    const datar = beamEnd([0, 1, 0], [0, 1, 1], 3);
+    expect(datar).toEqual([0, 1, 4]);
   });
 });
