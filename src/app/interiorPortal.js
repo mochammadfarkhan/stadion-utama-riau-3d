@@ -310,6 +310,7 @@ export function createInteriorPortal({
     const s = c.walker.state;
     c.focus = off ? null : nearestInteractable(c.built.interactables, { x: s.x, y: INTERIOR_EYE_Y, z: s.z }, c.rig.viewDirection());
     hud?.setPrompt?.(c.focus ? `Tekan E — ${c.focus.prompt}` : null);
+    c.built.setFocus?.(c.focus); // halo lembut di benda (opsional per interior)
   }
 
   function portalSystems(c) {

@@ -84,8 +84,7 @@ export function applyInteriorLook(post, look) {
     ao.uniforms.uMaxPx.value = look.ao.maxPx ?? 64;
   }
   const ol = post.outlinePass;
-  if (look.outline) {
-    ol.enabled = true;
+  if (look.outline) { // parameter saja: nyala/mati tetap ikut setelan Garis tepi (Rendah mati)
     ol.uniforms.uColor.value.set(look.outline.color);
     ol.uniforms.uIntensity.value = look.outline.intensity;
     ol.uniforms.uFadeStart.value = look.outline.fadeStart;

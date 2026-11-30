@@ -22,6 +22,7 @@ import { createSekreInteractables } from './interactables.js';
 import { createSekreLighting } from './lighting.js';
 import { createSekreAudio } from './audio.js';
 import { SEKRE_PHOTO_PRESETS } from './photo.js';
+import { createPenandaFokus } from './penandaFokus.js';
 
 export const SEKRE_ID = 'sekre';
 const FALLBACK_PRESET = lightingPreset(12);
@@ -77,6 +78,8 @@ async function buildSekre(ctx) {
   merged.name = 'sekre-statis';
   scene.add(merged, room.dynamicGroup, furniture.dynamicGroup, npcs.group, lighting.group);
   freezeStatic(merged);
+  const penanda = createPenandaFokus(); // halo benda interaktif yang disorot (R29 B6)
+  scene.add(penanda.sprite);
 
   const colliders = createRoomCollider({
     halfW: ROOM.w / 2, halfD: ROOM.d / 2, zones: ZONES, solids: SOLIDS, tallSolids: TALL_SOLIDS, blockers: () => npcs.blockers(),
@@ -98,6 +101,7 @@ async function buildSekre(ctx) {
       phase: 'sim',
       update: (dt) => {
         furniture.update(dt);
+        penanda.update(dt);
         interactables.update();
         room.update(dt, { rain: rain() });
       },
@@ -128,6 +132,8 @@ async function buildSekre(ctx) {
     ready,
     /** Akses dev/E2E (window.__sim.portal.current.built.debug). */
     debug: { npcs, lighting, furniture },
+    /** Portal: benda interaktif yang sedang disorot (null = tidak ada). */
+    setFocus: (item) => penanda.setFocus(item),
     /** Sumber daya di luar pohon scene; pohon scene + scope dilepas portal. */
     dispose() {
       disposed = true;
@@ -135,6 +141,7 @@ async function buildSekre(ctx) {
       npcs.dispose();
       lighting.dispose();
       furniture.dispose();
+      penanda.dispose();
     },
   };
 }
