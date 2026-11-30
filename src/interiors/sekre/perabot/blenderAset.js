@@ -13,7 +13,10 @@ import { metricUv, propRy } from './bentuk.js';
 /** Nama material GLB → kunci bahan sekre (createSekreMaterials). Kelas lain memakai material GLB apa adanya. */
 export const KELAS_BAHAN = Object.freeze({
   'r29:kain': 'kain', 'r29:kulit': 'kulit', 'r29:kayu': 'kayuHalus', 'r29:plastik': 'plastik', 'r29:besi': 'catBesi', 'r29:kaca': 'glass',
+  'r29:tl': 'tl', // tabung TL: bahan emisif yang dinyalakan lighting.js
 });
+/** Kelas yang tidak melempar bayangan: kaca (transparan), krom (engsel/gagang kecil), tabung TL (sumber cahaya). */
+const TANPA_BAYANGAN = new Set(['r29:krom', 'r29:tl']);
 
 /** false bila URL memuat ?sekrelama (perabot prosedural lama, untuk bidikan sebelum/sesudah). */
 export function r29Aktif(search = typeof location === 'undefined' ? '' : location.search) {
@@ -124,7 +127,7 @@ export function mergeR29(sources, materials) {
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = name;
-    mesh.castShadow = !material.transparent && name !== 'r29:krom'; // engsel/gagang kecil: bayangannya tak terlihat, hemat pass bayangan
+    mesh.castShadow = !material.transparent && !TANPA_BAYANGAN.has(name);
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);

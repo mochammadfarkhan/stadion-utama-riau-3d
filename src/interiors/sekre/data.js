@@ -202,7 +202,8 @@ export const ASET = freeze({
     at(0.62, 0.012, 2.35, PI / 2, { warna: '#f4a261' }), at(-1.6, 0.012, 1.85, 0.4, { warna: '#2a9d8f' }),
     at(0.7, 0.012, -0.55, -0.3, { warna: '#e9c46a' }),
   ]),
-  S24: aset('lampu-tl-plafon', 1.2, 0.1, 0.08, TL_POS.map((t) => at(t.x, t.y, t.z, 0))),
+  // armatur tepat di atas titik lampu lighting.js (TL_POS mentah; dulu lewat kx sehingga lampu ruang belakang bergeser ke dinding)
+  S24: aset('lampu-tl-plafon', 1.2, 0.1, 0.08, TL_POS.map((t) => atRaw(t.x, t.y, t.z, 0))),
   S25: aset('stopkontak-sambungan', 0.3, 0.06, 0.04, [atRaw(-1.55, 0, -2.15, 0.3)], { stopDinding: freeze({ x: -1.05, y: 0.35, z: -2.995 }) }),
   S26: aset('poster-acara', 0.42, 0.01, 0.6, [
     at(0.68, 1.7, 2.992, PI, { poster: 0 }), at(2.093, 1.75, -2.35, -PI / 2, { poster: 1 }),
@@ -231,6 +232,12 @@ export const EKSTRA = freeze({
    * dibidikkan ke layar proyeksi dinding timur (foto 2–4: proyektor di boks, menembak dinding). */
   sofa: atRaw(-2.55, 0, 0.5, PI / 2),
   proyektor: at(-0.95, 0.35, -0.75, 1.18),
+  /**
+   * AC split di dinding timur tinggi (foto 5–8; alas unit y 3,16, menghadap −x) dan bola futsal oranye di lantai depan
+   * sofa (foto 4). Bola dulu at(−1,7) → kx = −2,6 = di dalam sofa yang diperlebar (tak terlihat); kini di depannya.
+   */
+  ac: atRaw(2.89, 3.16, 1.3, -PI / 2),
+  bola: atRaw(-1.95, 0, -0.35, 0.4),
 });
 
 /**
@@ -309,6 +316,12 @@ export const BLENDER_ASET = freeze({
   pialaTiang: r29('S07', 's07-piala-tiang', [ASET.S07.items[0]]),
   pialaCawan: r29('S07', 's07-piala-cawan', [ASET.S07.items[1]]),
   pialaMangkuk: r29('S07', 's07-piala-mangkuk', [ASET.S07.items[2]]), // "satu sudah kehilangan tutupnya" (TEKS.piala)
+  /** Armatur TL: titik asal = gantungan plafon, menggantung ke bawah; tabung kelas r29:tl = bahan emisif lighting.js. */
+  tl: r29('tl', 's24-lampu-tl', ASET.S24.items),
+  ac: r29('ac', 'sekre-ac-split', [EKSTRA.ac]),
+  bola: r29('bola', 'sekre-bola-futsal', [EKSTRA.bola]),
+  stopkontak: r29('stopkontak', 's25-stopkontak', ASET.S25.items),
+  saklar: r29('saklar', 's27-saklar', ASET.S27.items), // titik asal = tengah pelat (barang dinding)
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */

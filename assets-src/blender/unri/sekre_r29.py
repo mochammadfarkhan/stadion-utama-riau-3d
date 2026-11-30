@@ -48,6 +48,7 @@ KELAS = {
     "kulit": (0.55, 0.0, 1.0),
     "kayu": (0.5, 0.0, 1.0),
     "karet": (0.85, 0.0, 1.0),
+    "tl": (0.3, 0.0, 1.0),          # tabung TL → runtime memakai bahan sekre `tl` (emisif, dikendalikan lighting.js)
 }
 
 ST = {"coll": None, "rng": random.Random(29)}
@@ -1298,6 +1299,106 @@ def s07_piala_mangkuk():
     return "R29_S07_PialaMangkuk"
 
 
+# ---------------------------------------------------------------- langkah 8: lampu TL berkap, AC split, bola futsal, stopkontak, saklar
+
+def s24_lampu_tl():
+    """Armatur TL plafon (S24): badan batten putih, kap reflektor V cat putih + tutup ujung, 2 soket, tabung
+    1,2 m (kelas tl → bahan emisif lighting.js) + ujung logam. Titik asal = titik gantung di plafon, menggantung ke −Z;
+    panjang searah Y."""
+    kotak("badan", (0.07, 1.26, 0.045), (0, 0, -0.0225), "cat", "#f2f2f0", bev=0.004, seg=2)
+    for s in (-1, 1):
+        kotak(f"kap-{s}", (0.085, 1.26, 0.0025), (s * 0.068, 0, -0.06), "cat", "#f6f6f4", rot=(0, s * 0.62, 0), bev=0.0)
+        kotak(f"kap-bibir-{s}", (0.006, 1.26, 0.012), (s * 0.104, 0, -0.084), "cat", "#f2f2f0", bev=0.0015)
+    for t in (-1, 1):
+        prisma(f"kap-ujung-{t}", [(-0.108, -0.09), (0.108, -0.09), (0.035, -0.04), (-0.035, -0.04)], 0.004, (0, t * 0.63 - (0.002 if t > 0 else -0.002), 0),
+               "cat", "#f2f2f0", rot=(PI / 2, 0, 0))
+        kotak(f"soket-{t}", (0.03, 0.022, 0.04), (0, t * 0.6, -0.065), "plastik", "#f4f4f2", bev=0.004, seg=2)
+        silinder(f"tabung-ujung-{t}", 0.0135, 0.022, (0, t * 0.585, -0.078), "logam", "#c8ccd0", rot=(PI / 2, 0, 0), seg=12)
+    silinder("tabung", 0.013, 1.15, (0, 0, -0.078), "tl", "#ffffff", rot=(PI / 2, 0, 0), seg=12, caps=False)
+    selesai(ao=dict(jarak=0.06, kuat=0.45, occ=[rect_occ("z", 0.0, -1.0, 1.0, -1.0, 1.0)]), sudut=40)
+    return "R29_S24_LampuTL"
+
+
+def ac_split():
+    """AC split dinding (foto 5–8): badan membulat putih, panel depan bergaris, celah keluar gelap + sirip arah angin,
+    kisi isap atas, jendela tampilan + LED, plakat; tutup pipa turun di ujung kiri. Asal = tengah alas unit, depan +Y."""
+    L, D, Hh = 0.9, 0.2, 0.27
+    b = kotak("badan", (L, D, Hh), (0, 0, Hh / 2), "plastik", "#f4f5f6", bev=0.025, seg=3)
+    inset_muka(b, (0, 1, 0), 0.03, 0.006)
+    kotak("panel-garis", (L - 0.05, 0.004, 0.004), (0, D / 2 + 0.006, 0.1), "plastik", "#dcdfe2", bev=0.0)
+    kotak("celah-keluar", (0.78, 0.05, 0.022), (0, D / 2 - 0.02, 0.035), "plastik", "#2a2d31", bev=0.004)
+    kotak("sirip", (0.77, 0.06, 0.007), (0, D / 2 - 0.005, 0.024), "plastik", "#e8eaec", rot=(0.55, 0, 0), bev=0.002)
+    for k in range(12):
+        kotak(f"kisi-atas-{k}", (0.82, 0.006, 0.003), (0, -0.066 + k * 0.012, Hh - 0.0005), "plastik", "#c9cdd1", bev=0.0)
+    kotak("layar", (0.07, 0.002, 0.022), (0.33, D / 2 + 0.0065, 0.07), "cat-kilap", "#1b2a33", bev=0.0)
+    for k, c in enumerate(("#3ddc84", "#4aa3ff")):
+        bola(f"led-{k}", 0.0025, (0.36 + k * 0.012, D / 2 + 0.007, 0.05), "cat-kilap", c, seg=6, ring=4)
+    kotak("plakat", (0.06, 0.002, 0.01), (0, D / 2 + 0.007, 0.18), "krom", "#cfd3d7", bev=0.0)
+    kotak("tutup-pipa-mendatar", (0.12, 0.06, 0.06), (-L / 2 - 0.04, -D / 2 + 0.035, 0.12), "plastik", "#eef0f2", bev=0.006, seg=2)
+    kotak("tutup-pipa-turun", (0.07, 0.055, 0.45), (-L / 2 - 0.07, -D / 2 + 0.035, 0.12 - 0.225), "plastik", "#eef0f2", bev=0.006, seg=2)
+    selesai(ao=dict(jarak=0.06, kuat=0.5, occ=[rect_occ("y", -D / 2 - 0.004, -1.0, 1.0, -1.0, 0.6)]), sudut=40)
+    return "R29_AcSplit"
+
+
+def bola_futsal():
+    """Bola futsal ukuran 4 (r 10,5 cm, foto: oranye): ikosahedron terpancung (12 segi-5 gelap + 20 segi-6 oranye)
+    diproyeksikan ke bola, tiap panel diinset (alur jahitan) lalu sedikit menggembung. Asal = titik sentuh lantai."""
+    R = 0.105
+    ico = bmesh.new()
+    bmesh.ops.create_icosphere(ico, subdivisions=1, radius=1.0)
+    pent = [v.co.normalized() for v in ico.verts]  # pusat panel segi-5 = titik sudut ikosahedron
+    hexa = [f.calc_center_median().normalized() for f in ico.faces]  # pusat panel segi-6 = pusat muka
+    ico.free()
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=R)
+    bmesh.ops.bevel(bm, geom=list(bm.verts), offset=33.3, offset_type="PERCENT", segments=1, affect="VERTICES")
+    for v in bm.verts:
+        v.co = v.co.normalized() * R
+    bmesh.ops.inset_individual(bm, faces=list(bm.faces), thickness=0.0045, depth=-0.0018, use_even_offset=True)  # alur jahitan
+    bmesh.ops.inset_individual(bm, faces=[f for f in bm.faces if f.calc_area() > 0.0008], thickness=0.012, depth=0.0022, use_even_offset=True)
+    o = _obj("bola", bm, "plastik", "#ef6c1a", loc=(0, 0, R - 0.006))  # panel terdalam ±6 mm di bawah R → tetap menyentuh lantai
+    me = o.data
+    attr = me.color_attributes[COL]
+    cols = [0.0] * (len(attr.data) * 4)
+    attr.data.foreach_get("color_srgb", cols)
+    dark = hexrgb("#1d2a4a")
+    for p in me.polygons:  # tiap muka ikut panel terdekat; panel segi-5 gelap
+        c = p.center.normalized()
+        if max(c.dot(d) for d in pent) > max(c.dot(d) for d in hexa):
+            for li in p.loop_indices:
+                cols[li * 4:li * 4 + 3] = dark
+    attr.data.foreach_set("color_srgb", cols)
+    selesai(ao=dict(jarak=0.02, kuat=0.35, occ=[rect_occ("z", 0.0, -0.5, 0.5, -0.5, 0.5)]), sudut=25)
+    return "R29_BolaFutsal"
+
+
+def s25_stopkontak():
+    """Stopkontak sambungan (S25, foto: lampu merah): badan membulat putih, 3 lubang universal (cekung gelap, 2 pin, 2 klip
+    arde), saklar rocker merah, pelindung kabel. Panjang X 0,3, tinggi Z 0,04, sisi atas berlubang."""
+    kotak("badan", (0.3, 0.06, 0.038), (0, 0, 0.019), "plastik", "#f4f4f2", bev=0.008, seg=2)
+    for k, x in enumerate((-0.1, -0.033, 0.034)):
+        silinder(f"lubang-{k}", 0.017, 0.004, (x, 0, 0.0368), "plastik", "#3a3c40", seg=16)
+        for s in (-1, 1):
+            silinder(f"pin-{k}-{s}", 0.0028, 0.004, (x + s * 0.0095, 0, 0.0372), "plastik", "#0e0e0e", seg=8)
+            kotak(f"arde-{k}-{s}", (0.006, 0.004, 0.003), (x, s * 0.0145, 0.0385), "logam", "#c8ccd0", bev=0.0)
+    kotak("saklar-dasar", (0.03, 0.026, 0.004), (0.122, 0, 0.0385), "plastik", "#d9d9d6", bev=0.001)
+    kotak("saklar", (0.024, 0.02, 0.008), (0.122, 0, 0.042), "cat-kilap", "#e53935", rot=(0, 0.25, 0), bev=0.002, seg=2)
+    silinder("pelindung-kabel", 0.0065, 0.028, (-0.162, 0, 0.012), "plastik", "#1a1a1a", rot=(0, PI / 2, 0), seg=10, r2=0.0045)
+    selesai(ao=dict(jarak=0.02, kuat=0.45, occ=[rect_occ("z", 0.0, -0.4, 0.4, -0.3, 0.3)]), sudut=40)
+    return "R29_S25_Stopkontak"
+
+
+def s27_saklar():
+    """Saklar dinding ganda (S27): pelat 8 × 12 cm bervelk, 2 tombol rocker (satu ON miring), lis tepi. Asal = tengah pelat."""
+    kotak("pelat", (0.08, 0.012, 0.12), (0, 0, 0), "plastik", "#f3f3f1", bev=0.004, seg=2)
+    kotak("bingkai-dalam", (0.062, 0.003, 0.098), (0, 0.0065, 0), "plastik", "#e7e7e4", bev=0.0015)
+    for k, (x, a) in enumerate(((-0.0155, 0.12), (0.0155, -0.12))):
+        kotak(f"rocker-{k}", (0.027, 0.008, 0.088), (x, 0.01, 0), "plastik", "#f8f8f6", rot=(a, 0, 0), bev=0.003, seg=2)
+        kotak(f"tanda-{k}", (0.006, 0.0015, 0.004), (x, 0.0142, 0.03), "plastik", "#9a9a96", bev=0.0)
+    selesai(ao=dict(jarak=0.02, kuat=0.45, occ=[rect_occ("y", -0.006, -0.2, 0.2, -0.2, 0.2)]), sudut=40)
+    return "R29_S27_Saklar"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -1326,6 +1427,11 @@ BUILDERS = {
     "s07-piala-cawan": s07_piala_cawan,
     "s07-piala-tiang": s07_piala_tiang,
     "s07-piala-mangkuk": s07_piala_mangkuk,
+    "s24-lampu-tl": s24_lampu_tl,
+    "sekre-ac-split": ac_split,
+    "sekre-bola-futsal": bola_futsal,
+    "s25-stopkontak": s25_stopkontak,
+    "s27-saklar": s27_saklar,
 }
 
 
