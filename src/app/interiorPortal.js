@@ -4,7 +4,7 @@
  * - Masuk: layar memudar ke hitam → interior dibangun di ResourceScope sendiri → App.setView memakai scene &
  *   kamera interior (post-processing & label ikut) → sistem eksterior DIJEDA lewat gerbang App (tidak dilepas,
  *   urutan tetap) kecuali KEEP_INSIDE (jam, cuaca, input, scheduler) → pemain berjalan kaki (Walker +
- *   InteriorCameraRig) → layar terang kembali. AO (GTAO lazy) dinyalakan selama di dalam; suara hujan eksterior
+ *   InteriorCameraRig) → layar terang kembali. AO kontak lewat tampilan interior (ctx.setLook); suara hujan eksterior
  *   dibisukan (interior memutar hujan di atap seng sendiri).
  * - Build melempar / hasil tidak valid / pemasangan gagal: fade dibatalkan, pemain tetap di luar, toast
  *   "Pintu terkunci", scope interior dilepas.
@@ -167,9 +167,7 @@ export function createInteriorPortal({
       for (const system of portalSystems(c)) add(system);
       app.setSystemGate(isSystemActiveInside);
       undo.push(() => app.setSystemGate(null));
-      const prevAo = Boolean(app.aoEnabled);
-      if (!prevAo) app.setAO?.(true);
-      undo.push(() => app.setAO?.(store ? Boolean(storeGet('graphics.ao', prevAo)) : prevAo));
+      // AO interior = CityAoPass skala ruang lewat ctx.setLook (lebih murah dari GTAO; Rendah mati); GTAO tidak dipaksa.
       app.setView({ scene: built.scene, camera: built.camera, aoRadius: INTERIOR_AO_RADIUS });
       undo.push(() => app.setView(null));
       undo.push(() => app.setInteriorLook?.(null));

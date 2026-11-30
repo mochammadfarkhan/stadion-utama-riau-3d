@@ -24,6 +24,7 @@ function fakeApp() {
     setSystemGate: vi.fn(),
     setAO: vi.fn(function setAO(on) { this.aoEnabled = Boolean(on); }),
     setBaseExposure: vi.fn(),
+    setInteriorLook: vi.fn(),
   };
 }
 
@@ -140,7 +141,7 @@ describe('createInteriorPortal: mesin state', () => {
     expect([...t.app.systems.keys()]).toEqual(expect.arrayContaining([
       'interior.sekre.uji', 'interior.keys', 'interior.walk', 'interior.interact', 'interior.camera', 'interior.hud',
     ]));
-    expect(t.app.setAO).toHaveBeenCalledWith(true);
+    expect(t.app.setAO).not.toHaveBeenCalled(); // AO interior lewat setInteriorLook (CityAoPass), GTAO tidak dipaksa
     expect(t.weather.setSoundEnabled).toHaveBeenLastCalledWith(false);
   });
 
@@ -154,7 +155,7 @@ describe('createInteriorPortal: mesin state', () => {
     expect(t.disposed).toHaveBeenCalledTimes(1);
     expect(t.app.setView).toHaveBeenLastCalledWith(null);
     expect(t.app.setSystemGate).toHaveBeenLastCalledWith(null);
-    expect(t.app.setAO).toHaveBeenLastCalledWith(false);
+    expect(t.app.setInteriorLook).toHaveBeenLastCalledWith(null); // pasca-proses eksterior dipulihkan
     expect(t.weather.setSoundEnabled).toHaveBeenLastCalledWith(true);
     expect(t.scopes[0].disposed).toBe(true);
     expect(t.bike.teleport).not.toHaveBeenCalled();

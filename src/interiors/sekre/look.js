@@ -21,14 +21,14 @@ export function mixHex(a, b, t) {
 }
 
 export const SEKRE_GRADE = Object.freeze({
-  siang: Object.freeze({ highlight: 0xffd6a0, shadow: 0x9fb6dc, strength: 1, saturation: 1.12, contrast: 1.12 }),
+  siang: Object.freeze({ highlight: 0xffd6a0, shadow: 0xb4c0d8, strength: 1, saturation: 1.12, contrast: 1.12 }),
   sore: Object.freeze({ highlight: 0xffbc7c, shadow: 0x8ea6d8, strength: 0.8, saturation: 1.1, contrast: 1.15 }),
   malam: Object.freeze({ highlight: 0xffd8a8, shadow: 0xa9aed0, strength: 0.7, saturation: 1.08, contrast: 1.12 }),
   vignette: 0.32,
 });
 
 export const SEKRE_AO = Object.freeze({
-  radius: 0.55, intensity: 1.35, power: 1.4, bias: 0.012, strength: 0.9, tint: 0x4a3a40, samples: 16,
+  radius: 0.5, intensity: 2.8, power: 1.5, bias: 0.004, strength: 0.85, tint: 0x4a3a40, samples: 16,
   minPx: 3, maxPx: 72, fadeStart: 9, fadeEnd: 16, blurDepth: 0.05,
 });
 
@@ -61,5 +61,5 @@ export function sekreLook({ day, sore, tl, rain = 0, fx = true }) {
     vignette: SEKRE_GRADE.vignette,
   };
   if (!fx) return { grading, bloom: null, ao: null, outline: null };
-  return { grading, bloom: null, ao: null, outline: null };
+  return { grading, bloom: null, ao: SEKRE_AO, outline: null };
 }

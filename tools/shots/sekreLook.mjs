@@ -15,7 +15,7 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const PORT = 5177;
 const { values: o } = parseArgs({ options: {
   out: { type: 'string', default: join(ROOT, 'renders', 'sekre-look') }, preset: { type: 'string', default: 'tinggi' },
-  wait: { type: 'string', default: '9000' }, only: { type: 'string', default: '' }, frames: { type: 'string', default: '120' },
+  wait: { type: 'string', default: '9000' }, js: { type: 'string', default: '' }, only: { type: 'string', default: '' }, frames: { type: 'string', default: '120' },
 } });
 
 const SUDUT = {
@@ -94,6 +94,7 @@ async function main() {
     await page.getByText('Mulai Petualangan').click().catch(() => {});
     await new Promise((r) => setTimeout(r, 1500));
     console.log('state', await page.evaluate(PAGE.enter));
+    if (o.js) console.log('js', JSON.stringify(await page.evaluate(o.js))); // dev: mis. "window.__sim.app.post.cityAoPass.uniforms.uDebug.value=1"
     const gpu = await page.evaluate(() => { const gl = window.__sim.app.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; });
     console.log('gpu', gpu);
     for (const [jam, hour] of Object.entries(JAM)) {
