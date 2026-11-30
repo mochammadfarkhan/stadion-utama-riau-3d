@@ -258,7 +258,7 @@ export function createSekreLighting({ renderer = null, scene }) {
       motes.position.y = 0.04 * Math.sin(t * 0.3);
       const night = 1 - day;
       ledLight.intensity = LED_INTENSITY * night;
-      ledMat.color.setHex(LED_COLOR).multiplyScalar(0.15 + 0.85 * night);
+      ledMat.color.setHex(LED_COLOR).multiplyScalar(0.15 + 2.2 * night); // > 1 malam: strip LED ikut bloom (R29 B5)
       const laptop = Boolean(s.laptopActive);
       laptopGlow.intensity = laptop ? (level > 0.5 ? 0.25 : 0.9) : 0;
       if (s.screenMaterial) s.screenMaterial.emissiveIntensity = laptop ? 1.4 : 0;

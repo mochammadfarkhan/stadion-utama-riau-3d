@@ -61,5 +61,6 @@ export function sekreLook({ day, sore, tl, rain = 0, fx = true }) {
     vignette: SEKRE_GRADE.vignette,
   };
   if (!fx) return { grading, bloom: null, ao: null, outline: null };
-  return { grading, bloom: null, ao: SEKRE_AO, outline: null };
+  const glow = SEKRE_BLOOM.intensity + (SEKRE_BLOOM.intensityMalam - SEKRE_BLOOM.intensity) * Math.max(night, clamp01(tl) * 0.5);
+  return { grading, bloom: { threshold: SEKRE_BLOOM.threshold, intensity: glow }, ao: SEKRE_AO, outline: null };
 }
