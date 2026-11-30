@@ -50,6 +50,7 @@ import { buildKursiUkir } from './perabot/kursiUkir.js';
 import { buildRakSiku } from './perabot/rakSiku.js';
 import { buildMejaDetail } from './perabot/mejaDetail.js';
 import { buildPermadani, buildJasHujan } from './perabot/permadaniJas.js';
+import { pakaiKilauKain } from './kilau.js';
 
 /**
  * Bahan perabot bertekstur (ambientCG CC0, public/textures): warna tetap dari warna verteks model, tekstur memberi serat/tenun/
@@ -90,10 +91,11 @@ function bahanMaterial(name) {
 export function createSekreMaterials(renderer = null) {
   const karpetCanvas = makeCanvas(768, 1024);
   drawKarpet(karpetCanvas.getContext('2d'), 768, 1024);
-  return {
+  const mats = {
     prop: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }),
-    metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.65 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0xd8ecf2, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false }),
+    // R29 B7: logam (lemari, kipas, rak, gagang) lebih berkilap memantulkan env ruang; kaca nako memantul lebih kuat
+    metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.75, envMapIntensity: 1.6 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0xd8ecf2, roughness: 0.04, transparent: true, opacity: 0.26, depthWrite: false, envMapIntensity: 2.2 }),
     galon: new THREE.MeshStandardMaterial({ color: 0x8cc4ea, roughness: 0.15, transparent: true, opacity: 0.5, depthWrite: false }),
     water: new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: 0.05, transparent: true, opacity: 0.65, depthWrite: false }),
     tl: new THREE.MeshStandardMaterial({ color: 0xf6f8ff, emissive: 0xeef4ff, emissiveIntensity: 0.15, roughness: 0.3 }),
@@ -106,6 +108,10 @@ export function createSekreMaterials(renderer = null) {
     catBesi: bahanMaterial('catBesi'),
     kulit: bahanMaterial('kulit'),
   };
+  mats.catBesi.envMapIntensity = 1.5; // cat besi pintu/lemari: kilap tepi
+  pakaiKilauKain(mats.kain, 0.4); // R29 B7: sheen palsu kain (bantal, tirai, tas)
+  pakaiKilauKain(mats.kulit, 0.45); // kulit sintetis sofa: kilau tepi tipis
+  return mats;
 }
 
 /**

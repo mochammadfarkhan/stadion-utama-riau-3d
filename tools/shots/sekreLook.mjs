@@ -47,6 +47,7 @@ const PAGE = {
     await new Promise((r) => setTimeout(r, 1500));
     await s.portal.enter('sekre', { door: d });
     await s.portal.current.built.ready;
+    await new Promise((r) => setTimeout(r, 4000)); // tirai 'Menuju sekre' & fade selesai
     return s.portal.state;
   },
   async shot({ hour, pose, wait }) {
