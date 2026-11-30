@@ -43,7 +43,7 @@ import { buildKabel } from './perabot/kabel.js';
 import { buildJendela } from './perabot/jendela.js';
 import { buildPintu } from './perabot/pintu.js';
 import { buildPerlengkapanErc } from './perabot/perlengkapanErc.js';
-import { buildSofaProyektor } from './perabot/sofaProyektor.js';
+import { buildSofa, buildProyektor, buildLayarProyeksi } from './perabot/sofaProyektor.js';
 import { buildRuangBelakang } from './perabot/ruangBelakang.js';
 import { buildKertas } from './perabot/kertas.js';
 import { buildKursiUkir } from './perabot/kursiUkir.js';
@@ -174,7 +174,9 @@ export function buildFurniture({ materials, hq = false }) {
   proc('jendela', buildJendela(m));
   proc('pintu', buildPintu(m));
   staticGroup.add(buildPerlengkapanErc(m));
-  staticGroup.add(buildSofaProyektor(m));
+  proc('sofa', buildSofa(m));
+  proc('proyektor', buildProyektor(m));
+  staticGroup.add(buildLayarProyeksi());
   staticGroup.add(buildRuangBelakang(m));
 
   // dinamis / dapat diganti GLB

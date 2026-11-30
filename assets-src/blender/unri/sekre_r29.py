@@ -567,12 +567,112 @@ def s29_jendela_nako():
     return "R29_S29_JendelaNako"
 
 
+# ---------------------------------------------------------------- sofa kulit tan + helm, proyektor (foto 3, 4, 9)
+
+TAN, TAN_GELAP, TAN_JAHIT = "#c47a3c", "#a65e29", "#7a4219"
+
+
+def _pipa_persegi(name, x0, x1, y0, y1, z, r, warna, parent=None, ch=0.03, bidang="xy"):
+    """Lis jahitan (piping) keliling persegi bersudut tumpul pada bidang xy (z tetap) atau xz (y tetap = z)."""
+    pts2 = [(x0 + ch, y0), (x1 - ch, y0), (x1, y0 + ch), (x1, y1 - ch), (x1 - ch, y1), (x0 + ch, y1), (x0, y1 - ch), (x0, y0 + ch), (x0 + ch, y0)]
+    pts = [(a, b, z) for a, b in pts2] if bidang == "xy" else [(a, z, b) for a, b in pts2]
+    return tabung(name, pts, r, "kulit", warna, sisi=5, tutup=False, parent=parent)
+
+
+def _helm(name, loc, rot, warna):
+    """Helm setengah muka: cangkang putar (lonjong ke depan), lis tepi, pelindung mata gelap."""
+    e = empty(name, loc, rot)
+    prof = [(0.118, 0.0), (0.128, 0.035), (0.126, 0.09), (0.106, 0.15), (0.068, 0.192), (0.0, 0.206)]
+    o = putar(f"{name}-cangkang", prof, (0, 0, 0), "cat-kilap", warna, seg=18, parent=e)
+    o.scale = (1.0, 1.16, 1.0)
+    c = cincin(f"{name}-tepi", 0.121, 0.009, (0, 0, 0.004), "cat-kilap", "#141414", seg=18, sseg=4, parent=e)
+    c.scale = (1.0, 1.16, 1.0)
+    v = cincin(f"{name}-visor", 0.13, 0.012, (0, 0.0, 0.1), "cat-kilap", "#2a3140", rot=(0, 0, PI / 2 - 0.9), seg=8, sseg=4, busur=1.8, parent=e)
+    v.scale = (1.0, 1.16, 1.6)
+    return e
+
+
+def sofa_kulit():
+    """
+    Sofa 3 dudukan kulit sintetis tan (foto: modul berjajar, lengan tebal bergulung, alas gelap). 2,2 × 0,9 m, depan +Y
+    (di ruang menghadap +x, SOLIDS 'sofa'). Bantal dudukan & sandaran membulat (bevel besar + puncak inset), lis jahitan,
+    lengan gulung dengan lis spiral depan, rangka sandaran, alas kayu gelap; 2 helm di dudukan (foto). AO + lantai + dinding.
+    """
+    L, D = 2.2, 0.88
+    hx, hy = L / 2, D / 2
+    AW = 0.22
+    xi = hx - AW
+    kotak_ab("alas", (-hx + 0.04, -hy + 0.03, 0.0), (hx - 0.04, hy - 0.05, 0.08), "kayu", "#2e2119", bev=0.004)
+    kotak_ab("dek-dudukan", (-xi, -hy + 0.12, 0.08), (xi, hy - 0.01, 0.3), "kulit", TAN_GELAP, bev=0.02, seg=2)
+    kotak_ab("rangka-sandaran", (-xi, -hy, 0.08), (xi, -hy + 0.1, 0.84), "kulit", TAN_GELAP, bev=0.035, seg=3)
+    n = 3
+    w = 2 * xi / n
+    for i in range(n):
+        x0 = -xi + i * w + 0.004
+        x1 = x0 + w - 0.008
+        cx = (x0 + x1) / 2
+        dud = kotak_ab(f"bantal-duduk-{i}", (x0, -hy + 0.14, 0.3), (x1, hy, 0.47), "kulit", TAN, bev=0.045, seg=3, var=0.03)
+        inset_muka(dud, (0, 0, 1), 0.07, 0.014)
+        # lis jahitan di "khatulistiwa" tepi membulat (≈ 0,29 × lebar bevel dari sudut)
+        _pipa_persegi(f"jahit-duduk-{i}", x0 + 0.013, x1 - 0.013, -hy + 0.153, hy - 0.013, 0.457, 0.005, TAN_JAHIT, ch=0.035)
+        sand = kotak(f"bantal-sandar-{i}", (w - 0.008, 0.21, 0.46), (cx, -hy + 0.21, 0.65), "kulit", TAN, rot=(-0.13, 0, 0), bev=0.05, seg=3, var=0.03)
+        inset_muka(sand, (0, 1, 0), 0.07, 0.014)
+        _pipa_persegi(f"jahit-sandar-{i}", -(w - 0.008) / 2 + 0.015, (w - 0.008) / 2 - 0.015, -0.215, 0.215, 0.09, 0.005, TAN_JAHIT,
+                      parent=sand, ch=0.04, bidang="xz")
+    for s in (-1, 1):
+        xa, xb = s * xi, s * (hx - 0.02)
+        kotak_ab(f"lengan-{s}", (xa, -hy, 0.08), (xb, hy - 0.02, 0.6), "kulit", TAN_GELAP, bev=0.025, seg=2)
+        xc = s * (xi + AW / 2 - 0.005)
+        silinder(f"lengan-gulung-{s}", 0.118, D - 0.02, (xc, -0.01, 0.6), "kulit", TAN, rot=(PI / 2, 0, 0), seg=22, bev=0.025, bseg=2)
+        cincin(f"lengan-lis-{s}", 0.1, 0.007, (xc, hy - 0.022, 0.6), "kulit", TAN_JAHIT, rot=(PI / 2, 0, 0), seg=22, sseg=4)
+        kotak_ab(f"lengan-muka-{s}", (xa + s * 0.012, hy - 0.024, 0.1), (xb - s * 0.012, hy - 0.016, 0.52), "kulit", TAN, bev=0.008, seg=2)
+    _helm("helm-a", (-0.3, 0.1, 0.462), (0, 0, 0.5), "#1b1b1f")
+    _helm("helm-b", (0.12, -0.08, 0.5), (0.0, -1.2, 1.9), "#7a1d1d")
+    floor_wall = [rect_occ("z", 0.0, -2.0, 2.0, -1.0, 1.5), rect_occ("y", -hy - 0.005, -2.0, 2.0, 0.0, 2.0)]
+
+    def noda(co, n, kls):
+        if kls != "kulit":
+            return 1.0
+        if n.z > 0.7 and co.z > 0.44:  # dudukan yang sering diduduki sedikit lebih terang (kulit aus)
+            return 1.06
+        return 1.0
+    selesai(ao=dict(jarak=0.2, kuat=0.6, occ=floor_wall), noda=noda)
+    return "R29_SofaKulit"
+
+
+def proyektor():
+    """Proyektor kecil putih krem di atas boks (foto 2–4), lensa ke depan (+Y): badan membulat, panel tombol, lensa
+    bercincin, kisi ventilasi, kaki penyetel depan lebih tinggi (badan sedikit mendongak)."""
+    e = empty("badan-induk", (0, 0, 0.0), (0.035, 0, 0))
+    CREM = "#ece8de"
+    kotak("badan", (0.27, 0.205, 0.085), (0, 0, 0.056), "plastik", CREM, bev=0.016, seg=3, parent=e)
+    kotak("panel-atas", (0.12, 0.07, 0.004), (-0.055, -0.04, 0.0985), "plastik", "#d5d0c4", bev=0.0015, parent=e)
+    for i, x in enumerate((-0.09, -0.07, -0.05, -0.03)):
+        kotak(f"tombol-{i}", (0.012, 0.012, 0.005), (x, -0.035, 0.1015), "plastik", "#9a968c", bev=0.002, parent=e)
+    bola("led", 0.0035, (-0.105, -0.06, 0.1), "cat-kilap", "#2f7fe0", seg=8, ring=5, parent=e)
+    silinder("lensa-tabung", 0.036, 0.03, (0.06, 0.112, 0.056), "plastik", "#2b2b30", rot=(PI / 2, 0, 0), seg=20, bev=0.004, parent=e)
+    cincin("lensa-cincin", 0.031, 0.004, (0.06, 0.128, 0.056), "logam", "#a9adb2", rot=(PI / 2, 0, 0), seg=20, sseg=4, parent=e)
+    silinder("lensa-kaca", 0.026, 0.004, (0.06, 0.127, 0.056), "cat-kilap", "#1d2a3e", rot=(PI / 2, 0, 0), seg=20, parent=e)
+    for k in range(6):
+        kotak(f"kisi-depan-{k}", (0.006, 0.004, 0.045), (-0.1 + k * 0.014, 0.1025, 0.056), "plastik", "#4a4a4e", bev=0.0, parent=e)
+    for k in range(8):
+        kotak(f"kisi-sisi-{k}", (0.004, 0.006, 0.04), (0.1355, -0.07 + k * 0.016, 0.056), "plastik", "#4a4a4e", bev=0.0, parent=e)
+    silinder("kaki-depan", 0.009, 0.022, (0.0, 0.08, 0.011), "plastik", "#26262a", seg=10, parent=e)
+    for x in (-0.1, 0.1):
+        silinder(f"kaki-belakang-{x}", 0.009, 0.012, (x, -0.08, 0.006), "plastik", "#26262a", seg=10)
+    tabung("kabel", [(-0.06, -0.103, 0.04), (-0.06, -0.14, 0.035), (-0.05, -0.2, 0.01), (-0.02, -0.26, 0.005)], 0.004, "plastik", "#1a1a1a", sisi=5)
+    selesai(ao=dict(jarak=0.08, kuat=0.5, occ=[rect_occ("z", 0.0, -0.5, 0.5, -0.5, 0.5)]))
+    return "R29_Proyektor"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
     "s30-daun-pintu": s30_daun_pintu,
     "s30-kusen-pintu": s30_kusen_pintu,
     "s29-jendela-nako": s29_jendela_nako,
+    "sekre-sofa-kulit": sofa_kulit,
+    "sekre-proyektor": proyektor,
 }
 
 
@@ -632,7 +732,8 @@ def build_one(stem, png=False):
     if png:
         c = Vector([(a + b) / 2 for a, b in zip(lo, hi)])
         size = max(b - a for a, b in zip(lo, hi))
-        cam = c + Vector((-0.9, -1.6, 0.6)).normalized() * size * 1.9
+        arah = (-0.9, -1.6, 0.6) if stem.startswith(("s29", "s30")) else (0.9, 1.6, 0.7)  # pintu/jendela: dari sisi ruang (−Y)
+        cam = c + Vector(arah).normalized() * size * 1.9
         out["png"] = pratinjau(os.path.join(REPO, "renders", "r29a", "blender", f"{stem}.png"), cam, c)
     return out
 

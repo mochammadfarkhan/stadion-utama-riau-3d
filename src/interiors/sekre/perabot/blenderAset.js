@@ -118,7 +118,7 @@ export function mergeR29(sources, materials) {
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = name;
-    mesh.castShadow = !material.transparent;
+    mesh.castShadow = !material.transparent && name !== 'r29:krom'; // engsel/gagang kecil: bayangannya tak terlihat, hemat pass bayangan
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);

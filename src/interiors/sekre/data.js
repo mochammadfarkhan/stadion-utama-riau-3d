@@ -227,6 +227,10 @@ export const EKSTRA = freeze({
   rakSiku: atRaw(-2.78, 0, -1.05, PI / 2),
   mejaDetail: atRaw(-2.05, 0.75, -2.6, 0), // buku, mug, tanaman di meja hitam [INFERENSI]
   kertas: freeze([atRaw(-2.35, 0.752, -2.75, 0.3), atRaw(-1.75, 0.752, -2.72, -0.2), at(-0.7, 0.014, 0.4, 0.8)]),
+  /** Sofa kulit 3 dudukan menempel dinding barat (= SOLIDS 'sofa', menghadap +x) dan proyektor di atas boks plastik,
+   * dibidikkan ke layar proyeksi dinding timur (foto 2–4: proyektor di boks, menembak dinding). */
+  sofa: atRaw(-2.55, 0, 0.5, PI / 2),
+  proyektor: at(-0.95, 0.35, -0.75, 1.18),
 });
 
 /**
@@ -278,6 +282,8 @@ export const BLENDER_ASET = freeze({
   kusenPintu: r29('pintu', 's30-kusen-pintu', [atRaw((DOOR.x0 + DOOR.x1) / 2, 0, DOOR.z, PI)]),
   daunPintu: r29('pintu', 's30-daun-pintu', ASET.S30.items.map((it) => atRaw(it.x, 0, it.z, it.buka - PI, { cermin: Boolean(it.cermin) }))),
   jendela: r29('jendela', 's29-jendela-nako', WINDOWS.map((w) => atRaw(w.x, w.sill, w.z, PI))),
+  sofa: r29('sofa', 'sekre-sofa-kulit', [EKSTRA.sofa]),
+  proyektor: r29('proyektor', 'sekre-proyektor', [EKSTRA.proyektor]),
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */
