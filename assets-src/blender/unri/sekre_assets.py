@@ -231,7 +231,7 @@ BUILDERS = {
     "s14-kipas-berdiri": s14_kipas,
     "s15-printer-tua": s15_printer,
     "s17-laptop": s17_laptop,
-    "s19-gitar-akustik": s19_gitar,
+    # "s19-gitar-akustik": kini dibangun sekre_r29.py (R29 Jalur A); s19_gitar di atas = versi lama, jangan menimpa GLB-nya
     "s20-tas-ransel": s20_tas,
 }
 

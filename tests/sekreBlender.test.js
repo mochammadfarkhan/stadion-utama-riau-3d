@@ -97,7 +97,7 @@ describe('R29 Jalur A: model Blender sekre', () => {
     const cek = [
       ['s09-lemari-arsip', ASET.S09.dim, 0.03], ['s10-map-ordner', ASET.S10.dim, 0.005], ['s22-matras-busa', ASET.S22.dim, 0.001],
       ['s23-bantal-duduk', ASET.S23.dim, 0.006], ['sekre-sofa-kulit', { w: 2.2, d: 0.9, h: 0.9 }, 0.01],
-      ['s30-daun-pintu', { w: ASET.S30.dim.w, d: 0.2, h: ASET.S30.dim.h }, 0.01],
+      ['s30-daun-pintu', { w: ASET.S30.dim.w, d: 0.2, h: ASET.S30.dim.h }, 0.01], ['s19-gitar-akustik', ASET.S19.dim, 0.012],
     ];
     for (const [nama, dim, tol] of cek) {
       const b = glbBox(join('public', 'models', 'unri', `${nama}.glb`));

@@ -886,6 +886,96 @@ def _pipa_persegi_kain(name, x0, x1, y0, y1, z, r, warna, ch=0.035):
     return tabung(name, [(a, b, z) for a, b in pts2], r, "kain", warna, sisi=5, tutup=False)
 
 
+# ---------------------------------------------------------------- S19 gitar akustik
+
+def catmull(pts, n=6):
+    """Titik halus Catmull-Rom melalui pts (ujung diulang)."""
+    P = [pts[0]] + list(pts) + [pts[-1]]
+    out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in range(len(p1))))
+    out.append(tuple(pts[-1]))
+    return out
+
+
+def s19_gitar():
+    """
+    Gitar akustik 0,38 × 0,1 × 1,0 (ASET.S19), depan +Y, alas = ujung bawah badan (GUITAR_HOLD tetap berlaku).
+    Badan lekuk (spline: bout bawah 0,38, pinggang, bout atas) bervelk + lis binding krem, papan atas spruce mengilap
+    dengan cincin warna (sunburst tipis), lubang suara + roset, pickguard, bridge + saddle + 6 pin, leher + heel,
+    fretboard rosewood + 18 fret (12-TET, skala 65 cm) + penanda, nut, kepala miring ke belakang + 6 tuner, 6 senar.
+    """
+    half = catmull([(0.0, 0.0), (0.075, 0.01), (0.14, 0.04), (0.178, 0.09), (0.19, 0.16), (0.176, 0.23), (0.137, 0.28),
+                    (0.12, 0.305), (0.128, 0.335), (0.141, 0.375), (0.142, 0.415), (0.128, 0.455), (0.098, 0.482), (0.05, 0.495), (0.0, 0.497)], n=2)
+    outline = [(x, z) for x, z in half] + [(-x, z) for x, z in reversed(half[1:-1])]
+    BODY, TOP, ROSE = "#7a4122", "#d8a35c", "#2a170e"
+    prisma("badan", outline, 0.087, (0, 0.045, 0), "cat-kilap", BODY, rot=(PI / 2, 0, 0), bev=0.004, seg=2)
+    top = prisma("papan-atas", [(x * 0.992, z * 0.996 + 0.001) for x, z in outline], 0.003, (0, 0.048, 0), "cat-kilap", TOP, rot=(PI / 2, 0, 0))
+    inset_muka(top, (0, 0, -1), 0.04, 0.0)  # muka depan (lokal −Z sebelum diputar): cincin verteks untuk tepi gelap (sunburst tipis)
+    tabung("binding", [(x, 0.0465, z) for x, z in outline] + [(outline[0][0], 0.0465, outline[0][1])], 0.0025, "plastik", "#efe6d0",
+           sisi=4, tutup=False)
+    silinder("lubang-suara", 0.044, 0.002, (0, 0.0485, 0.36), "cat-kilap", "#120c08", rot=(PI / 2, 0, 0), seg=20)
+    cincin("roset-a", 0.052, 0.003, (0, 0.0485, 0.36), "plastik", "#d8c7a0", rot=(PI / 2, 0, 0), seg=16, sseg=4)
+    cincin("roset-b", 0.059, 0.0018, (0, 0.0485, 0.36), "cat-kilap", ROSE, rot=(PI / 2, 0, 0), seg=16, sseg=4)
+    # gitar tangan kanan, tegak menghadap kita: senar bas di kiri penonton (+X), pickguard di sisi treble (−X)
+    tear = [(-0.055 - 0.05 * math.cos(a), 0.3 + 0.05 * math.sin(a)) for a in [i * 2 * PI / 14 for i in range(14)]]
+    tear = [(x, z) for x, z in tear if not (z > 0.33 and x > -0.06)] + [(-0.035, 0.36)]
+    prisma("pickguard", tear, 0.001, (0, 0.0492, 0), "cat-kilap", "#3d1d0e", rot=(PI / 2, 0, 0))
+    kotak("bridge", (0.15, 0.012, 0.028), (0, 0.054, 0.17), "kayu", ROSE, bev=0.005, seg=2)
+    kotak("saddle", (0.075, 0.004, 0.003), (0, 0.0615, 0.176), "plastik", "#efe8d6", bev=0.0008)
+    for k in range(6):
+        silinder(f"pin-{k}", 0.0028, 0.006, (-0.026 + k * 0.0104, 0.061, 0.162), "plastik", "#f2ecdc", rot=(PI / 2, 0, 0), seg=6)
+    # leher, heel, fretboard, fret, penanda, nut
+    prisma("leher", [(-0.028, 0.47), (0.028, 0.47), (0.0235, 0.822), (-0.0235, 0.822)], 0.03, (0, 0.05, 0), "kayu", "#8a5a33",
+           rot=(PI / 2, 0, 0), bev=0.008, seg=2)
+    kotak("heel", (0.058, 0.07, 0.05), (0, 0.006, 0.498), "kayu", "#8a5a33", bev=0.012, seg=2)
+    prisma("fretboard", [(-0.029, 0.425), (0.029, 0.425), (0.0235, 0.822), (-0.0235, 0.822)], 0.005, (0, 0.055, 0), "kayu", ROSE, rot=(PI / 2, 0, 0))
+    nut_z, scale = 0.822, 0.65
+    for n in range(1, 19):
+        z = nut_z - scale * (1 - 2 ** (-n / 12))
+        if z < 0.43:
+            break
+        w = 0.047 + (0.058 - 0.047) * (nut_z - z) / (nut_z - 0.425)
+        kotak(f"fret-{n}", (w, 0.0024, 0.002), (0, 0.0562, z), "logam", "#d1d1ca", bev=0.0)
+        if n in (3, 5, 7, 9, 15):
+            zm = (z + nut_z - scale * (1 - 2 ** (-(n - 1) / 12))) / 2
+            silinder(f"penanda-{n}", 0.0032, 0.0012, (0, 0.0553, zm), "plastik", "#f0ead8", rot=(PI / 2, 0, 0), seg=6)
+    kotak("nut", (0.047, 0.006, 0.005), (0, 0.0565, nut_z + 0.0025), "plastik", "#efe8d6", bev=0.0008)
+    # kepala miring ke belakang + tuner
+    th = 0.18
+    head = empty("kepala", (0, 0.05, nut_z + 0.005), (th, 0, 0))
+    prisma("kepala-papan", [(-0.026, 0.0), (0.026, 0.0), (0.041, 0.13), (0.036, 0.172), (-0.036, 0.172), (-0.041, 0.13)], 0.016, (0, 0.0, 0),
+           "kayu", ROSE, rot=(PI / 2, 0, 0), bev=0.003, parent=head)
+    posts = {}
+    for side in (-1, 1):
+        for k, zl in enumerate((0.045, 0.09, 0.135)):
+            xe = side * (0.031 + zl * 0.08)
+            silinder(f"tuner-{side}-{k}", 0.0055, 0.022, (xe + side * 0.011, -0.008, zl), "logam", "#c9c9c2", rot=(0, PI / 2, 0), seg=8, parent=head)
+            kotak(f"tuner-kunci-{side}-{k}", (0.013, 0.004, 0.019), (xe + side * 0.028, -0.008, zl), "logam", "#c9c9c2", bev=0.0, parent=head)
+            silinder(f"tuner-tiang-{side}-{k}", 0.0028, 0.012, (side * 0.02, 0.005, zl), "logam", "#c9c9c2", rot=(PI / 2, 0, 0), seg=6, parent=head)
+            posts[(side, k)] = (side * 0.02, 0.009, zl)
+    ct, st = math.cos(th), math.sin(th)
+    to_world = lambda p: (p[0], 0.05 + p[1] * ct - p[2] * st, nut_z + 0.005 + p[1] * st + p[2] * ct)  # noqa: E731
+    order = [(1, 0), (1, 1), (1, 2), (-1, 2), (-1, 1), (-1, 0)]  # E A D di sisi bas (+X), G B e di sisi treble
+    for k in range(6):
+        xb, xn = 0.026 - k * 0.0104, 0.0185 - k * 0.0074
+        tabung(f"senar-{k}", [(xb, 0.0625, 0.176), (xn, 0.0595, nut_z + 0.004), to_world(posts[order[k]])], 0.0007 + 0.0002 * (5 - k) / 5,
+               "logam", "#dcdcd4", sisi=4)
+    silinder("tombol-tali", 0.0055, 0.006, (0, 0.0, 0.003), "logam", "#c9c9c2", seg=10)
+
+    def noda(co, n, kls):  # sunburst tipis: verteks keliling papan atas lebih gelap, cincin inset tetap terang
+        if kls == "cat-kilap" and n.y > 0.9 and co.y > 0.0475:
+            d = min(math.hypot(co.x - x, co.z - z) for x, z in outline)
+            return 0.6 if d < 0.006 else 1.0
+        return 1.0
+    selesai(ao=dict(jarak=0.04, kuat=0.45), noda=noda, sudut=40)
+    return "R29_S19_Gitar"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -899,6 +989,7 @@ BUILDERS = {
     "s22-matras-busa": s22_matras_busa,
     "sekre-umbai-permadani": umbai_permadani,
     "s23-bantal-duduk": s23_bantal_duduk,
+    "s19-gitar-akustik": s19_gitar,  # menimpa GLB lama sekre_assets.py (dipakai GLB_ASET.S19, ikut ke tangan NPC)
 }
 
 
