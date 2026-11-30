@@ -14,6 +14,7 @@ import { makeCanvas, canvasTexture, fitFont, tint, FONT } from './canvas.js';
 import { styleState } from '../../engine/styleState.js';
 import { loadPbr } from '../../world/textures/pbr.js';
 import { TILE_M, tierForQuality } from '../../world/textures/pbrCore.js';
+import { pakaiPermukaan } from './permukaan.js';
 
 const PLESTER_M = 2.0; // meter per ulangan tekstur plester
 const KERAMIK_M = 1.2; // 2 × 2 ubin 60 cm (foto: keramik putih besar)
@@ -403,6 +404,9 @@ export function buildRoom({ renderer = null } = {}) {
   const keramik = new THREE.MeshStandardMaterial({ map: tex(drawKeramik, 512, 512, 21), roughness: 0.16, envMapIntensity: 0.9 }); // mengilap (foto)
   const plafon = new THREE.MeshStandardMaterial({ map: tex(drawPlafon, 512, 512, 31), roughness: 0.95 });
   upgradeWallWithPbr(plester, PLESTER_M);
+  pakaiPermukaan(plester, 'plester'); // noda lembap, bekas tangan saklar (R29 B3)
+  pakaiPermukaan(keramik, 'keramik');
+  pakaiPermukaan(plafon, 'plafon');
   const facadeCanvas = makeCanvas(1024, 256);
   drawFacade(facadeCanvas.getContext('2d'), 1024, 256, SELASAR_SEBERANG);
   const facade = new THREE.MeshStandardMaterial({ map: canvasTexture(facadeCanvas, renderer), roughness: 0.9 });
