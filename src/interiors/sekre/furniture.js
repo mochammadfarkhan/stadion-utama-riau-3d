@@ -13,7 +13,8 @@ import { instantiateModel } from '../../world/assets/models.js';
 import { loadPbr } from '../../world/textures/pbr.js';
 import { TILE_M, tierForQuality } from '../../world/textures/pbrCore.js';
 import { styleState } from '../../engine/styleState.js';
-import { ASET, EKSTRA, GLB_ASET, GLB_ASET_HQ, HQ_ASET, GUITAR_HOLD } from './data.js';
+import { ASET, EKSTRA, GLB_ASET, GLB_ASET_HQ, HQ_ASET, BLENDER_ASET, GUITAR_HOLD } from './data.js';
+import { loadBlenderStatis, r29Aktif } from './perabot/blenderAset.js';
 import { makeCanvas, canvasTexture, tint } from './canvas.js';
 import { drawKarpet } from './room.js';
 import { PI, propRy, TMP_V, cyl, piece, placed } from './perabot/bentuk.js';
@@ -131,10 +132,15 @@ export function buildFurniture({ materials, hq = false }) {
     return c;
   };
 
-  /** kunci HQ_ASET → objek prosedural yang disembunyikan saat model realistisnya termuat. */
+  /**
+   * kunci → objek prosedural yang disembunyikan saat model penggantinya termuat: HQ_ASET (preset Tinggi) dan
+   * BLENDER_ASET (R29, semua preset). Kunci lain tetap statis (digabung per material).
+   */
+  const r29 = r29Aktif();
+  const ganti = new Set([...(hq ? Object.keys(HQ_ASET) : []), ...(r29 ? Object.values(BLENDER_ASET).map((s) => s.kunci) : [])]);
   const hqProc = new Map();
   const proc = (key, obj) => {
-    if (!hq) return staticGroup.add(obj);
+    if (!ganti.has(key)) return staticGroup.add(obj);
     dynamicGroup.add(obj);
     hqProc.set(key, [...(hqProc.get(key) ?? []), obj]);
     return obj;
@@ -165,8 +171,8 @@ export function buildFurniture({ materials, hq = false }) {
   staticGroup.add(placed(buildStopkontak(m), ASET.S25.items[0]));
   staticGroup.add(buildKabel(m));
   staticGroup.add(placed(buildSaklar(m), ASET.S27.items[0]));
-  staticGroup.add(buildJendela(m));
-  staticGroup.add(buildPintu(m));
+  proc('jendela', buildJendela(m));
+  proc('pintu', buildPintu(m));
   staticGroup.add(buildPerlengkapanErc(m));
   staticGroup.add(buildSofaProyektor(m));
   staticGroup.add(buildRuangBelakang(m));
@@ -250,6 +256,18 @@ export function buildFurniture({ materials, hq = false }) {
           if (id === 'S17') model.traverse((o) => { if (o.material?.name === 'unri:layar-emisif') o.material = m.screen; });
         }));
       }
+    }
+    if (r29) {
+      jobs.push(loadBlenderStatis(BLENDER_ASET, m).then(({ group, kunci, failed }) => {
+        if (isCancelled()) {
+          group.traverse((o) => o.geometry?.dispose());
+          return;
+        }
+        dynamicGroup.add(group);
+        group.updateMatrixWorld(true);
+        for (const key of kunci) for (const o of hqProc.get(key) ?? []) o.visible = false;
+        if (failed.length) throw failed[0];
+      }));
     }
     if (hq) {
       for (const [key, spec] of Object.entries(HQ_ASET)) {

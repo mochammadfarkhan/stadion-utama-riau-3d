@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import * as THREE from 'three';
+import { BLENDER_ASET, ROOM, REAR, ASET } from '../src/interiors/sekre/data.js';
+import { itemMatrix, bakeGeometry, mergeR29, r29Aktif } from '../src/interiors/sekre/perabot/blenderAset.js';
+
+const tri = (mat) => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  g.setIndex([0, 1, 2]);
+  const mesh = new THREE.Mesh(g, mat);
+  const root = new THREE.Group();
+  root.add(mesh);
+  return root;
+};
+const faceNormal = (g) => {
+  const p = g.attributes.position;
+  const i = g.index ? [0, 1, 2].map((k) => g.index.getX(k)) : [0, 1, 2];
+  const [a, b, c] = i.map((k) => new THREE.Vector3().fromBufferAttribute(p, k));
+  return b.sub(a).cross(c.sub(a)).normalize();
+};
+
+describe('R29 Jalur A: model Blender sekre', () => {
+  it('?sekrelama mematikan model R29 (bidikan A/B)', () => {
+    expect(r29Aktif('')).toBe(true);
+    expect(r29Aktif('?sekrelama')).toBe(false);
+    expect(r29Aktif('?a=1&sekrelama=1')).toBe(false);
+  });
+
+  it('itemMatrix = konvensi placed(): hadap 0 → depan model (−Z lokal) menghadap +Z ruang; hadap π → sumbu ruang', () => {
+    const front = new THREE.Vector3(0, 0, -1).applyMatrix4(itemMatrix({ x: 0, y: 0, z: 0, hadap: 0 }));
+    expect(front.z).toBeCloseTo(1, 6);
+    const id = new THREE.Vector3(1, 2, 3).applyMatrix4(itemMatrix({ x: 0, y: 0, z: 0, hadap: Math.PI }));
+    expect([id.x, id.y, id.z].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([1, 2, 3]);
+  });
+
+  it('cermin membalik urutan sudut sehingga muka tetap searah normalnya', () => {
+    const root = tri(new THREE.MeshStandardMaterial());
+    const mesh = root.children[0];
+    const g = bakeGeometry(mesh.geometry, itemMatrix({ x: 0.85, y: 0, z: -3, hadap: -Math.PI, cermin: true }));
+    const n = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, 0);
+    expect(faceNormal(g).dot(n)).toBeGreaterThan(0.99);
+    expect(g.attributes.color.itemSize).toBe(3);
+    expect(g.attributes.uv.count).toBe(3);
+  });
+
+  it('material sekelas dari GLB berbeda digabung jadi satu mesh; kelas kain memakai bahan sekre', () => {
+    const catA = new THREE.MeshStandardMaterial({ name: 'r29:cat' });
+    const catB = new THREE.MeshStandardMaterial({ name: 'r29:cat' });
+    const kain = new THREE.MeshStandardMaterial({ name: 'r29:kain' });
+    const sekreKain = new THREE.MeshStandardMaterial({ name: 'sekre:kain' });
+    const one = { x: 0, y: 0, z: 0, hadap: 0 };
+    const group = mergeR29([
+      { key: 'a', root: tri(catA), items: [one, { ...one, x: 1 }] },
+      { key: 'b', root: tri(catB), items: [one] },
+      { key: 'c', root: tri(kain), items: [one] },
+    ], { kain: sekreKain });
+    expect(group.children.map((m) => m.name).sort()).toEqual(['r29:cat', 'r29:kain']);
+    const cat = group.children.find((m) => m.name === 'r29:cat');
+    expect(cat.geometry.index.count).toBe(9);
+    expect(group.children.find((m) => m.name === 'r29:kain').material).toBe(sekreKain);
+  });
+
+  it('BLENDER_ASET: GLB ada di public/, penempatan di dalam ruang/dinding, daun pintu = S30', () => {
+    for (const spec of Object.values(BLENDER_ASET)) {
+      expect(spec.kunci).toMatch(/^[a-z]/);
+      expect(existsSync(join('public', spec.glb))).toBe(true);
+      for (const it of spec.items) {
+        expect([it.x, it.y, it.z, it.hadap].every(Number.isFinite)).toBe(true);
+        expect(Math.abs(it.x)).toBeLessThanOrEqual(ROOM.w / 2);
+        expect(it.z).toBeGreaterThanOrEqual(-ROOM.d / 2 - ROOM.wall);
+        expect(it.z).toBeLessThanOrEqual(REAR.zBack);
+      }
+    }
+    expect(BLENDER_ASET.daunPintu.items.map((it) => it.x)).toEqual(ASET.S30.items.map((it) => it.x));
+  });
+});

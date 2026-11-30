@@ -1,0 +1,642 @@
+"""
+R29 Jalur A — perabot sekre buatan Blender untuk SEMUA preset (kartu docs/rencana/R29-sekre-blender-shader.md).
+Headless, satu aset atau semua:
+    "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe" -b --python-expr
+      "import runpy;print(runpy.run_path(r'<repo>\\assets-src\\blender\\unri\\sekre_r29.py')['build']('s30-daun-pintu'))"
+    ... ['build']()            → semua aset di BUILDERS
+    ... ['build']('x', png=1)  → juga pratinjau Workbench ke renders/r29a/blender/<stem>.png
+Keluaran: public/models/unri/<stem>.glb + assets-src/blender/unri/<stem>.blend; ringkasan segitiga/ukuran/KB.
+
+Konvensi (sama dengan sekre_assets.py): meter, origin tengah alas, DEPAN = +Y Blender (= −Z three.js). Di game
+barang diputar y = hadap + π (perabot/bentuk.js placed), jadi hadap 0 → depan model menghadap ke dalam ruang.
+Pintu & jendela dipasang dengan hadap π: sumbu X model = x ruang, +Y model = ke selasar (luar).
+
+Beda dari sekre_assets.py:
+- Warna per VERTEKS (atribut "Col", ranah sudut, sRGB) + material KELAS bersama "r29:<kelas>" (KELAS di bawah).
+  Di game (src/interiors/sekre/perabot/blenderAset.js) semua barang R29 digabung per kelas → satu draw call per kelas.
+- Tepi keras dibevel (1–4 mm), bayangan halus-per-sudut, AO dipanggang ke warna verteks (sinar BVH ke model itu
+  sendiri + bidang lantai/dinding bila disebut) → Jalur B tidak perlu menumpuk AO layar pada barang ini.
+- Noda pakai (kotor bawah, bekas tangan) lewat fungsi posisi → pengali warna.
+"""
+import math
+import os
+import random
+import runpy
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+EXPORT = runpy.run_path(os.path.join(REPO, "assets-src", "blender", "export_glb.py"))
+PI = math.pi
+COL = "Col"
+
+# kelas → (roughness, metallic, alpha). Nama material "r29:<kelas>" dibaca runtime (perabot/blenderAset.js):
+# kain/kulit/kayu/plastik/besi/kaca dipetakan ke bahan bertekstur sekre, sisanya memakai material GLB ini.
+KELAS = {
+    "cat": (0.6, 0.0, 1.0),         # cat tembok/kusen doff, keramik ambang
+    "cat-kilap": (0.3, 0.0, 1.0),   # cat duco mengilap (daun pintu)
+    "logam": (0.35, 0.85, 1.0),     # aluminium/besi bersih
+    "krom": (0.16, 1.0, 1.0),       # stainless/krom (gagang, engsel)
+    "besi": (0.55, 0.45, 1.0),      # besi bercat (teralis, lemari)
+    "kaca": (0.04, 0.0, 0.3),       # kaca bening
+    "plastik": (0.45, 0.0, 1.0),
+    "kain": (0.92, 0.0, 1.0),
+    "kulit": (0.55, 0.0, 1.0),
+    "kayu": (0.5, 0.0, 1.0),
+    "karet": (0.85, 0.0, 1.0),
+}
+
+ST = {"coll": None, "rng": random.Random(29)}
+
+
+# ---------------------------------------------------------------- dasar
+
+def _socket(bsdf, *names):
+    for n in names:
+        s = bsdf.inputs.get(n)
+        if s is not None:
+            return s
+    return None
+
+
+def kelas(nama):
+    """Material kelas bersama: warna dari atribut verteks "Col", roughness/metal dari KELAS."""
+    full = f"r29:{nama}"
+    m = bpy.data.materials.get(full)
+    if m:
+        return m
+    rough, metal, alpha = KELAS[nama]
+    m = bpy.data.materials.new(full)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = COL
+    nt.links.new(vc.outputs[0], _socket(bsdf, "Base Color"))
+    _socket(bsdf, "Roughness").default_value = rough
+    _socket(bsdf, "Metallic").default_value = metal
+    if alpha < 1.0:
+        _socket(bsdf, "Alpha").default_value = alpha
+        try:
+            m.surface_render_method = "BLENDED"
+        except (AttributeError, TypeError):
+            m.blend_method = "BLEND"
+    return m
+
+
+def fresh(name):
+    bpy.ops.wm.read_homefile(use_empty=True)
+    coll = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(coll)
+    bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection.children[coll.name]
+    ST["coll"] = coll
+    ST["rng"] = random.Random(29)
+    return coll
+
+
+def hexrgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def warnai(o, warna, var=0.0):
+    """Isi atribut "Col" (sRGB) satu warna; var = sebaran kecerahan acak per objek (rasa buatan tangan)."""
+    me = o.data
+    attr = me.color_attributes.get(COL) or me.color_attributes.new(COL, "BYTE_COLOR", "CORNER")
+    me.color_attributes.active_color = attr
+    try:
+        me.color_attributes.render_color_index = me.color_attributes.find(COL)
+    except (AttributeError, TypeError):
+        pass
+    r, g, b = hexrgb(warna) if isinstance(warna, str) else warna
+    if var:
+        k = 1.0 + ST["rng"].uniform(-var, var)
+        r, g, b = (min(1.0, c * k) for c in (r, g, b))
+    attr.data.foreach_set("color_srgb", [r, g, b, 1.0] * len(attr.data))
+    return o
+
+
+def _obj(name, bm, kls, warna, loc=(0, 0, 0), rot=(0, 0, 0), var=0.0, parent=None):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    ST["coll"].objects.link(o)
+    me.materials.append(kelas(kls))
+    o["kelas"] = kls
+    o.location = loc
+    o.rotation_euler = rot
+    if parent is not None:
+        o.parent = parent
+    return warnai(o, warna, var)
+
+
+def bevel(o, w, seg=1, angle=35):
+    if w <= 0:
+        return o
+    mod = o.modifiers.new("Bevel", "BEVEL")
+    mod.width = w
+    mod.segments = seg
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angle)
+    mod.use_clamp_overlap = True
+    return o
+
+
+def kotak(name, size, loc, kls, warna, rot=(0, 0, 0), bev=0.002, seg=1, var=0.0, parent=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    return bevel(_obj(name, bm, kls, warna, loc, rot, var, parent), bev, seg)
+
+
+def kotak_ab(name, a, b, kls, warna, bev=0.002, seg=1, var=0.0, parent=None):
+    """Kotak dari dua sudut berlawanan a, b (x, y, z)."""
+    size = tuple(abs(b[i] - a[i]) for i in range(3))
+    loc = tuple((a[i] + b[i]) / 2 for i in range(3))
+    return kotak(name, size, loc, kls, warna, bev=bev, seg=seg, var=var, parent=parent)
+
+
+def silinder(name, r, h, loc, kls, warna, rot=(0, 0, 0), seg=16, r2=None, bev=0.0, bseg=1, var=0.0, caps=True, parent=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=caps, cap_tris=False, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)
+    return bevel(_obj(name, bm, kls, warna, loc, rot, var, parent), bev, bseg)
+
+
+def bola(name, r, loc, kls, warna, seg=12, ring=8, scale=(1, 1, 1), parent=None):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=ring, radius=r)
+    bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+    return _obj(name, bm, kls, warna, loc, parent=parent)
+
+
+def cincin(name, R, r, loc, kls, warna, rot=(0, 0, 0), seg=12, sseg=4, busur=2 * PI, parent=None):
+    """Torus (atau busur torus bila busur < 2π) berpenampang sseg-gon; sumbu cincin = Z lokal."""
+    bm = bmesh.new()
+    full = busur >= 2 * PI - 1e-6
+    n = seg if full else seg + 1
+    rings = []
+    for i in range(n):
+        a = busur * i / seg
+        c, s = math.cos(a), math.sin(a)
+        ring = []
+        for j in range(sseg):
+            b = 2 * PI * j / sseg + PI / sseg
+            rr = R + r * math.cos(b)
+            ring.append(bm.verts.new((rr * c, rr * s, r * math.sin(b))))
+        rings.append(ring)
+    for i in range(n if full else n - 1):
+        a, b2 = rings[i], rings[(i + 1) % n]
+        for j in range(sseg):
+            bm.faces.new((a[j], a[(j + 1) % sseg], b2[(j + 1) % sseg], b2[j]))
+    if not full:
+        bm.faces.new(rings[0][::-1])
+        bm.faces.new(rings[-1])
+    return _obj(name, bm, kls, warna, loc, rot, parent=parent)
+
+
+def putar(name, profil, loc, kls, warna, seg=24, rot=(0, 0, 0), parent=None, tutup=True):
+    """Benda putar dari profil [(r, z), ...] (bawah → atas) mengelilingi sumbu Z lokal."""
+    bm = bmesh.new()
+    rings = []
+    for (r, z) in profil:
+        if r <= 1e-6:
+            rings.append([bm.verts.new((0, 0, z))])
+            continue
+        rings.append([bm.verts.new((r * math.cos(2 * PI * i / seg), r * math.sin(2 * PI * i / seg), z)) for i in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        if len(a) == 1 and len(b) == 1:
+            continue
+        if len(a) == 1:
+            for i in range(seg):
+                bm.faces.new((a[0], b[i], b[(i + 1) % seg]))
+        elif len(b) == 1:
+            for i in range(seg):
+                bm.faces.new((a[i], b[0], a[(i + 1) % seg]))
+        else:
+            for i in range(seg):
+                bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
+    if tutup:
+        if len(rings[0]) > 1:
+            bm.faces.new(rings[0][::-1])
+        if len(rings[-1]) > 1:
+            bm.faces.new(rings[-1])
+    return _obj(name, bm, kls, warna, loc, rot, parent=parent)
+
+
+def prisma(name, poly, tebal, loc, kls, warna, rot=(0, 0, 0), bev=0.0, seg=1, parent=None, var=0.0):
+    """Poligon 2D [(x, y), ...] (bidang XY lokal) diekstrusi setebal `tebal` ke +Z lokal."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, y, 0.0)) for (x, y) in poly]
+    f = bm.faces.new(vs)
+    if f.normal.z < 0:
+        f.normal_flip()
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    top = [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=(0, 0, tebal), verts=top)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bevel(_obj(name, bm, kls, warna, loc, rot, var, parent), bev, seg)
+
+
+def tabung(name, titik, r, kls, warna, sisi=6, tutup=True, parent=None):
+    """Pipa poligonal sepanjang titik [(x, y, z), ...] (sambungan dimiter sederhana)."""
+    bm = bmesh.new()
+    pts = [Vector(p) for p in titik]
+    rings = []
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        up = Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))
+        u = d.cross(up).normalized()
+        v = d.cross(u).normalized()
+        rings.append([bm.verts.new(p + (u * math.cos(2 * PI * j / sisi) + v * math.sin(2 * PI * j / sisi)) * r) for j in range(sisi)])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(sisi):
+            bm.faces.new((a[j], a[(j + 1) % sisi], b[(j + 1) % sisi], b[j]))
+    if tutup:
+        bm.faces.new(rings[0][::-1])
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(name, bm, kls, warna, parent=parent)
+
+
+def inset_muka(o, arah, tebal, dalam):
+    """Inset muka objek yang normalnya searah `arah` (lokal) → panel timbul/cekung."""
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    d = Vector(arah).normalized()
+    faces = [f for f in bm.faces if f.normal.dot(d) > 0.99]
+    bmesh.ops.inset_individual(bm, faces=faces, thickness=tebal, depth=dalam, use_even_offset=True)
+    bm.to_mesh(me)
+    bm.free()
+    return o
+
+
+def empty(name, loc=(0, 0, 0), rot=(0, 0, 0), parent=None):
+    e = bpy.data.objects.new(name, None)
+    ST["coll"].objects.link(e)
+    e.location = loc
+    e.rotation_euler = rot
+    if parent is not None:
+        e.parent = parent
+    return e
+
+
+# ---------------------------------------------------------------- penyelesaian: modifier, normal, AO, noda
+
+def rect_occ(axis, val, a0, a1, b0, b1):
+    """Bidang penghalang AO sejajar sumbu: axis 'x'|'y'|'z' = val, rentang dua sumbu lain (urut x, y, z)."""
+    if axis == "z":
+        return [(a0, b0, val), (a1, b0, val), (a1, b1, val), (a0, b1, val)]
+    if axis == "y":
+        return [(a0, val, b0), (a1, val, b0), (a1, val, b1), (a0, val, b1)]
+    return [(val, a0, b0), (val, a1, b0), (val, a1, b1), (val, a0, b1)]
+
+
+def _hemi(k):
+    out = []
+    for i in range(k):
+        u = (i + 0.5) / k
+        r = math.sqrt(u)
+        phi = i * 2.399963
+        out.append(Vector((r * math.cos(phi), r * math.sin(phi), math.sqrt(max(0.0, 1.0 - u)))))
+    return out
+
+
+def selesai(ao=None, noda=None, sudut=35):
+    """
+    Terapkan modifier & transform induk, normal halus-bersudut, AO → "Col", noda → "Col".
+    ao = dict(jarak=0.25, kuat=0.6, k=32, occ=[quad, ...]); noda = fungsi(pos_dunia, normal) → pengali (≤ 1).
+    """
+    coll = ST["coll"]
+    obs = [o for o in coll.objects if o.type == "MESH"]
+    for o in obs:
+        deps = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+        mw = o.matrix_world.copy()
+        old = o.data
+        o.modifiers.clear()
+        o.data = me
+        bpy.data.meshes.remove(old)
+        o.parent = None
+        o.matrix_world = mw
+    for o in obs:  # bekukan transform → mesh dunia (AO & ekspor sederhana)
+        o.data.transform(o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)
+        me = o.data
+        try:
+            me.shade_smooth()
+            me.set_sharp_from_angle(angle=math.radians(sudut))
+        except AttributeError:
+            pass
+        if me.color_attributes.get(COL) is None:
+            warnai(o, "#ffffff")
+    for e in [o for o in coll.objects if o.type == "EMPTY"]:
+        bpy.data.objects.remove(e, do_unlink=True)
+    if ao:
+        _ao(obs, **ao)
+    if noda:
+        _noda(obs, noda)
+
+
+def _ao(obs, jarak=0.25, kuat=0.6, k=32, occ=()):
+    verts, polys = [], []
+    for o in obs:
+        if o.get("kelas") == "kaca":
+            continue
+        base = len(verts)
+        verts.extend(v.co.copy() for v in o.data.vertices)
+        polys.extend([base + i for i in p.vertices] for p in o.data.polygons)
+    for q in occ:
+        base = len(verts)
+        verts.extend(Vector(p) for p in q)
+        polys.append([base, base + 1, base + 2, base + 3])
+    tree = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+    dirs = _hemi(k)
+    for o in obs:
+        if o.get("kelas") == "kaca":
+            continue
+        me = o.data
+        attr = me.color_attributes[COL]
+        cols = [0.0] * (len(attr.data) * 4)
+        attr.data.foreach_get("color", cols)
+        cache = {}
+        for p in me.polygons:
+            n = p.normal.normalized()
+            q = n.to_track_quat("Z", "Y")
+            nk = (round(n.x, 2), round(n.y, 2), round(n.z, 2))
+            for li in p.loop_indices:
+                vi = me.loops[li].vertex_index
+                key = (vi, nk)
+                a = cache.get(key)
+                if a is None:
+                    pos = me.vertices[vi].co + n * 0.002 + (p.center - me.vertices[vi].co) * 0.02
+                    occl = 0.0
+                    for d in dirs:
+                        hit = tree.ray_cast(pos, q @ d, jarak)
+                        if hit[0] is not None:
+                            occl += 1.0 - 0.5 * hit[3] / jarak
+                    a = 1.0 - kuat * occl / len(dirs)
+                    cache[key] = a
+                cols[li * 4] *= a
+                cols[li * 4 + 1] *= a
+                cols[li * 4 + 2] *= a
+        attr.data.foreach_set("color", cols)
+
+
+def _noda(obs, fn):
+    for o in obs:
+        me = o.data
+        attr = me.color_attributes[COL]
+        cols = [0.0] * (len(attr.data) * 4)
+        attr.data.foreach_get("color", cols)
+        for p in me.polygons:
+            for li in p.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                f = fn(co, p.normal, o.get("kelas"))
+                if f != 1.0:
+                    cols[li * 4] *= f
+                    cols[li * 4 + 1] *= f
+                    cols[li * 4 + 2] *= f
+        attr.data.foreach_set("color", cols)
+
+
+def smooth01(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- S30 pintu ganda (data.js DOOR: daun 0,85 × 2,2)
+
+DAUN_W, DAUN_H, DAUN_T, DAUN_Z0 = 0.85, 2.18, 0.04, 0.008
+NAVY, NAVY_PANEL, KUSEN = "#1f3768", "#1b3263", "#e3e4e6"
+STAINLESS = "#c8ccd1"
+
+
+def s30_daun_pintu():
+    """
+    Satu daun pintu (dipakai dua kali; daun kanan dicerminkan runtime). Engsel di origin, daun ke +X, tebal ke −Y
+    (−Y = sisi ruang), alas lantai. Rangka stile-rail bervelk + 6 panel timbul (inset miring), engsel 3, gagang
+    tarik stainless 60 cm di kedua muka, plat kunci + silinder. Noda: kaki pintu & sekitar gagang.
+    """
+    W, H, T, Z0 = DAUN_W, DAUN_H, DAUN_T, DAUN_Z0
+    y0, y1 = -T, 0.0
+    sx = [(0.0, 0.11), (W - 0.11, W), (0.405, 0.445)]
+    for i, (a, b) in enumerate(sx):
+        za, zb = (Z0, H) if i < 2 else (0.27, 2.06)
+        kotak_ab(f"stile-{i}", (a, y0, za), (b, y1, zb), "cat-kilap", NAVY, bev=0.003)
+    rails = [(Z0, 0.27), (0.787, 0.907), (1.423, 1.543), (2.06, H)]
+    for i, (za, zb) in enumerate(rails):
+        kotak_ab(f"rail-{i}", (0.11, y0, za), (W - 0.11, y1, zb), "cat-kilap", NAVY, bev=0.003)
+    rows = [(0.27, 0.787), (0.907, 1.423), (1.543, 2.06)]
+    for c, (xa, xb) in enumerate([(0.11, 0.405), (0.445, W - 0.11)]):
+        for r, (za, zb) in enumerate(rows):
+            p = kotak_ab(f"panel-{c}-{r}", (xa + 0.001, -T / 2 - 0.008, za + 0.001), (xb - 0.001, -T / 2 + 0.008, zb - 0.001),
+                         "cat-kilap", NAVY_PANEL, bev=0.0)
+            inset_muka(p, (0, -1, 0), 0.032, 0.006)
+            inset_muka(p, (0, 1, 0), 0.032, 0.006)
+    # engsel: buku silinder + kepala, di tepi engsel sisi ruang
+    for k, z in enumerate((0.25, 1.1, 1.95)):
+        silinder(f"engsel-{k}", 0.0085, 0.1, (0.0, -T - 0.004, z), "krom", STAINLESS, seg=12, bev=0.002)
+        silinder(f"engsel-topi-{k}", 0.006, 0.012, (0.0, -T - 0.004, z + 0.056), "krom", STAINLESS, seg=10, r2=0.003)
+        kotak(f"engsel-daun-{k}", (0.02, 0.004, 0.09), (0.012, -T - 0.001, z), "krom", STAINLESS, bev=0.0008)
+    # gagang tarik + plat kunci di kedua muka (sisi ruang −Y, sisi selasar +Y)
+    hx = W - 0.075
+    for side, yf in (("dalam", y0), ("luar", y1)):
+        sgn = -1 if side == "dalam" else 1
+        yb = yf + sgn * 0.06
+        silinder(f"gagang-{side}", 0.0125, 0.62, (hx, yb, 1.05), "krom", STAINLESS, seg=16, bev=0.006, bseg=3)
+        for z in (0.82, 1.28):
+            silinder(f"gagang-kaki-{side}-{z}", 0.009, 0.06, (hx, yf + sgn * 0.03, z), "krom", STAINLESS, rot=(PI / 2, 0, 0), seg=12)
+            silinder(f"gagang-ros-{side}-{z}", 0.017, 0.004, (hx, yf + sgn * 0.002, z), "krom", STAINLESS, rot=(PI / 2, 0, 0), seg=16, bev=0.001)
+        kotak(f"plat-kunci-{side}", (0.034, 0.004, 0.11), (hx, yf + sgn * 0.002, 0.64), "krom", STAINLESS, bev=0.0015, seg=2)
+        silinder(f"silinder-kunci-{side}", 0.0105, 0.006, (hx, yf + sgn * 0.005, 0.665), "krom", "#d9b96a", rot=(PI / 2, 0, 0), seg=14)
+        kotak(f"lubang-kunci-{side}", (0.003, 0.002, 0.012), (hx, yf + sgn * 0.0085, 0.665), "logam", "#1a1a1a", bev=0.0)
+    kotak("putaran-kunci", (0.01, 0.012, 0.026), (hx, y0 - 0.01, 0.6), "krom", STAINLESS, bev=0.002, seg=2)
+
+    def noda(co, n, kls):
+        if kls != "cat-kilap":
+            return 1.0
+        f = 1.0 - 0.22 * (1.0 - smooth01(0.0, 0.32, co.z))  # kaki pintu: debu & tendangan
+        d = math.hypot(co.x - hx, (co.z - 1.05) * 0.5)
+        f *= 1.0 - 0.12 * (1.0 - smooth01(0.03, 0.18, d))  # bekas tangan sekitar gagang
+        return f
+    selesai(ao=dict(jarak=0.05, kuat=0.55), noda=noda)
+    return "R29_S30_DaunPintu"
+
+
+def s30_kusen_pintu():
+    """Kusen bukaan pintu (x ±0,85, tinggi 2,2, dinding y 0..0,15): lapis kusen di reveal, lis bervelk dua sisi
+    dengan blok alas, ambang batu. Origin = tengah bukaan di muka dinding sisi ruang (z ruang −3)."""
+    X, HH, WT = 0.85, 2.2, 0.15
+    for s in (-1, 1):
+        kotak_ab(f"lapis-{s}", (s * X, -0.0005, 0.0), (s * (X - 0.03), WT + 0.01, HH - 0.03), "cat", KUSEN, bev=0.002)
+    kotak_ab("lapis-atas", (-X, -0.0005, HH - 0.03), (X, WT + 0.01, HH), "cat", KUSEN, bev=0.002)
+    for side, (ya, yb) in (("dalam", (-0.016, 0.0)), ("luar", (WT, WT + 0.016))):
+        for s in (-1, 1):
+            kotak_ab(f"lis-{side}-{s}", (s * X, ya, 0.0), (s * (X + 0.08), yb, HH), "cat", KUSEN, bev=0.004, seg=2)
+            yy = (ya - 0.004, yb) if side == "dalam" else (ya, yb + 0.004)
+            kotak_ab(f"lis-alas-{side}-{s}", (s * (X - 0.002), yy[0], 0.0), (s * (X + 0.084), yy[1], 0.13), "cat", "#d8d9db", bev=0.003, seg=2)
+        kotak_ab(f"lis-atas-{side}", (-X - 0.08, ya, HH), (X + 0.08, yb, HH + 0.08), "cat", KUSEN, bev=0.004, seg=2)
+    kotak_ab("ambang", (-X, 0.0, -0.02), (X, WT + 0.02, 0.006), "cat", "#bdbab3", bev=0.003, seg=2)
+    occ = [
+        rect_occ("y", 0.0, -2.0, -X - 0.08, -0.1, 3.0), rect_occ("y", 0.0, X + 0.08, 2.0, -0.1, 3.0),
+        rect_occ("y", 0.0, -2.0, 2.0, HH + 0.08, 3.0),
+        rect_occ("y", WT, -2.0, -X - 0.08, -0.1, 3.0), rect_occ("y", WT, X + 0.08, 2.0, -0.1, 3.0),
+        rect_occ("z", 0.0, -2.0, 2.0, -2.0, 0.0), rect_occ("z", -0.02, -2.0, 2.0, WT, 2.0),
+    ]
+    selesai(ao=dict(jarak=0.12, kuat=0.5, occ=occ))
+    return "R29_S30_KusenPintu"
+
+
+# ---------------------------------------------------------------- S29 jendela nako + teralis (data.js WINDOWS 1,4 × 1,5)
+
+ALU = "#c3c7cc"
+
+
+def s29_jendela_nako():
+    """
+    Satu jendela (dipakai dua kali). Origin = tengah bawah bukaan (ambang, y ruang 0,8) di muka dinding sisi ruang;
+    +Y = ke selasar. Kusen aluminium berprofil bertingkat + tiang tengah, dua unit nako (10 bilah kaca miring 26°,
+    klip tiap ujung, tuas), ambang keramik dalam, meja jendela luar, teralis besi: rangka plat, 12 jeruji, dua
+    plat datar, cincin di pita tengah & pita atas.
+    """
+    W, H, WT = 1.4, 1.5, 0.15
+    hw = W / 2
+    # kusen aluminium: bagian luar (lebar 4,5 cm) + bagian dalam (4 cm) → profil bertingkat
+    for s in (-1, 1):
+        kotak_ab(f"kusen-tegak-{s}", (s * hw, 0.07, 0.0), (s * (hw - 0.045), 0.125, H), "logam", ALU, bev=0.0015)
+        kotak_ab(f"kusen-tegak-d-{s}", (s * hw, 0.025, 0.0), (s * (hw - 0.038), 0.07, H), "logam", ALU, bev=0.0015)
+    for nm, (za, zb) in (("bawah", (0.0, 0.045)), ("atas", (H - 0.045, H))):
+        kotak_ab(f"kusen-{nm}", (-hw, 0.07, za), (hw, 0.125, zb), "logam", ALU, bev=0.0015)
+        kotak_ab(f"kusen-{nm}-d", (-hw, 0.025, za + (0.007 if nm == "bawah" else 0)), (hw, 0.07, zb - (0.007 if nm == "atas" else 0)),
+                 "logam", ALU, bev=0.0015)
+    kotak_ab("tiang-tengah", (-0.022, 0.03, 0.045), (0.022, 0.12, H - 0.045), "logam", ALU, bev=0.0015)
+    # dua unit nako
+    tilt = -0.45  # tepi sisi ruang naik, tepi luar turun (air hujan jatuh ke luar)
+    yc = 0.075
+    n = 10
+    for u, (xa, xb) in enumerate(((-hw + 0.045, -0.022), (0.022, hw - 0.045))):
+        for s, x in ((-1, xa + 0.008), (1, xb - 0.008)):
+            kotak_ab(f"rel-{u}-{s}", (x - 0.008, yc - 0.012, 0.045), (x + 0.008, yc + 0.012, H - 0.045), "logam", "#b4b8bd", bev=0.001)
+        for i in range(n):
+            z = 0.115 + i * (H - 0.23) / (n - 1)
+            kotak(f"bilah-{u}-{i}", (xb - xa - 0.03, 0.152, 0.005), ((xa + xb) / 2, yc, z), "kaca", "#d5ecef", rot=(tilt, 0, 0), bev=0.0)
+            for s, x in ((-1, xa + 0.012), (1, xb - 0.012)):
+                kotak(f"klip-{u}-{i}-{s}", (0.014, 0.05, 0.012), (x, yc, z), "logam", "#aeb2b7", rot=(tilt, 0, 0), bev=0.0)
+        lx = xb - 0.03
+        kotak(f"tuas-{u}", (0.012, 0.012, 0.13), (lx, yc - 0.03, 0.62), "logam", "#8d9196", rot=(0.5, 0, 0), bev=0.002, seg=2)
+        bola(f"tuas-kenop-{u}", 0.011, (lx, yc - 0.06, 0.565), "plastik", "#2b2b2b", seg=10, ring=6)
+    # ambang dalam (keramik) & meja jendela luar
+    kotak_ab("ambang-dalam", (-hw - 0.06, -0.1, -0.025), (hw + 0.06, 0.025, 0.005), "cat", "#e6e2d9", bev=0.003, seg=2)
+    meja = kotak_ab("ambang-luar", (-hw - 0.08, 0.125, -0.055), (hw + 0.08, 0.205, 0.0), "cat", "#cfcac0", bev=0.004, seg=2)
+    meja.rotation_euler = (-0.08, 0, 0)
+    # teralis besi di muka luar dinding
+    TY = WT + 0.012
+    IRON = "#22262a"
+    fx, fz0, fz1 = hw + 0.02, -0.03, H + 0.03
+    for s in (-1, 1):
+        kotak_ab(f"teralis-rangka-{s}", (s * fx, TY - 0.005, fz0), (s * (fx - 0.025), TY + 0.005, fz1), "besi", IRON, bev=0.0015)
+    for nm, z in (("bawah", fz0), ("atas", fz1 - 0.025)):
+        kotak_ab(f"teralis-rangka-{nm}", (-fx, TY - 0.005, z), (fx, TY + 0.005, z + 0.025), "besi", IRON, bev=0.0015)
+    bars = 12
+    xs = [-(fx - 0.075) + i * (2 * (fx - 0.075)) / (bars - 1) for i in range(bars)]
+    for i, x in enumerate(xs):
+        kotak(f"teralis-jeruji-{i}", (0.012, 0.012, fz1 - fz0 - 0.05), (x, TY, (fz0 + fz1) / 2), "besi", IRON, bev=0.0)
+    for z in (0.5, 1.0, 1.28):
+        kotak_ab(f"teralis-plat-{z}", (-fx + 0.02, TY - 0.004, z - 0.0125), (fx - 0.02, TY + 0.004, z + 0.0125), "besi", IRON, bev=0.0012)
+    step = xs[1] - xs[0]
+    R = step / 2 - 0.0105  # cincin menyentuh jeruji (dilas)
+    for i in range(bars - 1):
+        xm = (xs[i] + xs[i + 1]) / 2
+        cincin(f"teralis-cincin-{i}", R, 0.006, (xm, TY, 0.75), "besi", IRON, rot=(PI / 2, 0, 0), seg=12, sseg=4)
+        cincin(f"teralis-busur-{i}", R, 0.005, (xm, TY, 1.28 + 0.0125), "besi", IRON, rot=(PI / 2, 0, 0), seg=6, sseg=4, busur=PI)
+        cincin(f"teralis-busur-b-{i}", R, 0.005, (xm, TY, -0.005), "besi", IRON, rot=(PI / 2, 0, 0), seg=6, sseg=4, busur=PI)
+    occ = [
+        rect_occ("x", -hw, 0.0, WT, 0.0, H), rect_occ("x", hw, 0.0, WT, 0.0, H),
+        rect_occ("z", 0.0, -hw, hw, 0.0, WT), rect_occ("z", H, -hw, hw, 0.0, WT),
+    ]
+    for yy in (0.0, WT):  # muka dinding dalam & luar di sekeliling bukaan
+        occ += [rect_occ("y", yy, -2.0, -hw, -1.0, 2.5), rect_occ("y", yy, hw, 2.0, -1.0, 2.5),
+                rect_occ("y", yy, -hw, hw, -1.0, 0.0), rect_occ("y", yy, -hw, hw, H, 2.5)]
+    selesai(ao=dict(jarak=0.1, kuat=0.5, occ=occ))
+    return "R29_S29_JendelaNako"
+
+
+# ---------------------------------------------------------------- daftar & ekspor
+
+BUILDERS = {
+    "s30-daun-pintu": s30_daun_pintu,
+    "s30-kusen-pintu": s30_kusen_pintu,
+    "s29-jendela-nako": s29_jendela_nako,
+}
+
+
+def pratinjau(png, kamera, target, lens=35, res=(960, 720)):
+    """Render Workbench (warna verteks + bayangan + cavity) untuk cek bentuk cepat."""
+    sc = bpy.context.scene
+    try:
+        sc.render.engine = "BLENDER_WORKBENCH"
+    except TypeError:
+        pass
+    sh = sc.display.shading
+    sh.light = "STUDIO"
+    sh.color_type = "VERTEX"
+    sh.show_shadows = True
+    sh.show_cavity = True
+    sh.cavity_type = "BOTH"
+    sh.show_specular_highlight = True
+    cam = bpy.data.objects.new("pratinjau-kamera", bpy.data.cameras.new("pratinjau-kamera"))
+    sc.collection.objects.link(cam)
+    cam.location = kamera
+    cam.rotation_euler = (Vector(target) - Vector(kamera)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = lens
+    cam.data.clip_start = 0.01
+    sc.camera = cam
+    sc.render.resolution_x, sc.render.resolution_y = res
+    sc.render.film_transparent = False
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.filepath = png
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam, do_unlink=True)
+    return png
+
+
+def _ukuran(coll):
+    lo = Vector((1e9, 1e9, 1e9))
+    hi = Vector((-1e9, -1e9, -1e9))
+    for o in coll.objects:
+        if o.type != "MESH":
+            continue
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co
+            lo = Vector(map(min, lo, p))
+            hi = Vector(map(max, hi, p))
+    return [round(c, 3) for c in lo], [round(c, 3) for c in hi]
+
+
+def build_one(stem, png=False):
+    coll = fresh(f"R29_{stem}")
+    coll.name = BUILDERS[stem]()
+    lo, hi = _ukuran(coll)
+    glb = os.path.join(REPO, "public", "models", "unri", f"{stem}.glb")
+    meshes, tris, kb = EXPORT["export_collection"](coll.name, glb, ratios={})
+    blend = os.path.join(HERE, f"{stem}.blend")
+    bpy.context.preferences.filepaths.save_version = 0  # tanpa cadangan .blend1
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    out = {"aset": stem, "mesh": meshes, "segitiga": tris, "kb": kb, "min": lo, "max": hi}
+    if png:
+        c = Vector([(a + b) / 2 for a, b in zip(lo, hi)])
+        size = max(b - a for a, b in zip(lo, hi))
+        cam = c + Vector((-0.9, -1.6, 0.6)).normalized() * size * 1.9
+        out["png"] = pratinjau(os.path.join(REPO, "renders", "r29a", "blender", f"{stem}.png"), cam, c)
+    return out
+
+
+def build(only=None, png=False):
+    stems = [only] if isinstance(only, str) else (only or list(BUILDERS))
+    return [build_one(s, png=png) for s in stems]

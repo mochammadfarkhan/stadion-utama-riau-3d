@@ -266,6 +266,20 @@ export const GLB_ASET = freeze({
   S20: 'models/unri/s20-tas-ransel.glb',
 });
 
+/**
+ * Model Blender R29 Jalur A untuk SEMUA preset (assets-src/blender/unri/sekre_r29.py; docs/rencana/R29 bagian 2): GLB
+ * warna-verteks, digabung per kelas material saat termuat (perabot/blenderAset.js). `kunci` = barang prosedural (proc() di
+ * furniture.js) yang disembunyikan setelah semua GLB berkunci sama termuat; items = penempatan (konvensi placed: rotasi
+ * y = hadap + π; `cermin` = cermin sumbu X lokal). Pintu & jendela memakai hadap π → sumbu model = sumbu ruang, +Y Blender
+ * = ke selasar. Daun pintu: engsel di origin, rotasi = `buka` S30 (ubah DOOR → tidak perlu bangun ulang GLB).
+ */
+const r29 = (kunci, nama, items) => freeze({ kunci, glb: `models/unri/${nama}.glb`, items: freeze(items) });
+export const BLENDER_ASET = freeze({
+  kusenPintu: r29('pintu', 's30-kusen-pintu', [atRaw((DOOR.x0 + DOOR.x1) / 2, 0, DOOR.z, PI)]),
+  daunPintu: r29('pintu', 's30-daun-pintu', ASET.S30.items.map((it) => atRaw(it.x, 0, it.z, it.buka - PI, { cermin: Boolean(it.cermin) }))),
+  jendela: r29('jendela', 's29-jendela-nako', WINDOWS.map((w) => atRaw(w.x, w.sill, w.z, PI))),
+});
+
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */
 export const GUITAR_HOLD = freeze({ pos: freeze([-0.23, 0.08, 0.2]), rot: freeze([0, PI, 1.22]) });
 
