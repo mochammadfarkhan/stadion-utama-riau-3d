@@ -66,6 +66,8 @@ export const REAR = freeze({
   doorRoom3: freeze({ x0: -2.9, x1: -2.0, h: 2.1 }),
   /** WC tersembunyi di pojok tenggara Ruang Kedua: pintunya hanya dari dalam Ruang Kedua. */
   wc: freeze({ x0: 1.9, z0: 4.8, door: freeze({ x0: 2.0, x1: 2.9, h: 2.1 }) }),
+  /** Sudut buka daun pintu dalam (engsel di x0, terbuka ke +z). */
+  bukaPintu: -1.48,
 });
 export const TL_POS = freeze([
   freeze({ x: 0, y: ROOM.h, z: -1.3 }), freeze({ x: 0, y: ROOM.h, z: 1.5 }),
@@ -285,6 +287,8 @@ export const GLB_ASET = freeze({
  * = ke selasar. Daun pintu: engsel di origin, rotasi = `buka` S30 (ubah DOOR → tidak perlu bangun ulang GLB).
  */
 const r29 = (kunci, nama, items, extra = {}) => freeze({ kunci, glb: `models/unri/${nama}.glb`, items: freeze(items), ...extra });
+/** Pintu dalam ruang belakang: [bukaan, z tengah dinding] (sama dengan ruangBelakang.js). */
+const PINTU_DALAM = [[REAR.doorRoom2, 3.075], [REAR.doorRoom3, 3.075], [REAR.wc.door, REAR.wc.z0 + 0.075]];
 /** Map ordner R29: titik asal model di tengah alas → geser agar sama dengan kotak lama yang dimiringkan di tengahnya. */
 const ordnerR29 = (s) => atRaw(s.x + 0.16 * Math.sin(s.miring), s.y + 0.16 * (1 - Math.cos(s.miring)), s.z, PI, { guling: s.miring, warna: s.warna });
 export const BLENDER_ASET = freeze({
@@ -322,6 +326,11 @@ export const BLENDER_ASET = freeze({
   bola: r29('bola', 'sekre-bola-futsal', [EKSTRA.bola]),
   stopkontak: r29('stopkontak', 's25-stopkontak', ASET.S25.items),
   saklar: r29('saklar', 's27-saklar', ASET.S27.items), // titik asal = tengah pelat (barang dinding)
+  /** Ruang belakang: 3 pintu dalam (kusen di tengah dinding, daun berengsel di x0); WC & rak memakai koordinat ruang. */
+  pintuDalamKusen: r29('pintuDalam', 'sekre-pintu-dalam-kusen', PINTU_DALAM.map(([d, zc]) => atRaw((d.x0 + d.x1) / 2, 0, zc, PI))),
+  pintuDalamDaun: r29('pintuDalam', 'sekre-pintu-dalam-daun', PINTU_DALAM.map(([d, zc]) => atRaw(d.x0, 0, zc, REAR.bukaPintu - PI))),
+  wc: r29('wc', 'sekre-wc', [atRaw(0, 0, 0, PI)]),
+  rakBelakang: r29('rakBelakang', 'sekre-rak-belakang', [atRaw(0, 0, 0, PI)]),
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */

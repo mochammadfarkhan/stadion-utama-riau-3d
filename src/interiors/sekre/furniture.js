@@ -186,7 +186,11 @@ export function buildFurniture({ materials, hq = false }) {
   proc('sofa', buildSofa(m));
   proc('proyektor', buildProyektor(m));
   staticGroup.add(buildLayarProyeksi());
-  staticGroup.add(buildRuangBelakang(m));
+  const belakang = buildRuangBelakang(m);
+  staticGroup.add(belakang.tetap);
+  proc('pintuDalam', belakang.pintu);
+  proc('wc', belakang.wc);
+  proc('rakBelakang', belakang.rak);
 
   // dinamis / dapat diganti GLB
   ASET.S07.items.forEach((it, k) => addContainer('S07', it, buildPiala(m), k));

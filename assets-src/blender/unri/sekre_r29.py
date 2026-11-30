@@ -1399,6 +1399,147 @@ def s27_saklar():
     return "R29_S27_Saklar"
 
 
+# ---------------------------------------------------------------- langkah 9: ruang belakang (pintu dalam, WC, rak besi siku)
+# Model WC & rak memakai KOORDINAT RUANG langsung (dipasang hadap π di titik 0): Blender X = x ruang, Blender Y = −z ruang.
+
+def RZ(x, y, z):
+    """Titik ruang (x, y tinggi, z) → koordinat Blender model berkoordinat-ruang."""
+    return (x, -z, y)
+
+
+def pintu_dalam_daun():
+    """Daun pintu dalam (3 pintu belakang, foto 2/3/9): navy rata bervelk, jalur kaca sempit vertikal berlis aluminium di
+    kedua muka, gagang tuas + kunci kedua muka, 3 engsel. Engsel di origin, daun ke +X (0,9), tebal ±2 cm, alas lantai."""
+    W, Hh = 0.9, 2.05
+    kotak_ab("daun", (0.0, -0.02, 0.008), (W, 0.02, Hh), "cat-kilap", NAVY, bev=0.003, seg=2)
+    gx, gz = W * 0.75, 1.35
+    for s in (-1, 1):
+        kotak(f"kaca-{s}", (0.1, 0.002, 0.9), (gx, s * 0.0205, gz), "kaca", "#cfe3e8", bev=0.0)
+        for nm, (sz, loc) in (("kiri", ((0.012, 0.006, 0.92), (gx - 0.056, s * 0.022, gz))), ("kanan", ((0.012, 0.006, 0.92), (gx + 0.056, s * 0.022, gz))),
+                              ("atas", ((0.124, 0.006, 0.012), (gx, s * 0.022, gz + 0.456))), ("bawah", ((0.124, 0.006, 0.012), (gx, s * 0.022, gz - 0.456)))):
+            kotak(f"lis-kaca-{nm}-{s}", sz, loc, "logam", "#b9bdc2", bev=0.0015)
+        hx = W - 0.07  # gagang tuas mengarah ke sisi engsel + silinder kunci, di kedua muka
+        silinder(f"gagang-ros-{s}", 0.022, 0.008, (hx, s * 0.024, 1.0), "krom", STAINLESS, rot=(PI / 2, 0, 0), seg=16, bev=0.002)
+        silinder(f"gagang-leher-{s}", 0.008, 0.02, (hx, s * 0.033, 1.0), "krom", STAINLESS, rot=(PI / 2, 0, 0), seg=10)
+        kotak(f"gagang-tuas-{s}", (0.11, 0.014, 0.018), (hx - 0.045, s * 0.042, 1.0), "krom", STAINLESS, bev=0.005, seg=2)
+        silinder(f"kunci-{s}", 0.011, 0.006, (hx, s * 0.023, 0.92), "krom", "#d9b96a", rot=(PI / 2, 0, 0), seg=12)
+    for k, z in enumerate((0.25, 1.05, 1.85)):
+        silinder(f"engsel-{k}", 0.008, 0.09, (0.0, -0.024, z), "krom", STAINLESS, seg=10, bev=0.002)
+    selesai(ao=dict(jarak=0.04, kuat=0.45))
+    return "R29_PintuDalamDaun"
+
+
+def pintu_dalam_kusen():
+    """Kusen pintu dalam (bukaan 0,9 × 2,1, dinding tebal 0,15 di tengah z): lis bervelk dua muka + blok alas, lapis kepala."""
+    X, HH, T = 0.45, 2.1, 0.075
+    for side, (ya, yb) in (("a", (-T - 0.014, -T)), ("b", (T, T + 0.014))):
+        for s in (-1, 1):
+            kotak_ab(f"lis-{side}-{s}", (s * X, ya, 0.0), (s * (X + 0.07), yb, HH), "cat", "#d9dcdf", bev=0.004, seg=2)
+            kotak_ab(f"lis-alas-{side}-{s}", (s * (X - 0.002), ya - 0.003 if side == "a" else ya, 0.0), (s * (X + 0.074), yb if side == "a" else yb + 0.003, 0.12),
+                     "cat", "#c9ccd0", bev=0.003)
+        kotak_ab(f"lis-atas-{side}", (-X - 0.07, ya, HH), (X + 0.07, yb, HH + 0.07), "cat", "#d9dcdf", bev=0.004, seg=2)
+    kotak_ab("lapis-kepala", (-X, -T, HH - 0.012), (X, T, HH), "cat", "#d9dcdf", bev=0.002)
+    occ = [rect_occ("y", -T, -1.5, -X - 0.07, -0.1, 3.0), rect_occ("y", -T, X + 0.07, 1.5, -0.1, 3.0),
+           rect_occ("y", T, -1.5, -X - 0.07, -0.1, 3.0), rect_occ("y", T, X + 0.07, 1.5, -0.1, 3.0), rect_occ("z", 0.0, -1.5, 1.5, -1.5, 1.5)]
+    selesai(ao=dict(jarak=0.1, kuat=0.5, occ=occ))
+    return "R29_PintuDalamKusen"
+
+
+def wc_set():
+    """
+    Isi WC (pojok tenggara, x 1,9–3,0 · z 4,95–6,0) [INFERENSI isi]: kloset duduk keramik (mangkuk lonjong, dudukan, tutup
+    terbuka, tangki + tombol), bak air berubin + kran dinding + gayung, ember biru + gayung merah, saluran lantai krom,
+    ubin dinding putih 20 × 20 cm setinggi 1,5 m (lajur biru) di dinding timur & belakang.
+    """
+    KER = "#f2f4f5"
+    e = empty("kloset", RZ(2.45, 0.0, 5.62), (0, 0, 0))
+    o = putar("mangkuk", [(0.0, 0.0), (0.11, 0.0), (0.115, 0.03), (0.12, 0.2), (0.16, 0.33), (0.18, 0.39), (0.175, 0.405), (0.15, 0.405),
+                          (0.13, 0.36), (0.0, 0.3)], (0, 0, 0), "cat-kilap", KER, seg=20, parent=e)
+    o.scale = (1.0, 1.28, 1.0)
+    c = cincin("dudukan", 0.145, 0.018, (0, 0.0, 0.418), "cat-kilap", "#fbfbfb", seg=20, sseg=6, parent=e)
+    c.scale = (1.0, 1.25, 0.45)
+    t = silinder("tutup", 0.17, 0.012, (0, -0.215, 0.6), "cat-kilap", "#fbfbfb", rot=(-1.45, 0, 0), seg=20, parent=e)
+    t.scale = (1.0, 1.22, 1.0)
+    kotak("tangki", (0.38, 0.17, 0.36), (0, -0.3, 0.6), "cat-kilap", KER, bev=0.02, seg=2, parent=e)
+    kotak("tangki-tutup", (0.4, 0.19, 0.03), (0, -0.3, 0.795), "cat-kilap", KER, bev=0.01, seg=2, parent=e)
+    silinder("tombol", 0.022, 0.006, (0, -0.3, 0.812), "krom", STAINLESS, seg=14, parent=e)
+    # bak air berubin di dinding timur
+    x0, x1, z0, z1, h = 2.56, 2.985, 4.97, 5.28, 0.68
+    for nm, (a, b) in (("depan", ((x0, 0, z0), (x1, h, z0 + 0.05))), ("belakang", ((x0, 0, z1 - 0.05), (x1, h, z1))),
+                       ("sisi", ((x0, 0, z0), (x0 + 0.05, h, z1))), ("dinding", ((x1 - 0.03, 0, z0), (x1, h, z1)))):
+        kotak_ab(f"bak-{nm}", RZ(*a), RZ(*b), "cat-kilap", "#dfe9ef", bev=0.006, seg=2)
+    kotak_ab("bak-bibir", RZ(x0 - 0.01, h, z0 - 0.01), RZ(x1, h + 0.02, z0 + 0.06), "cat-kilap", "#f6f8f9", bev=0.006, seg=2)
+    kotak_ab("air", RZ(x0 + 0.05, h - 0.12, z0 + 0.05), RZ(x1 - 0.03, h - 0.115, z1 - 0.05), "kaca", "#7fb8cf", bev=0.0)
+    tabung("kran-pipa", [RZ(2.985, 0.95, 5.12), RZ(2.9, 0.95, 5.12), RZ(2.86, 0.9, 5.12), RZ(2.86, 0.84, 5.12)], 0.009, "krom", STAINLESS, sisi=8)
+    silinder("kran-ros", 0.02, 0.01, RZ(2.98, 0.95, 5.12), "krom", STAINLESS, rot=(0, PI / 2, 0), seg=14)
+    kotak("kran-putar", (0.05, 0.012, 0.012), RZ(2.9, 0.975, 5.12), "plastik", "#d32f2f", bev=0.003)
+    putar("gayung-bak", [(0.0, 0.0), (0.05, 0.0), (0.065, 0.09), (0.062, 0.09), (0.047, 0.004), (0.0, 0.004)], RZ(2.72, h + 0.02, 5.12),
+          "plastik", "#e85d9a", seg=14, tutup=False)
+    tabung("gayung-bak-gagang", [RZ(2.785, h + 0.07, 5.12), RZ(2.86, h + 0.09, 5.12), RZ(2.93, h + 0.1, 5.12)], 0.012, "plastik", "#e85d9a", sisi=5)
+    # ember + gayung, saluran lantai
+    putar("ember", [(0.0, 0.0), (0.13, 0.0), (0.162, 0.3), (0.172, 0.3), (0.172, 0.318), (0.155, 0.318), (0.123, 0.012), (0.0, 0.012)],
+          RZ(2.12, 0.0, 5.78), "plastik", "#2a7fd0", seg=20, tutup=False)
+    putar("ember-air", [(0.0, 0.2), (0.152, 0.2), (0.0, 0.2)], RZ(2.12, 0.0, 5.78), "kaca", "#8cc4ea", seg=20)
+    cincin("ember-pegangan", 0.168, 0.0035, RZ(2.12, 0.29, 5.78), "logam", "#b8bcc0", rot=(PI / 2 - 0.5, 0, 0.3), seg=16, sseg=4, busur=PI)
+    putar("gayung", [(0.0, 0.0), (0.055, 0.0), (0.07, 0.1), (0.066, 0.1), (0.052, 0.004), (0.0, 0.004)], RZ(2.12, 0.318, 5.68), "plastik", "#e53935",
+          seg=14, tutup=False)
+    tabung("gayung-gagang", [RZ(2.12, 0.39, 5.615), RZ(2.12, 0.42, 5.53), RZ(2.12, 0.44, 5.45)], 0.012, "plastik", "#e53935", sisi=5)
+    silinder("saluran", 0.05, 0.004, RZ(2.25, 0.0, 5.25), "krom", "#a9adb2", seg=16)
+    for k in range(5):
+        kotak(f"saluran-kisi-{k}", (0.07, 0.006, 0.002), RZ(2.25, 0.0045, 5.25 - 0.024 + k * 0.012), "plastik", "#2b2b2b", bev=0.0)
+    # ubin dinding
+    rng = ST["rng"]
+    for i in range(5):
+        for j in range(7):
+            cz, cy = 4.97 + 0.1 + i * 0.2, 0.1 + j * 0.2 + 0.11
+            if cz < 5.3 and cy < h + 0.05:
+                continue  # di balik bak
+            warna = "#5b8fc7" if j == 5 else "#f4f6f7"
+            kotak(f"ubin-timur-{i}-{j}", (0.004, 0.194, 0.194), RZ(2.996, cy, cz), "cat-kilap", warna, bev=0.0, var=0.02 * rng.random())
+    for i in range(5):
+        for j in range(7):
+            cx, cy = 1.98 + 0.1 + i * 0.2, 0.1 + j * 0.2 + 0.11
+            warna = "#5b8fc7" if j == 5 else "#f4f6f7"
+            kotak(f"ubin-belakang-{i}-{j}", (0.194, 0.004, 0.194), RZ(cx, cy, 5.996), "cat-kilap", warna, bev=0.0)
+    occ = [rect_occ("z", 0.0, 1.8, 3.1, -6.1, -4.7), rect_occ("x", 3.0, -6.1, -4.7, 0.0, 2.0), rect_occ("y", -6.0, 1.8, 3.1, 0.0, 2.0)]
+    selesai(ao=dict(jarak=0.12, kuat=0.55, occ=occ), sudut=40)
+    return "R29_WcSet"
+
+
+def rak_besi_siku():
+    """
+    Rak besi siku Ruang Ketiga (foto: rak besi siku hitam berlubang, boks bening tutup hijau "SPARE"): 4 tiang profil L
+    dengan deret lubang, 4 papan rak berbibir + baut sudut, 6 boks bening bertutup hijau berlabel, 2 kardus.
+    Koordinat ruang: rak tengah x −2,1, z 5,72 (sama dengan versi prosedural).
+    """
+    cx, cz, L, D = -2.1, 5.72, 1.5, 0.45
+    HIT = "#2a2d31"
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x, z = cx + sx * (L / 2 - 0.02), cz + sz * (D / 2 - 0.02)
+            kotak(f"tiang-a-{sx}-{sz}", (0.04, 0.003, 1.86), RZ(x, 0.93, z + sz * 0.018), "besi", HIT, bev=0.0)
+            kotak(f"tiang-b-{sx}-{sz}", (0.003, 0.04, 1.86), RZ(x + sx * 0.018, 0.93, z), "besi", HIT, bev=0.0)
+            for k in range(16):
+                y = 0.08 + k * 0.11
+                kotak(f"lubang-{sx}-{sz}-{k}", (0.008, 0.0012, 0.022), RZ(x - sx * 0.004, y, z + sz * 0.0198), "plastik", "#0c0c0c", bev=0.0)
+    for k, y in enumerate((0.03, 0.56, 1.11, 1.66)):
+        kotak("papan-%d" % k, (L, D, 0.012), RZ(cx, y, cz), "besi", "#3a3f45", bev=0.002)
+        for sz in (-1, 1):
+            kotak(f"bibir-{k}-{sz}", (L, 0.003, 0.03), RZ(cx, y - 0.015, cz + sz * D / 2), "besi", "#3a3f45", bev=0.0)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                silinder(f"baut-{k}-{sx}-{sz}", 0.006, 0.006, RZ(cx + sx * (L / 2 - 0.02), y + 0.009, cz + sz * (D / 2 - 0.04)), "krom", "#9ea4aa", seg=6)
+    for i, (x, y) in enumerate(((-2.55, 0.036), (-2.1, 0.036), (-2.5, 0.566), (-1.95, 0.566), (-2.35, 1.116), (-1.8, 1.666))):
+        kotak(f"boks-{i}", (0.38, 0.3, 0.22), RZ(x, y + 0.11, cz), "kaca", "#e6f2f4", bev=0.012, seg=2)
+        kotak(f"boks-isi-{i}", (0.33, 0.25, 0.1), RZ(x, y + 0.055, cz), "plastik", ["#2e7d32", "#c62828", "#f9a825", "#1565c0"][i % 4], bev=0.004)
+        kotak(f"tutup-{i}", (0.4, 0.32, 0.025), RZ(x, y + 0.232, cz), "plastik", "#43a047", bev=0.006, seg=2)
+        kotak(f"label-{i}", (0.12, 0.002, 0.04), RZ(x, y + 0.12, cz - 0.151), "cat", "#f6f3e8", bev=0.0)
+    for i, (x, y) in enumerate(((-1.65, 0.036), (-2.6, 1.666))):
+        kotak(f"kardus-{i}", (0.34, 0.3, 0.26), RZ(x, y + 0.13, cz), "cat", "#c49a62", bev=0.004)
+    selesai(ao=dict(jarak=0.15, kuat=0.55, occ=[rect_occ("z", 0.0, -3.2, -0.9, -6.1, -5.2), rect_occ("y", -6.0, -3.2, -0.9, 0.0, 2.0)]), sudut=40)
+    return "R29_RakBesiSiku"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -1432,6 +1573,10 @@ BUILDERS = {
     "sekre-bola-futsal": bola_futsal,
     "s25-stopkontak": s25_stopkontak,
     "s27-saklar": s27_saklar,
+    "sekre-pintu-dalam-daun": pintu_dalam_daun,
+    "sekre-pintu-dalam-kusen": pintu_dalam_kusen,
+    "sekre-wc": wc_set,
+    "sekre-rak-belakang": rak_besi_siku,
 }
 
 

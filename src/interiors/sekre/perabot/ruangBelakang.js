@@ -17,11 +17,14 @@ function buildPintuDalam(m, d, name, zc) {
   ], m.prop, `daun-${name}`);
   const g = groupOf(name, kusen, leaf);
   leaf.position.set(d.x0, 0, zc);
-  leaf.rotation.y = -1.48;
+  leaf.rotation.y = REAR.bukaPintu;
   return g;
 }
 
-/** Ruang Ketiga (barat, rak komponen), Ruang Kedua (tengah-timur, meja kerja), dan WC tersembunyi di pojok tenggara. [INFERENSI] isinya. */
+/**
+ * Ruang Ketiga (barat, rak komponen), Ruang Kedua (tengah-timur, meja kerja), dan WC tersembunyi di pojok tenggara. [INFERENSI] isinya.
+ * Dipecah per bagian agar rak, WC, dan pintu dalam bisa diganti model R29 (kunci proc() di furniture.js); `tetap` = sisanya.
+ */
 export function buildRuangBelakang(m) {
   const rak = [];
   for (const y of [0.02, 0.55, 1.1, 1.65]) rak.push(box(1.5, 0.03, 0.45, '#9ea7ad', { x: -2.1, y, z: 5.72 }));
@@ -57,11 +60,14 @@ export function buildRuangBelakang(m) {
     cyl(0.16, 0.13, 0.28, '#2a7fd0', { x: 2.1, y: 0.14, z: 5.75 }, 12),
     cyl(0.07, 0.06, 0.1, '#e53935', { x: 2.1, y: 0.33, z: 5.55 }, 10),
   ];
-  return groupOf('ruang-belakang',
-    piece(rak, m.catBesi, 'rak-besi'), piece(stuff, m.prop, 'komponen-robot'), piece(meja, m.kayuHalus, 'meja-kerja'),
-    piece(robot, m.prop, 'robot-mini'), piece(kursi, m.prop, 'kursi-kerja'), piece(kardus, m.prop, 'kardus-belakang'),
-    piece(wc, m.prop, 'wc'),
-    buildPintuDalam(m, REAR.doorRoom2, 'pintu-ruang-kedua', 3.075),
-    buildPintuDalam(m, REAR.doorRoom3, 'pintu-ruang-ketiga', 3.075),
-    buildPintuDalam(m, REAR.wc.door, 'pintu-wc', REAR.wc.z0 + 0.075));
+  return {
+    tetap: groupOf('ruang-belakang', piece(meja, m.kayuHalus, 'meja-kerja'), piece(robot, m.prop, 'robot-mini'),
+      piece(kursi, m.prop, 'kursi-kerja'), piece(kardus, m.prop, 'kardus-belakang')),
+    rak: groupOf('rak-belakang', piece(rak, m.catBesi, 'rak-besi'), piece(stuff, m.prop, 'komponen-robot')),
+    wc: piece(wc, m.prop, 'wc'),
+    pintu: groupOf('pintu-dalam',
+      buildPintuDalam(m, REAR.doorRoom2, 'pintu-ruang-kedua', 3.075),
+      buildPintuDalam(m, REAR.doorRoom3, 'pintu-ruang-ketiga', 3.075),
+      buildPintuDalam(m, REAR.wc.door, 'pintu-wc', REAR.wc.z0 + 0.075)),
+  };
 }
