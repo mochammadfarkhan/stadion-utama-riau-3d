@@ -104,7 +104,7 @@ ROLE = {'breathingidle': 'idle', 'unarmedwalkforward': 'walk', 'unarmedrunforwar
 GENDER = {**{k: 'p' for k in ('james', 'remy', 'aj', 'abe', 'leonard', 'romero', 'racer')},
           **{k: 'w' for k in ('louise', 'megan', 'kate', 'amy', 'claire', 'olivia', 'kaya', 'jolleen')},
           # karakter KITA yang diunggah ke Mixamo (auto-rig; assets-src/blender/karakter/tpose_export.py)
-          'pria1': 'p', 'pria2': 'p', 'wanita1': 'w'}
+          'pria1': 'p', 'pria2': 'p', 'pria3': 'p', 'pria4': 'p', 'wanita1': 'w', 'wanita2': 'w', 'wanita3': 'w'}
 ALPHA_HINT = re.compile(r'hair|lash|brow', re.I)
 SMALL_MESH = 300   # mesh di bawah ini (mata, bulu mata, alis) tidak di-decimate
 FPS = 30

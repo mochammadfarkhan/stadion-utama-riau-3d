@@ -12,6 +12,10 @@ ROOT = r'C:/Users/mocha/Documents/stadion-utama-riau-3d'
 CHARS = {  # id: (glb, {sisi: (lengan atas, lengan bawah, tangan)}, +X = kiri karakter di Blender)
     'pria-g': ('orang/kasual-pria-g', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
     'pria-k': ('orang/pekerja-pria', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
+    'pria-3': ('orang/kasual-pria-k', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
+    'pria-4': ('orang/dokter-pria', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
+    'wanita-2': ('orang/lansia-wanita', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
+    'wanita-3': ('orang/polisi-wanita', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
     'wanita-g': ('orang/kasual-wanita-g', {'L': ('bip L UpperArm', 'bip L Forearm', 'bip L Hand'), 'R': ('bip R UpperArm', 'bip R Forearm', 'bip R Hand')}),
 }
 
@@ -31,7 +35,8 @@ def aim(arm, bone, tail_name, target):
     bpy.context.view_layer.update()
 
 
-PALET = {'pria-g': 'biru-sawo', 'pria-k': 'gelap-sawo', 'wanita-g': 'biru-sawo'}  # Orang: warna dari palet UV (tanpa material di GLB)
+PALET = {'pria-g': 'biru-sawo', 'pria-k': 'gelap-sawo', 'wanita-g': 'biru-sawo',
+         'pria-3': 'krem-sawo', 'pria-4': 'abu-terang', 'wanita-2': 'abu-sawo', 'wanita-3': 'navy-sawo'}  # Orang: warna dari palet UV (tanpa material di GLB)
 
 
 def pasang_tekstur(me, cid, tmp):
@@ -115,7 +120,10 @@ def pisah_rambut(ob, cid, palet):
 def build():
     out = os.path.join(ROOT, 'assets-src', 'vendor', 'mixamo-up')
     os.makedirs(out, exist_ok=True)
+    only = os.environ.get('TPOSE_ONLY')
     for cid, (glb, sides) in CHARS.items():
+        if only and cid not in only.split(','):
+            continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=f'{ROOT}/public/models/{glb}.glb')
         arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -140,6 +148,17 @@ def build():
             pasang_tekstur(me.data, cid, tmp)
         if cid == 'wanita-g':
             pisah_rambut(meshes[0], cid, PALET[cid])
+            meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+        # aksesori kaku (kacamata, stetoskop) digabung ke badan: auto-rigger Mixamo kadang gagal pada mesh terpisah;
+        # mesh rambut tetap terpisah (konverter menghapusnya untuk varian hijab)
+        gabung = [o for o in meshes if 'hair' not in o.name.lower()]
+        if len(gabung) > 1:
+            utama = max(gabung, key=lambda o: len(o.data.polygons))
+            bpy.ops.object.select_all(action='DESELECT')
+            for o in gabung:
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = utama
+            bpy.ops.object.join()
             meshes = [o for o in bpy.data.objects if o.type == 'MESH']
         for me in meshes:
             me.parent = None

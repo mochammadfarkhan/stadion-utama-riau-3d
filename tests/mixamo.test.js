@@ -5,7 +5,7 @@ import {
   retargetClip, splitTrack,
 } from '../src/entities/Mixamo.js';
 import { createMixamoRider } from '../src/entities/Mixamo.rider.js';
-import { createMixamoKit } from '../src/entities/Mixamo.kit.js';
+import { createMixamoKit, pickWeighted, STUDENT_WEIGHT } from '../src/entities/Mixamo.kit.js';
 import { POSE_IDS } from '../src/entities/Humanoid.poses.js';
 
 const PARENT = {
@@ -320,5 +320,15 @@ describe('Mixamo: pengendara (Bicycle) dan kit NPC kampus', () => {
     kit.dispose(h);
     expect(createMixamoKit({ factory: null, fallback: fb }).createStudent(1).fallback).toBe(true);
     expect(createMixamoKit({ factory: rigFactory(), fallback: fb, enabled: () => false }).createGuard(1).fallback).toBe(true);
+  });
+
+  it('pickWeighted: deterministik, bobot 0 tak pernah terpilih, bobot besar lebih sering', () => {
+    const ids = ['pria1', 'pria4', 'wanita3'];
+    let n = 0;
+    const counts = { pria1: 0, pria4: 0, wanita3: 0 };
+    for (let i = 0; i < 2000; i += 1) { n = (n * 1103515245 + 12345) % 2147483648; counts[pickWeighted(() => n / 2147483648, ids)] += 1; }
+    expect(counts.wanita3).toBe(0);
+    expect(counts.pria1).toBeGreaterThan(counts.pria4 * 2);
+    expect(pickWeighted(() => 0.5, ['wanita3'], STUDENT_WEIGHT)).toBeNull();
   });
 });

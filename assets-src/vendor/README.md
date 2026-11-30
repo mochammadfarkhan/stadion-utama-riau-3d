@@ -20,3 +20,7 @@ Folder di bawah `assets-src/vendor/` di-gitignore (besar). Unduh ulang dari sumb
   rangka karakter pertama; tulang yang tak ada di klip diam di pose-rest. Tidak berpengaruh pada tampilan badan.
 - Mixamo menyatukan mesh yang berbagi material: rambut `wanita1` dipisah lagi oleh konverter lewat warna palet UV (`split_hair_by_palette`) supaya hijab bisa menggantikannya. `kasual-wanita-k` tidak dipakai (celana pendek + crop top tak cocok berhijab).
 - Laju klip walk/run diukur dengan `MIXAMO_SPEED` (`src/entities/Mixamo.js`).
+- Karakter tambahan `pria3` (kasual-pria-k), `pria4` (dokter-pria), `wanita2` (lansia-wanita, berhijab), `wanita3` (polisi-wanita = satpam)
+  TIDAK lewat auto-rigger Mixamo (gagal "Unknown error while generating motion" berulang kali): `assets-src/blender/karakter/mixamo_reskin.py`
+  menyalin bobot kulit dari rangka Mixamo `pria1`/`wanita1` (transfer titik terdekat, rangka diskalakan ke tinggi sasaran), lalu
+  `mixamo_convert.py` seperti biasa. Aksesori (kacamata, stetoskop) digabung ke badan di `tpose_export.py`.

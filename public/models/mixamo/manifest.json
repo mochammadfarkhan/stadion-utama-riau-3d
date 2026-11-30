@@ -25,6 +25,38 @@
    "tris": 1622,
    "tinggi": 1.72,
    "pinggul": 1.006
+  },
+  "pria3": {
+   "g": "p",
+   "glb": "pria3.glb",
+   "hijab": null,
+   "tris": 1812,
+   "tinggi": 1.681,
+   "pinggul": 0.948
+  },
+  "pria4": {
+   "g": "p",
+   "glb": "pria4.glb",
+   "hijab": null,
+   "tris": 1742,
+   "tinggi": 1.712,
+   "pinggul": 0.965
+  },
+  "wanita2": {
+   "g": "w",
+   "glb": "wanita2.glb",
+   "hijab": "wanita2-hijab.glb",
+   "tris": 2010,
+   "tinggi": 1.616,
+   "pinggul": 0.944
+  },
+  "wanita3": {
+   "g": "w",
+   "glb": "wanita3.glb",
+   "hijab": null,
+   "tris": 1914,
+   "tinggi": 1.797,
+   "pinggul": 1.05
   }
  },
  "klip": {

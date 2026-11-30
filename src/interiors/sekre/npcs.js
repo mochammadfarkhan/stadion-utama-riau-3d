@@ -19,6 +19,8 @@ import { NPCS, SLOTS, TALK_SLOTS, SCHEDULE_SEED, NPC_PROFIL, MIXAMO_HOLD, HUMANO
 const HAIR_DARK = Object.freeze([0x1c1410, 0x2b1d14, 0x3b2a1e]);
 const SOCKS = Object.freeze([null, 0x2b2b2b, 0xf2f2f2]);
 const TALK = new Set(TALK_SLOTS);
+/** Karakter Mixamo yang bukan anggota UKM (helm pekerja, jas dokter, polisi): tidak dipakai NPC sekre. */
+const SEKRE_SKIP = new Set(['pria2', 'pria4', 'wanita3']);
 /** Tinggi pusat badan telentang di atas lantai (m) untuk cadangan rebahan tanpa klip [INFERENSI; ±setengah tebal dada]. */
 const LIE_FALLBACK_Y = 0.13;
 /** Karakter jadi kiriman user (Humanoid.preset.js) per anggota; hanya dipakai bila aset Mixamo tak termuat. */
@@ -72,7 +74,7 @@ function humanoidActor(def) {
 function mixamoActor(factory, def, index, counts) {
   const wanita = def.hijab != null;
   const g = wanita ? 'w' : 'p';
-  const ids = factory.ids(g).filter((id) => !wanita || factory.hasHijab(id));
+  const ids = factory.ids(g).filter((id) => !SEKRE_SKIP.has(id) && (!wanita || factory.hasHijab(id)));
   const id = pickMixamoId(ids, counts[g]);
   if (!id) return null;
   const rng = makeRng(def.seed);

@@ -4,7 +4,7 @@
  * guards.js tidak berubah. NPC yang bukan Mixamo (cadangan Orang/Humanoid) diteruskan ke `fallback`.
  * Satu orang = SATU SkinnedMesh badan (+1 mesh hijab untuk wanita berhijab): ±1–2 draw call.
  */
-import { MIXAMO_SPEED, pickMixamoId, resolvePoseRole } from './Mixamo.js';
+import { MIXAMO_SPEED, resolvePoseRole } from './Mixamo.js';
 import { makeRng } from './util.js';
 
 /** Ambang LOD (m): klip tiap frame ≤ near, tiap 3 frame di antaranya, disembunyikan di luar far. */
@@ -19,6 +19,21 @@ const SEAT_ROLE = Object.freeze({ sitChairTyping: ['typing', 'sitChair'], drinkC
 const WALK_RATE = 1.35 / MIXAMO_SPEED.walk;
 
 const pick = (rng, list) => list[Math.floor(rng() * list.length) % list.length];
+/** Karakter satpam (polisi wanita); bukan mahasiswa. Tanpa itu satpam = pria urutan abjad terakhir. */
+export const GUARD_ID = 'wanita3';
+/** Bobot kemunculan mahasiswa per id (default 1): berpakaian khusus (helm pekerja, jas dokter, lansia) lebih jarang. */
+export const STUDENT_WEIGHT = Object.freeze({ pria1: 3, pria3: 3, pria2: 0.7, pria4: 0.7, wanita1: 3, wanita2: 0.8, [GUARD_ID]: 0 });
+
+/** Pilih id berbobot dari rng (deterministik); null bila semua bobot 0. Diekspor untuk tes. */
+export function pickWeighted(rng, ids, weights = STUDENT_WEIGHT) {
+  const w = ids.map((id) => weights[id] ?? 1);
+  let r = rng() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ids.length; i += 1) {
+    r -= w[i];
+    if (r < 0 && w[i] > 0) return ids[i];
+  }
+  return ids.filter((_, i) => w[i] > 0).pop() ?? null;
+}
 
 /**
  * @param {{factory: object|null, fallback: object, enabled?: () => boolean}} opts factory = createMixamoFactory(...)
@@ -38,8 +53,7 @@ export function createMixamoKit({ factory, fallback, enabled = () => true }) {
       if (!use()) return fallback.createStudent(seed);
       const rng = makeRng(seed);
       const wanita = factory.ids('w').length > 0 && rng() < 0.45;
-      const ids = factory.ids(wanita ? 'w' : 'p');
-      const id = pickMixamoId(ids, Math.floor(rng() * 1000));
+      const id = pickWeighted(rng, factory.ids(wanita ? 'w' : 'p'));
       const opts = wanita && factory.hasHijab(id) && rng() < HIJAB_CHANCE
         ? { hijab: pick(rng, HIJAB_COLORS), tintColor: pick(rng, SHIRT_COLORS) }
         : { tintColor: pick(rng, SHIRT_COLORS) };
@@ -52,9 +66,9 @@ export function createMixamoKit({ factory, fallback, enabled = () => true }) {
     },
     createGuard(seed) {
       if (!use()) return fallback.createGuard(seed);
-      const ids = factory.ids('p');
-      const id = ids[ids.length - 1]; // karakter berhelm/pekerja (urut abjad terakhir) sebagai satpam
-      return (id && factory.create(id, { tintColor: 0x9aa7b8 })) ?? fallback.createGuard(seed);
+      const pria = factory.ids('p');
+      const id = factory.has(GUARD_ID) ? GUARD_ID : pria[pria.length - 1];
+      return (id && factory.create(id, id === GUARD_ID ? {} : { tintColor: 0x9aa7b8 })) ?? fallback.createGuard(seed);
     },
     createLod() {
       const old = fallback.createLod();
