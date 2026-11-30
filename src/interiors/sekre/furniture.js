@@ -143,7 +143,8 @@ export function buildFurniture({ materials, hq = false }) {
    * BLENDER_ASET (R29, semua preset). Kunci lain tetap statis (digabung per material).
    */
   const r29 = r29Aktif();
-  const ganti = new Set([...(hq ? Object.keys(HQ_ASET) : []), ...(r29 ? Object.values(BLENDER_ASET).map((s) => s.kunci) : [])]);
+  const kunciR29 = new Set(r29 ? Object.values(BLENDER_ASET).map((s) => s.kunci) : []);
+  const ganti = new Set([...(hq ? Object.keys(HQ_ASET) : []), ...kunciR29]);
   const hqProc = new Map();
   const proc = (key, obj) => {
     if (!ganti.has(key)) return staticGroup.add(obj);
@@ -161,7 +162,7 @@ export function buildFurniture({ materials, hq = false }) {
   proc('rakSiku', placed(buildRakSiku(m), EKSTRA.rakSiku));
   proc('buku', placed(buildMejaDetail(m), EKSTRA.mejaDetail));
   proc('lemari', placed(buildLemari(m), ASET.S09.items[0]));
-  staticGroup.add(buildOrdner(m));
+  proc('ordner', buildOrdner(m));
   staticGroup.add(placed(buildBenderaStand(m), ASET.S08.items[0]));
   ASET.S11.items.forEach((it) => proc('kardus', placed(buildKardus(m), it)));
   ASET.S12.items.forEach((it) => {
@@ -279,6 +280,7 @@ export function buildFurniture({ materials, hq = false }) {
     }
     if (hq) {
       for (const [key, spec] of Object.entries(HQ_ASET)) {
+        if (kunciR29.has(key)) continue; // model R29 (semua preset) menggantikan versi HQ-nya
         jobs.push(Promise.all(spec.items.map(() => instantiateModel(spec.glb))).then((models) => {
           if (isCancelled()) return;
           models.forEach((model, k) => dynamicGroup.add(placed(model, spec.items[k])));

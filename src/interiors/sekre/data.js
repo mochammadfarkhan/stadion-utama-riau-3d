@@ -277,13 +277,17 @@ export const GLB_ASET = freeze({
  * y = hadap + π; `cermin` = cermin sumbu X lokal). Pintu & jendela memakai hadap π → sumbu model = sumbu ruang, +Y Blender
  * = ke selasar. Daun pintu: engsel di origin, rotasi = `buka` S30 (ubah DOOR → tidak perlu bangun ulang GLB).
  */
-const r29 = (kunci, nama, items) => freeze({ kunci, glb: `models/unri/${nama}.glb`, items: freeze(items) });
+const r29 = (kunci, nama, items, extra = {}) => freeze({ kunci, glb: `models/unri/${nama}.glb`, items: freeze(items), ...extra });
+/** Map ordner R29: titik asal model di tengah alas → geser agar sama dengan kotak lama yang dimiringkan di tengahnya. */
+const ordnerR29 = (s) => atRaw(s.x + 0.16 * Math.sin(s.miring), s.y + 0.16 * (1 - Math.cos(s.miring)), s.z, PI, { guling: s.miring, warna: s.warna });
 export const BLENDER_ASET = freeze({
   kusenPintu: r29('pintu', 's30-kusen-pintu', [atRaw((DOOR.x0 + DOOR.x1) / 2, 0, DOOR.z, PI)]),
   daunPintu: r29('pintu', 's30-daun-pintu', ASET.S30.items.map((it) => atRaw(it.x, 0, it.z, it.buka - PI, { cermin: Boolean(it.cermin) }))),
   jendela: r29('jendela', 's29-jendela-nako', WINDOWS.map((w) => atRaw(w.x, w.sill, w.z, PI))),
   sofa: r29('sofa', 'sekre-sofa-kulit', [EKSTRA.sofa]),
   proyektor: r29('proyektor', 'sekre-proyektor', [EKSTRA.proyektor]),
+  lemari: r29('lemari', 's09-lemari-arsip', ASET.S09.items), // juga menggantikan HQ_ASET.lemari di preset Tinggi
+  ordner: r29('ordner', 's10-map-ordner', ordnerSlots().map(ordnerR29), { tint: 'r29:plastik' }),
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */

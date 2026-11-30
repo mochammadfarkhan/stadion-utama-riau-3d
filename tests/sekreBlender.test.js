@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
-import { BLENDER_ASET, ROOM, REAR, ASET } from '../src/interiors/sekre/data.js';
+import { BLENDER_ASET, ROOM, REAR, ASET, ordnerSlots } from '../src/interiors/sekre/data.js';
 import { itemMatrix, bakeGeometry, mergeR29, r29Aktif } from '../src/interiors/sekre/perabot/blenderAset.js';
 
 const tri = (mat) => {
@@ -61,6 +61,18 @@ describe('R29 Jalur A: model Blender sekre', () => {
     const cat = group.children.find((m) => m.name === 'r29:cat');
     expect(cat.geometry.index.count).toBe(9);
     expect(group.children.find((m) => m.name === 'r29:kain').material).toBe(sekreKain);
+  });
+
+  it('map ordner R29 berimpit dengan kotak lama (label atlas boards.js tetap di punggung, termasuk yang miring)', () => {
+    const slots = ordnerSlots();
+    BLENDER_ASET.ordner.items.forEach((it, i) => {
+      const s = slots[i];
+      const label = new THREE.Vector3(0, 0.2, -0.15).applyMatrix4(itemMatrix(it)); // alas model = 0, punggung di −Z
+      const lama = new THREE.Vector3(0, 0.04, -0.15).applyEuler(new THREE.Euler(0, 0, s.miring)).add(new THREE.Vector3(s.x, s.y + 0.16, s.z));
+      expect(label.distanceTo(lama)).toBeLessThan(1e-6);
+      expect(it.warna).toBe(s.warna);
+    });
+    expect(BLENDER_ASET.ordner.tint).toBe('r29:plastik');
   });
 
   it('BLENDER_ASET: GLB ada di public/, penempatan di dalam ruang/dinding, daun pintu = S30', () => {

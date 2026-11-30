@@ -25,10 +25,13 @@ const E = new THREE.Euler();
 const P = new THREE.Vector3();
 const S = new THREE.Vector3();
 
-/** Matriks penempatan (konvensi placed(): rotasi y = hadap + π; `miring` = putar X; `skala`; `cermin` = cermin X lokal). */
+/**
+ * Matriks penempatan (konvensi placed(): rotasi y = hadap + π; `miring` = putar X lokal; `guling` = putar Z lokal;
+ * `skala`; `cermin` = cermin X lokal).
+ */
 export function itemMatrix(it, out = new THREE.Matrix4()) {
   const s = it.skala ?? 1;
-  Q.setFromEuler(E.set(it.miring ?? 0, propRy(it.hadap), 0, 'YXZ'));
+  Q.setFromEuler(E.set(it.miring ?? 0, propRy(it.hadap), it.guling ?? 0, 'YXZ'));
   return out.compose(P.set(it.x, it.y, it.z), Q, S.set(it.cermin ? -s : s, s, s));
 }
 
@@ -58,20 +61,20 @@ function flipWinding(g) {
 /**
  * Salinan geometri dengan atribut seragam (position, normal, color 3 float, uv) dan transform `mat` diterapkan, agar
  * semua barang bisa digabung satu mergeGeometries. UV diisi nol (bahan bertekstur memakai metricUv setelah gabung).
+ * `tint` (THREE.Color linear) mengalikan warna verteks: warna per barang (map ordner, sepatu, bantal) tanpa GLB baru.
  */
-export function bakeGeometry(src, mat) {
+export function bakeGeometry(src, mat, tint = null) {
   const g = new THREE.BufferGeometry();
   const n = src.attributes.position.count;
   g.setAttribute('position', src.attributes.position.clone());
   if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone());
   const color = new Float32Array(n * 3).fill(1);
   const c = src.attributes.color;
-  if (c) {
-    for (let i = 0; i < n; i += 1) {
-      color[i * 3] = c.getX(i);
-      color[i * 3 + 1] = c.getY(i);
-      color[i * 3 + 2] = c.getZ(i);
-    }
+  const [tr, tg, tb] = tint ? [tint.r, tint.g, tint.b] : [1, 1, 1];
+  for (let i = 0; i < n; i += 1) {
+    color[i * 3] = (c ? c.getX(i) : 1) * tr;
+    color[i * 3 + 1] = (c ? c.getY(i) : 1) * tg;
+    color[i * 3 + 2] = (c ? c.getZ(i) : 1) * tb;
   }
   g.setAttribute('color', new THREE.BufferAttribute(color, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
@@ -84,7 +87,8 @@ export function bakeGeometry(src, mat) {
 
 /**
  * Gabung model yang sudah termuat per kelas material.
- * @param {{key:string, root:THREE.Object3D, items:object[]}[]} sources
+ * @param {{key:string, root:THREE.Object3D, items:object[], tint?:string|null}[]} sources `tint` = nama material kelas
+ *   yang diwarnai `it.warna` tiap barang (bagian lain model tetap warna aslinya)
  * @param {Record<string, THREE.Material>} materials bahan sekre (createSekreMaterials)
  * @returns {THREE.Group} satu Mesh per kelas (nama `r29:<kelas>`)
  */
@@ -92,10 +96,12 @@ export function mergeR29(sources, materials) {
   const buckets = new Map(); // nama material → { material, geos }
   const place = new THREE.Matrix4();
   const full = new THREE.Matrix4();
-  for (const { root, items } of sources) {
+  const tc = new THREE.Color();
+  for (const { root, items, tint = null } of sources) {
     root.updateMatrixWorld(true);
     for (const it of items) {
       itemMatrix(it, place);
+      const warna = tint && it.warna ? tc.set(it.warna) : null;
       root.traverse((o) => {
         if (!o.isMesh || Array.isArray(o.material)) return;
         const name = o.material.name;
@@ -104,7 +110,7 @@ export function mergeR29(sources, materials) {
           b = { material: materials[KELAS_BAHAN[name]] ?? o.material, geos: [] };
           buckets.set(name, b);
         }
-        b.geos.push(bakeGeometry(o.geometry, full.multiplyMatrices(place, o.matrixWorld)));
+        b.geos.push(bakeGeometry(o.geometry, full.multiplyMatrices(place, o.matrixWorld), name === tint ? warna : null));
       });
     }
   }
@@ -138,7 +144,7 @@ export async function loadBlenderStatis(specs, materials) {
   const failed = [];
   const bad = new Set();
   results.forEach((r, i) => {
-    if (r.status === 'fulfilled') sources.push({ key: list[i].kunci, root: r.value, items: list[i].items });
+    if (r.status === 'fulfilled') sources.push({ key: list[i].kunci, root: r.value, items: list[i].items, tint: list[i].tint ?? null });
     else {
       failed.push(r.reason);
       bad.add(list[i].kunci);

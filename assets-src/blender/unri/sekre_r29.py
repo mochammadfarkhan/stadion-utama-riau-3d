@@ -665,6 +665,99 @@ def proyektor():
     return "R29_Proyektor"
 
 
+# ---------------------------------------------------------------- S09 lemari arsip besi + S10 map ordner
+
+BESI_LEMARI, BESI_GELAP = "#8c949b", "#4a5056"
+
+
+def _gagang_tuas(name, x, y, z, s=1):
+    """Gagang tuas pintu lemari (krom): pangkal bundar + tuas mendatar ke arah s."""
+    silinder(f"{name}-ros", 0.016, 0.008, (x, y + 0.004, z), "krom", STAINLESS, rot=(PI / 2, 0, 0), seg=16, bev=0.002)
+    kotak(f"{name}-tuas", (0.075, 0.012, 0.016), (x + s * 0.03, y + 0.017, z), "krom", STAINLESS, bev=0.004, seg=2)
+    silinder(f"{name}-kunci", 0.009, 0.006, (x, y + 0.003, z + 0.06), "krom", "#d9b96a", rot=(PI / 2, 0, 0), seg=12)
+    kotak(f"{name}-lubang", (0.002, 0.002, 0.009), (x, y + 0.0065, z + 0.06), "logam", "#1a1a1a", bev=0.0)
+
+
+def s09_lemari_arsip():
+    """
+    Lemari arsip besi 0,9 × 0,45 × 1,8 (ASET.S09), depan +Y. Atas: rak ordner (puncak rak 0,968 & 1,358 = ordnerSlots)
+    di balik dua pintu kaca geser berbingkai aluminium + rel; tengah: dua laci dengan tarikan krom & tempat label; bawah:
+    dua pintu ayun berpanel tekan, kisi ventilasi, gagang tuas + kunci, engsel pen; plint gelap, plakat merek.
+    """
+    W, D, H = 0.9, 0.45, 1.8
+    hw, hd = W / 2, D / 2
+    for s in (-1, 1):
+        kotak_ab(f"sisi-{s}", (s * hw, -hd, 0.06), (s * (hw - 0.012), hd, H - 0.015), "besi", BESI_LEMARI, bev=0.002)
+    kotak_ab("atap", (-hw, -hd, H - 0.015), (hw, hd, H), "besi", BESI_LEMARI, bev=0.003, seg=2)
+    kotak_ab("punggung", (-hw + 0.012, -hd, 0.06), (hw - 0.012, -hd + 0.01, H - 0.015), "besi", BESI_LEMARI, bev=0.0)
+    kotak_ab("plint", (-hw + 0.01, -hd + 0.01, 0.0), (hw - 0.01, hd - 0.03, 0.06), "besi", BESI_GELAP, bev=0.003)
+    kotak_ab("dasar", (-hw + 0.012, -hd + 0.01, 0.06), (hw - 0.012, hd - 0.004, 0.075), "besi", BESI_LEMARI, bev=0.001)
+    for k, top in enumerate((0.968, 1.358)):  # rak plat lipat dengan bibir depan
+        kotak_ab(f"rak-{k}", (-hw + 0.012, -hd + 0.01, top - 0.012), (hw - 0.012, hd - 0.03, top), "besi", BESI_LEMARI, bev=0.0015)
+        kotak_ab(f"rak-bibir-{k}", (-hw + 0.012, hd - 0.034, top - 0.03), (hw - 0.012, hd - 0.03, top), "besi", BESI_LEMARI, bev=0.001)
+    # pintu kaca geser (dua rel)
+    for s, dy in ((-1, 0.0), (1, 0.02)):
+        x = s * 0.2225
+        y = hd - 0.012 - dy
+        for xx in (x - 0.2075, x + 0.2075):
+            kotak(f"bingkai-tegak-{s}-{xx:.3f}", (0.022, 0.016, 0.79), (xx, y, 1.37), "logam", "#c9cdd1", bev=0.002, seg=2)
+        for zz in (0.985, 1.755):
+            kotak(f"bingkai-datar-{s}-{zz}", (0.437, 0.016, 0.022), (x, y, zz), "logam", "#c9cdd1", bev=0.002, seg=2)
+        kotak(f"kaca-{s}", (0.395, 0.004, 0.748), (x, y, 1.37), "kaca", "#dfeef2", bev=0.0)
+        kotak(f"tarikan-geser-{s}", (0.014, 0.008, 0.11), (x - s * 0.18, y + 0.011, 1.37), "plastik", "#26292c", bev=0.003, seg=2)
+    for zz, nm in ((0.97, "bawah"), (1.768, "atas")):
+        kotak(f"rel-{nm}", (W - 0.026, 0.046, 0.01), (0, hd - 0.024, zz), "logam", "#b7bbc0", bev=0.001)
+    # dua laci
+    for s in (-1, 1):
+        x = s * 0.2225
+        kotak(f"laci-{s}", (0.43, 0.016, 0.15), (x, hd - 0.008, 0.87), "besi", "#959da4", bev=0.003, seg=2)
+        kotak(f"laci-tarikan-{s}", (0.12, 0.022, 0.016), (x, hd + 0.011, 0.84), "krom", STAINLESS, bev=0.005, seg=2)
+        kotak(f"laci-label-{s}", (0.07, 0.003, 0.032), (x, hd + 0.0015, 0.9), "krom", STAINLESS, bev=0.001)
+        kotak(f"laci-kartu-{s}", (0.06, 0.002, 0.024), (x, hd + 0.0028, 0.9), "cat", "#f4f1e8", bev=0.0)
+    # dua pintu ayun bawah
+    for s in (-1, 1):
+        x = s * 0.2225
+        p = kotak(f"pintu-{s}", (0.43, 0.016, 0.69), (x, hd - 0.008, 0.435), "besi", BESI_LEMARI, bev=0.003, seg=2)
+        inset_muka(p, (0, 1, 0), 0.045, -0.004)
+        for k in range(7):
+            kotak(f"kisi-{s}-{k}", (0.2, 0.004, 0.007), (x, hd + 0.0005, 0.71 - k * 0.016), "besi", "#2e3338", bev=0.0)
+        for zz in (0.14, 0.73):
+            silinder(f"engsel-{s}-{zz}", 0.006, 0.04, (s * (hw - 0.006), hd + 0.004, zz), "krom", STAINLESS, seg=10)
+    _gagang_tuas("gagang-kanan", 0.035, hd, 0.5, s=1)
+    _gagang_tuas("gagang-kiri", -0.035, hd, 0.5, s=-1)
+    kotak("plakat", (0.085, 0.002, 0.026), (0, hd + 0.001, 1.79 - 0.03), "krom", "#c8a65a", bev=0.0008)
+    occ = [rect_occ("z", 0.0, -2.0, 2.0, -1.0, 2.0), rect_occ("y", -hd - 0.01, -2.0, 2.0, 0.0, 2.5)]
+
+    def noda(co, n, kls):
+        if kls != "besi":
+            return 1.0
+        f = 1.0 - 0.15 * (1.0 - smooth01(0.0, 0.25, co.z))  # debu & goresan kaki
+        d = math.hypot(co.x, (co.z - 0.5) * 0.7)
+        return f * (1.0 - 0.1 * (1.0 - smooth01(0.03, 0.14, d)))  # bekas tangan sekitar gagang
+    selesai(ao=dict(jarak=0.18, kuat=0.6, occ=occ), noda=noda)
+    return "R29_S09_LemariArsip"
+
+
+def s10_map_ordner():
+    """
+    Satu map ordner 0,08 × 0,3 × 0,32 (ASET.S10), punggung menghadap +Y (= −Z three, tepat di z −0,15 seperti kotak
+    lama: label atlas boards.js tetap pas). Sampul & punggung kelas plastik PUTIH → diwarnai runtime per barang
+    (BLENDER_ASET.ordner.tint); kertas, lubang jari bercincin krom, pelindung tepi bawah tidak diwarnai.
+    """
+    T = 0.0025
+    kotak_ab("punggung", (-0.04, 0.15 - T, 0.0), (0.04, 0.15, 0.32), "plastik", "#ffffff", bev=0.0012)
+    for s in (-1, 1):
+        kotak_ab(f"sampul-{s}", (s * 0.04, -0.15, 0.0), (s * (0.04 - T), 0.15, 0.32), "plastik", "#ffffff", bev=0.001)
+    kotak_ab("kertas", (-0.034, -0.143, 0.008), (0.034, 0.146, 0.304), "cat", "#efebe0", bev=0.001)
+    for k in range(5):  # garis tumpukan kertas di tepi atas
+        kotak_ab(f"kertas-garis-{k}", (-0.034 + k * 0.014, -0.143, 0.3045), (-0.033 + k * 0.014, 0.146, 0.305), "cat", "#cfcabd", bev=0.0)
+    cincin("lubang-cincin", 0.0145, 0.0022, (0, 0.1502, 0.07), "krom", STAINLESS, rot=(PI / 2, 0, 0), seg=14, sseg=4)
+    silinder("lubang-gelap", 0.0135, 0.001, (0, 0.1503, 0.07), "cat", "#141414", rot=(PI / 2, 0, 0), seg=14)
+    kotak_ab("pelindung-bawah", (-0.041, -0.15, 0.0), (0.041, 0.151, 0.005), "krom", "#9ea4aa", bev=0.0)
+    selesai(ao=dict(jarak=0.03, kuat=0.4))
+    return "R29_S10_MapOrdner"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -673,6 +766,8 @@ BUILDERS = {
     "s29-jendela-nako": s29_jendela_nako,
     "sekre-sofa-kulit": sofa_kulit,
     "sekre-proyektor": proyektor,
+    "s09-lemari-arsip": s09_lemari_arsip,
+    "s10-map-ordner": s10_map_ordner,
 }
 
 
