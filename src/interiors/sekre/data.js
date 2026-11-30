@@ -292,6 +292,10 @@ export const BLENDER_ASET = freeze({
   karpet: r29('karpet', 's22-matras-busa', ASET.S22.items.map((it) => atRaw(it.x, it.y, it.z, PI))),
   umbaiPermadani: r29('umbaiPermadani', 'sekre-umbai-permadani', [EKSTRA.permadani]), // tambahan: motif kanvas tetap
   bantal: r29('bantal', 's23-bantal-duduk', ASET.S23.items, { tint: 'r29:kain' }),
+  /** Barang dinding: titik asal model = tengah papan (titik item); kunci = tanda userData.r29 di boards.js. */
+  whiteboard: r29('whiteboard', 's03-whiteboard', ASET.S03.items),
+  piagam: r29('piagam', 's06-piagam-bingkai', ASET.S06.items),
+  benderaStand: r29('benderaStand', 's08-bendera-meja', ASET.S08.items),
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */

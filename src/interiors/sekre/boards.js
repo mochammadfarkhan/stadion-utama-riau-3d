@@ -16,6 +16,7 @@ import {
   makeCanvas, canvasTexture, fitFont, wrapLines, roundRect, tape, paperNoise, silhouette, atlasPlane, tint,
   FONT, HAND, ATLAS_SIZE,
 } from './canvas.js';
+import { r29Aktif } from './perabot/blenderAset.js';
 
 /** Persegi atlas [x, y, w, h] piksel (origin kiri-atas). */
 export const ATLAS = Object.freeze({
@@ -656,10 +657,25 @@ function wallPlane(geo, mat, it, offset = 0) {
 }
 
 /**
+ * Tandai mesh prosedural yang punya pengganti model Blender R29 (BLENDER_ASET.kunci): tidak digabung statis
+ * (userData.dynamic) agar furniture.loadModels bisa menyembunyikannya setelah GLB termuat. Tanpa R29 (?sekrelama) = biasa.
+ */
+const R29 = r29Aktif();
+function tandaR29(obj, kunci) {
+  if (!R29) return obj;
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.userData.dynamic = true;
+    o.userData.r29 = kunci;
+  });
+  return obj;
+}
+
+/**
  * Bingkai persegi (4 batang) di bidang XY lokal, menghadap `hadap`. Batang = Mesh terpisah dengan material
  * bersama; semuanya tergabung per material oleh mergeStatic (index.js), jadi tidak menambah draw call.
  */
-function frameMesh(w, h, depth, bar, color, mat, it) {
+function frameMesh(w, h, depth, bar, color, mat, it, kunciR29 = null) {
   const g = new THREE.Group();
   for (const [bw, bh, x, y] of [[w, bar, 0, h / 2 - bar / 2], [w, bar, 0, -h / 2 + bar / 2], [bar, h, -w / 2 + bar / 2, 0], [bar, h, w / 2 - bar / 2, 0]]) {
     const m = new THREE.Mesh(tint(new THREE.BoxGeometry(bw, bh, depth).translate(x, y, 0), color), mat);
@@ -667,6 +683,7 @@ function frameMesh(w, h, depth, bar, color, mat, it) {
     m.receiveShadow = true;
     g.add(m);
   }
+  if (kunciR29) tandaR29(g, kunciR29);
   g.position.set(it.x, it.y, it.z);
   g.rotation.y = it.hadap;
   return g;
@@ -703,7 +720,7 @@ export function buildBoards({ renderer = null, materials }) {
   group.add(frameMesh(1.54, 1.04, 0.035, 0.03, '#8d6e63', materials.prop, S02));
   group.add(wallPlane(new THREE.PlaneGeometry(1.5, 1.0), prokerMat, S02, 0.016));
   const S03 = ASET.S03.items[0];
-  group.add(frameMesh(1.24, 0.94, 0.05, 0.025, '#c9ccd0', materials.metal, S03));
+  group.add(frameMesh(1.24, 0.94, 0.05, 0.025, '#c9ccd0', materials.metal, S03, 'whiteboard'));
   group.add(wallPlane(new THREE.PlaneGeometry(1.2, 0.9), wbMat, S03, 0.02));
   const tray = new THREE.Group(); // baki spidol + 2 spidol + penghapus
   tray.position.set(S03.x, S03.y - 0.47, S03.z);
@@ -714,13 +731,13 @@ export function buildBoards({ renderer = null, materials }) {
     tint(new THREE.CylinderGeometry(0.009, 0.009, 0.13, 8).rotateZ(Math.PI / 2).translate(-0.04, 0.017, 0.05), '#c62828'),
     tint(new THREE.BoxGeometry(0.13, 0.03, 0.05).translate(0.25, 0.022, 0.045), '#37474f'),
   ]) tray.add(new THREE.Mesh(g, materials.prop));
-  group.add(tray);
+  group.add(tandaR29(tray, 'whiteboard'));
 
   const atlasMesh = (w, h, rect, it, offset = 0) => group.add(wallPlane(atlasPlane(w, h, rect), atlasMat, it, offset));
   atlasMesh(0.4, 0.6, ATLAS.kalender, ASET.S04.items[0]);
   atlasMesh(0.3, 0.42, ATLAS.piket, ASET.S05.items[0]);
   ASET.S06.items.forEach((it, i) => {
-    group.add(frameMesh(0.4, 0.3, 0.02, 0.025, '#4e342e', materials.prop, it));
+    group.add(frameMesh(0.4, 0.3, 0.02, 0.025, '#4e342e', materials.prop, it, 'piagam'));
     atlasMesh(0.35, 0.26, ATLAS.piagam[i], it, 0.011);
   });
   ASET.S26.items.forEach((it) => atlasMesh(0.42, 0.6, ATLAS.poster[it.poster], it));
@@ -753,7 +770,14 @@ export function buildBoards({ renderer = null, materials }) {
   stand.position.set(S08.x, S08.y, S08.z);
   stand.rotation.y = S08.hadap + Math.PI;
   [ATLAS.benderaOrganisasi, ATLAS.benderaUnri, ATLAS.benderaMerahPutih].forEach((rect, i) => {
-    const flag = new THREE.Mesh(atlasPlane(0.18, 0.12, rect), atlasMat);
+    const kain = atlasPlane(0.18, 0.12, rect, ATLAS_SIZE, 10); // kain melengkung: gelombang membesar menjauhi tiang (x lokal +0,09)
+    const pos = kain.attributes.position;
+    for (let k = 0; k < pos.count; k += 1) {
+      const t = Math.max(0, (0.09 - pos.getX(k)) / 0.18); // ≥ 0: pangkat pecahan dari negatif = NaN
+      pos.setZ(k, 0.014 * Math.sin(t * 5.2 + i) * t ** 0.8);
+    }
+    kain.computeVertexNormals();
+    const flag = new THREE.Mesh(kain, atlasMat);
     flag.position.set(-0.1 + i * 0.1 + 0.09, 0.52, 0);
     flag.rotation.y = Math.PI;
     stand.add(flag);

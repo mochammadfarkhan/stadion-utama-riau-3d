@@ -111,10 +111,10 @@ export function diamond(c, x, y, rx, ry) {
 
 /**
  * PlaneGeometry width × height (normal +Z) dengan UV menunjuk persegi [px, py, pw, ph] (piksel, origin kiri-atas)
- * pada atlas berukuran `size` (CanvasTexture flipY default: v = 1 di baris atas).
+ * pada atlas berukuran `size` (CanvasTexture flipY default: v = 1 di baris atas). `segX` = ruas mendatar (kain melengkung).
  */
-export function atlasPlane(width, height, [px, py, pw, ph], size = ATLAS_SIZE) {
-  const g = new THREE.PlaneGeometry(width, height);
+export function atlasPlane(width, height, [px, py, pw, ph], size = ATLAS_SIZE, segX = 1) {
+  const g = new THREE.PlaneGeometry(width, height, segX, 1);
   const uv = g.attributes.uv;
   const u0 = px / size;
   const u1 = (px + pw) / size;

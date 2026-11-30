@@ -163,7 +163,7 @@ export function buildFurniture({ materials, hq = false }) {
   proc('buku', placed(buildMejaDetail(m), EKSTRA.mejaDetail));
   proc('lemari', placed(buildLemari(m), ASET.S09.items[0]));
   proc('ordner', buildOrdner(m));
-  staticGroup.add(placed(buildBenderaStand(m), ASET.S08.items[0]));
+  proc('benderaStand', placed(buildBenderaStand(m), ASET.S08.items[0]));
   ASET.S11.items.forEach((it) => proc('kardus', placed(buildKardus(m), it)));
   ASET.S12.items.forEach((it) => {
     const s = placed(buildSpanduk(m), it);
@@ -275,6 +275,9 @@ export function buildFurniture({ materials, hq = false }) {
         dynamicGroup.add(group);
         group.updateMatrixWorld(true);
         for (const key of kunci) for (const o of hqProc.get(key) ?? []) o.visible = false;
+        (dynamicGroup.parent ?? dynamicGroup).traverse((o) => { // bingkai/baki papan (boards.js tandaR29)
+          if (o.userData.r29 && kunci.includes(o.userData.r29)) o.visible = false;
+        });
         if (failed.length) throw failed[0];
       }));
     }

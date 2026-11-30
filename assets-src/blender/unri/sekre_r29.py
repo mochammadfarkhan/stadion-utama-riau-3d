@@ -976,6 +976,82 @@ def s19_gitar():
     return "R29_S19_Gitar"
 
 
+# ---------------------------------------------------------------- S03 whiteboard, S06 piagam berbingkai, S08 bendera meja
+# Barang dinding: origin = TENGAH papan (= titik item data.js, sama dengan frameMesh/wallPlane boards.js), +Y = ke ruang.
+
+def _spidol(name, x, warna_tutup, z, y):
+    silinder(f"{name}-badan", 0.0085, 0.1, (x, y, z), "plastik", "#f1f1ee", rot=(0, PI / 2, 0), seg=10, bev=0.002)
+    silinder(f"{name}-tutup", 0.0095, 0.035, (x - 0.065, y, z), "plastik", warna_tutup, rot=(0, PI / 2, 0), seg=10, bev=0.002)
+    kotak(f"{name}-klip", (0.028, 0.003, 0.004), (x - 0.065, y, z + 0.0105), "plastik", warna_tutup, bev=0.0008)
+    silinder(f"{name}-ekor", 0.006, 0.008, (x + 0.054, y, z), "plastik", warna_tutup, rot=(0, PI / 2, 0), seg=8)
+
+
+def s03_whiteboard():
+    """Bingkai aluminium berprofil membulat (luar 1,24 × 0,94, menutup tepi papan kanvas 2 mm), 4 tutup sudut plastik,
+    baki spidol profil L + tutup ujung, 2 spidol (badan, tutup, klip), penghapus (laken + gagang), 2 magnet bulat."""
+    W, H, B = 1.24, 0.94, 0.022
+    ya, yb = -0.025, 0.027
+    for nm, (a, b) in (("atas", ((-W / 2, ya, H / 2 - B), (W / 2, yb, H / 2))), ("bawah", ((-W / 2, ya, -H / 2), (W / 2, yb, -H / 2 + B))),
+                       ("kiri", ((-W / 2, ya, -H / 2 + B), (-W / 2 + B, yb, H / 2 - B))), ("kanan", ((W / 2 - B, ya, -H / 2 + B), (W / 2, yb, H / 2 - B)))):
+        kotak_ab(f"bingkai-{nm}", a, b, "logam", "#c9ccd0", bev=0.004, seg=2)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            kotak(f"tutup-sudut-{sx}-{sz}", (0.04, 0.058, 0.04), (sx * (W / 2 - 0.012), 0.001, sz * (H / 2 - 0.012)), "plastik", "#4a4f55",
+                  bev=0.01, seg=2)
+    zt = -H / 2 - 0.006
+    kotak("baki-alas", (1.0, 0.075, 0.006), (0, 0.0125, zt), "logam", "#c3c6ca", bev=0.0015)
+    kotak("baki-bibir", (1.0, 0.004, 0.02), (0, 0.048, zt + 0.007), "logam", "#c3c6ca", bev=0.0012)
+    for s in (-1, 1):
+        kotak(f"baki-ujung-{s}", (0.012, 0.08, 0.024), (s * 0.506, 0.012, zt + 0.006), "plastik", "#4a4f55", bev=0.003, seg=2)
+    _spidol("spidol-biru", -0.2, "#1d4fbf", zt + 0.012, 0.03)
+    _spidol("spidol-merah", -0.03, "#c62828", zt + 0.012, 0.022)
+    kotak("penghapus-laken", (0.13, 0.05, 0.01), (0.26, 0.022, zt + 0.008), "kain", "#3a3d42", bev=0.002)
+    kotak("penghapus-gagang", (0.13, 0.05, 0.022), (0.26, 0.022, zt + 0.024), "plastik", "#2f5fa8", bev=0.006, seg=2)
+    for x, c in ((-0.52, "#e53935"), (0.5, "#fbc02d")):
+        silinder(f"magnet-{x}", 0.015, 0.008, (x, 0.024, 0.37), "plastik", c, rot=(PI / 2, 0, 0), seg=14, bev=0.002)
+    selesai(ao=dict(jarak=0.05, kuat=0.5, occ=[rect_occ("y", -0.025, -1.0, 1.0, -0.8, 0.8)]))
+    return "R29_S03_Whiteboard"
+
+
+def s06_piagam_bingkai():
+    """Bingkai piagam kayu 0,41 × 0,31 berprofil bertingkat (dasar + manik depan), fillet emas di tepi dalam, kaca di
+    depan cetakan atlas (cetakan tetap dari boards.js di offset 0,011)."""
+    W, H, B = 0.41, 0.31, 0.03
+    for nm, (a, b) in (("atas", ((-W / 2, -0.01, H / 2 - B), (W / 2, 0.009, H / 2))), ("bawah", ((-W / 2, -0.01, -H / 2), (W / 2, 0.009, -H / 2 + B))),
+                       ("kiri", ((-W / 2, -0.01, -H / 2 + B), (-W / 2 + B, 0.009, H / 2 - B))), ("kanan", ((W / 2 - B, -0.01, -H / 2 + B), (W / 2, 0.009, H / 2 - B)))):
+        kotak_ab(f"rangka-{nm}", a, b, "kayu", "#3a2620", bev=0.002, seg=2)
+    for nm, (a, b) in (("atas", ((-W / 2, 0.009, H / 2 - 0.014), (W / 2, 0.017, H / 2))), ("bawah", ((-W / 2, 0.009, -H / 2), (W / 2, 0.017, -H / 2 + 0.014))),
+                       ("kiri", ((-W / 2, 0.009, -H / 2 + 0.014), (-W / 2 + 0.014, 0.017, H / 2 - 0.014))),
+                       ("kanan", ((W / 2 - 0.014, 0.009, -H / 2 + 0.014), (W / 2, 0.017, H / 2 - 0.014)))):
+        kotak_ab(f"manik-{nm}", a, b, "kayu", "#7a5444", bev=0.0035, seg=2)
+    wi, hi = W - 2 * B, H - 2 * B
+    f = 0.008  # fillet emas tepi dalam, menutup tepi cetakan 5 mm
+    for nm, (a, b) in (("atas", ((-wi / 2 - 0.002, 0.009, hi / 2 - f + 0.003), (wi / 2 + 0.002, 0.0145, hi / 2 + 0.002))),
+                       ("bawah", ((-wi / 2 - 0.002, 0.009, -hi / 2 - 0.002), (wi / 2 + 0.002, 0.0145, -hi / 2 + f - 0.003))),
+                       ("kiri", ((-wi / 2 - 0.002, 0.009, -hi / 2), (-wi / 2 + f - 0.003, 0.0145, hi / 2))),
+                       ("kanan", ((wi / 2 - f + 0.003, 0.009, -hi / 2), (wi / 2 + 0.002, 0.0145, hi / 2)))):
+        kotak_ab(f"fillet-{nm}", a, b, "krom", "#d4b25e", bev=0.0012, seg=2)
+    kotak("kaca", (wi + 0.006, 0.0015, hi + 0.006), (0, 0.0128, 0), "kaca", "#eef6f8", bev=0.0)
+    selesai(ao=dict(jarak=0.03, kuat=0.5, occ=[rect_occ("y", -0.0105, -0.4, 0.4, -0.3, 0.3)]))
+    return "R29_S06_PiagamBingkai"
+
+
+def s08_bendera_meja():
+    """Dudukan bendera meja 3 tiang (kain = atlas boards.js): alas kayu dua susun bervelk, soket, tiang krom, cincin
+    pengait kain, kepala bola + ujung tombak."""
+    kotak("alas-bawah", (0.3, 0.12, 0.02), (0, 0, 0.01), "kayu", "#3e2723", bev=0.004, seg=2)
+    kotak("alas-atas", (0.26, 0.08, 0.016), (0, 0, 0.028), "kayu", "#4a2f27", bev=0.004, seg=2)
+    for i, x in enumerate((-0.1, 0.0, 0.1)):
+        silinder(f"soket-{i}", 0.008, 0.016, (x, 0, 0.044), "krom", "#d6d6d0", seg=12, bev=0.002)
+        silinder(f"tiang-{i}", 0.0035, 0.535, (x, 0, 0.3195), "krom", "#d6d6d0", seg=8)
+        for z in (0.47, 0.565):
+            cincin(f"pengait-{i}-{z}", 0.005, 0.0012, (x, 0, z), "krom", "#d6d6d0", seg=8, sseg=4)
+        bola(f"kepala-{i}", 0.0085, (x, 0, 0.588), "krom", "#d9b96a", seg=10, ring=6)
+        silinder(f"tombak-{i}", 0.004, 0.012, (x, 0, 0.6 - 0.006), "krom", "#d9b96a", seg=8, r2=0.0)
+    selesai(ao=dict(jarak=0.04, kuat=0.45, occ=[rect_occ("z", 0.0, -0.4, 0.4, -0.3, 0.3)]))
+    return "R29_S08_BenderaMeja"
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -990,6 +1066,9 @@ BUILDERS = {
     "sekre-umbai-permadani": umbai_permadani,
     "s23-bantal-duduk": s23_bantal_duduk,
     "s19-gitar-akustik": s19_gitar,  # menimpa GLB lama sekre_assets.py (dipakai GLB_ASET.S19, ikut ke tangan NPC)
+    "s03-whiteboard": s03_whiteboard,
+    "s06-piagam-bingkai": s06_piagam_bingkai,
+    "s08-bendera-meja": s08_bendera_meja,
 }
 
 
