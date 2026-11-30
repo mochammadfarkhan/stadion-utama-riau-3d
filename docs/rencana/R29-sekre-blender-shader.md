@@ -99,3 +99,27 @@ Tujuan: sekre tampak hangat, hidup, dan konsisten dengan target seni "low poly j
 - Jalur B menyentuh: `lighting.js`, `room.js`, `src/core/postprocessing/*`, `config/quality.js`, material di `furniture.js`.
 - Titik temu: nama material GLB (Jalur B menyetel parameter material lewat nama, jadi Jalur A **tidak boleh** mengganti nama material yang sudah ada tanpa mencatatnya di `BACA-SAYA` kartu) dan vertex color AO (bila Jalur A mem-bake AO, Jalur B tidak menumpuk AO ruang-layar di barang itu).
 - Hindari konflik: `furniture.js` hanya diedit Jalur A untuk daftar barang dan Jalur B untuk material; commit kecil, `git pull --ff-only` sebelum tiap commit.
+
+## 5. BACA-SAYA Jalur A (status 2026-11-30)
+
+**Selesai A1–A9** (commit `feat(sekre): … (R29 A1)` … `(R29 A9)`), semua preset. Skrip: `assets-src/blender/unri/sekre_r29.py`
+(`build()` = semua, `build('stem', png=True)` = satu + pratinjau Workbench). GLB di `public/models/unri/`, `.blend` di sebelah skrip.
+
+- **Cara pasang:** `BLENDER_ASET` di `data.js` (`kunci`, `glb`, `items`, opsional `tint`) → `perabot/blenderAset.js` memuat lalu
+  **menggabung per kelas material** (1 draw call per kelas untuk seluruh R29). `kunci` = kunci `proc()` di `furniture.js`, tanda
+  `userData.r29` di `boards.js` (bingkai whiteboard/piagam), atau id `GLB_ASET` (S07/S20: GLB lama tidak dimuat). `?sekrelama` di URL
+  = perabot lama (bidikan A/B pada pohon kerja yang sama).
+- **Material (titik temu Jalur B):** kelas `r29:cat`, `r29:cat-kilap`, `r29:logam`, `r29:krom`, `r29:karet` memakai material GLB;
+  `r29:kain`→`m.kain`, `r29:kulit`→`m.kulit`, `r29:kayu`→`m.kayuHalus`, `r29:plastik`→`m.plastik`, `r29:besi`→`m.catBesi`,
+  `r29:kaca`→`m.glass`, `r29:tl`→`m.tl` (`KELAS_BAHAN`). Menyetel bahan sekre itu otomatis ikut ke model R29.
+- **Ganti nama material (dicatat):** GLB `s19-gitar-akustik` (path sama, ikut ke tangan NPC): `unri:gitar-kayu/leher/hitam` +
+  `unri:senar` → `r29:cat-kilap/kayu/plastik/logam`. GLB lama S07/S20 (`unri:emas`, `unri:alas-kayu`, `unri:marmer`,
+  `unri:tas-kain`, `unri:tas-aksen`) tidak dimuat lagi kecuali `?sekrelama`. Nama runtime `unri:kipas-*` dan `unri:layar-emisif` tidak disentuh.
+- **AO sudah dipanggang** ke warna verteks semua model R29 (sinar BVH + bidang lantai/dinding): AO layar tidak wajib di barang ini.
+- **Ukur (Rendah, pose sama, `?sekrelama` vs baru):** pose ruang penuh 79 → 69 draw call (kontainer S07/S20 hilang), dekat 1 barang
+  +3…+6; segitiga ruang penuh ±48 rb → ±106 rb (gabungan R29 tidak ter-cull). Bidikan: `renders/r29a/<langkah>/{lama,baru}-*.jpg`.
+- **Perbaikan data ikut langkah:** armatur S24 kini di titik lampu `TL_POS` (dulu lewat `kx`: lampu ruang belakang tergeser ke
+  dinding x −3); bola futsal dipindah ke depan sofa (dulu `kx(−1,7)` = di dalam sofa, tak terlihat); matras = puzzle busa alfabet
+  sesuai foto (bukan ambal marun).
+- **Belum:** fasad/selasar (ada di `room.js`, wilayah Jalur B); kipas dinding (tidak ada di foto/data); S01/S02 bingkai papan,
+  S11 kardus, S15 printer, meja/robot/kursi ruang belakang masih prosedural/lama.
