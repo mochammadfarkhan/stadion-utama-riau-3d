@@ -23,6 +23,8 @@ import { PLAYER_MODES, FOOT, TRACTOR } from '../config/kebun.js';
 import { BIKE_GEO, createBicycleMesh } from './Bicycle.mesh.js';
 import { createBell } from './Bicycle.bell.js';
 import { clamp } from './util.js';
+import { getMixamoFactory } from './Mixamo.js';
+import { createMixamoRider } from './Mixamo.rider.js';
 
 const STEER_VISUAL_RAD = BIKE.steerMax ?? 0.6; // batas visual sudut setang (rad)
 const RIDER_SEAT_LIFT = 0.03;    // pinggul sedikit di atas sadel
@@ -202,7 +204,7 @@ export class Bicycle {
 
   /** Pasang Humanoid di sadel (pinggul tepat di atas sadel). */
   #mountRider(riderOpts) {
-    const rider = createHumanoid({
+    const rider = createMixamoRider(getMixamoFactory()) ?? createHumanoid({
       skin: 0xc68642, shirt: 0x1abc9c, pants: 0x2b2b44, hair: 0x1a1210,
       height: 1.7, hat: 0xffffff, ...riderOpts,
     });
@@ -329,25 +331,35 @@ export class Bicycle {
     p.wheelR.rotation.x = s.wheelSpin ?? 0;
     p.crankL.rotation.x = s.pedalAngle ?? 0;
     p.crankR.rotation.x = (s.pedalAngle ?? 0) + Math.PI;
-    animateCycling(this.#rider, s.pedalAngle ?? 0, this.#riderGeo);
+    this.#cycle(s.pedalAngle ?? 0);
+  }
+
+  /** Pose bersepeda/duduk di sadel (pengendara Humanoid atau Mixamo). */
+  #cycle(pedal) {
+    if (this.#rider.mixamo) this.#rider.cycle(pedal, this.#riderGeo);
+    else animateCycling(this.#rider, pedal, this.#riderGeo);
   }
 
   /** Pose jalan/diam atau duduk di traktor + putaran roda traktor. */
   #applyOtherMode(s) {
     if (this.#mode === 'traktor') {
       this.#tractor?.spin(s.wheelSpin ?? 0);
-      animateCycling(this.#rider, 0, this.#riderGeo);
+      this.#cycle(0);
       return;
     }
     const use = this.#use;
-    if (use) animateUseItem(this.#rider, use.t / use.dur, use.style);
-    else if (Math.abs(s.v ?? 0) < 0.15) animateIdle(this.#rider, this.#idleT);
-    else animateWalk(this.#rider, this.#walkPhase);
+    const r = this.#rider;
+    if (use) (r.mixamo ? r.use(use.t / use.dur, use.style) : animateUseItem(r, use.t / use.dur, use.style));
+    else if (Math.abs(s.v ?? 0) < 0.15) (r.mixamo ? r.idle(this.#idleT) : animateIdle(r, this.#idleT));
+    else (r.mixamo ? r.walk(this.#walkPhase) : animateWalk(r, this.#walkPhase));
     const held = this.#held;
     if (!held) return;
     if (held.shoulder && !use) { // dipanggul: lengan kanan ditekuk ke pundak, menimpa ayunan lengan jalan/diam
-      this.#rider.parts.shoulderR.rotation.set(-0.25, 0, -0.12);
-      this.#rider.parts.elbowR.rotation.x = -1.9;
+      if (r.mixamo) r.carry();
+      else {
+        this.#rider.parts.shoulderR.rotation.set(-0.25, 0, -0.12);
+        this.#rider.parts.elbowR.rotation.x = -1.9;
+      }
     }
     const ph = use ? use.t / use.dur : 0;
     const k = !use ? 0 : ph < 0.15 ? ph / 0.15 : ph > 0.85 ? (1 - ph) / 0.15 : 1; // bawa → posisi kerja → bawa

@@ -188,9 +188,9 @@ export function createMixamoFactory({ manifest, karakter, anim }) {
     /**
      * @param {string} id
      * @param {{hijab?: number|null, tint?: number|null}} [opts] hijab = warna (hex) → varian berhijab bila ada;
-     *   tint = pengali kecerahan badan (0–1) untuk variasi antar NPC.
+     *   tint = pengali kecerahan badan (0–1) untuk variasi antar NPC; tintColor = warna hex pengali (kaos berwarna).
      */
-    create(id, { hijab = null, tint = null } = {}) {
+    create(id, { hijab = null, tint = null, tintColor = null } = {}) {
       const info = manifest.karakter[id];
       const wantHijab = hijab != null && this.hasHijab(id);
       const src = karakter[wantHijab ? `${id}-hijab` : id];
@@ -206,9 +206,9 @@ export function createMixamoFactory({ manifest, karakter, anim }) {
         const own = Array.isArray(o.material) ? o.material[0] : o.material;
         if (isHijab) {
           o.material = lambertFrom(own, hijab); // satu bahan per aktor: warna hijab beda tiap NPC
-        } else if (tint != null) {
-          o.material = lambertFrom(own);
-          o.material.color.multiplyScalar(tint);
+        } else if (tint != null || tintColor != null) {
+          o.material = lambertFrom(own, tintColor);
+          if (tint != null) o.material.color.multiplyScalar(tint);
         } else {
           o.material = material(own, 'badan'); // dibagi semua aktor karakter yang sama
         }

@@ -49,6 +49,7 @@ import { createCityPreview } from './app/cityPreview.js';
 import { mountDistrict } from './app/districtMount.js';
 import { unriDistrict } from './districts/unri/index.js';
 import { createStudentKit } from './entities/Student.js';
+import { createMixamoKit } from './entities/Mixamo.kit.js';
 import { loadOrangAssets, createOrangFactory, createOrangKit, setOrangFactory } from './entities/Orang.js';
 import { loadMixamoAssets, createMixamoFactory, setMixamoFactory } from './entities/Mixamo.js';
 import { UNRI_VENDORS } from './story/chapters.unri.js';
@@ -223,7 +224,8 @@ async function main() {
   const orangFactory = orangLoaded && store.get('graphics.orangPack') !== false ? createOrangFactory(orangLoaded) : null;
   setOrangFactory(orangFactory);
   const mixamoLoaded = await mixamoAssets;
-  setMixamoFactory(mixamoLoaded ? createMixamoFactory(mixamoLoaded) : null);
+  const mixamoFactory = mixamoLoaded ? createMixamoFactory(mixamoLoaded) : null;
+  setMixamoFactory(mixamoFactory);
   const wallet = createWallet();
   // Jangkar region: entitas & objek cerita region-lokal ditempel di bawah grup ber-placement.
   const anchor = applyPlacement(new THREE.Group(), frame.placement);
@@ -266,10 +268,15 @@ async function main() {
   if (city) minimap.setTileLayer(city.minimap);
   // Region hero kampus punya isi sendiri (mis. motor rapat di teras sekre M4): distrik tidak menaruh instans di dalam mask-nya.
   const districtServices = Object.freeze({
-    npc: createOrangKit({
-      factory: orangFactory,
-      fallback: createStudentKit(),
-      enabled: () => store.get('graphics.orangPack') !== false,
+    // mahasiswa/satpam: karakter Mixamo (default) → pack Orang → humanoid prosedural
+    npc: createMixamoKit({
+      factory: mixamoFactory,
+      fallback: createOrangKit({
+        factory: orangFactory,
+        fallback: createStudentKit(),
+        enabled: () => store.get('graphics.orangPack') !== false,
+      }),
+      enabled: () => store.get('graphics.mixamo') !== false,
     }),
     camera: lodView,
     hour: () => time.hour,

@@ -4,6 +4,8 @@ import {
   MIXAMO_ROLES, POSE_ROLES, animHipsHeight, boneKey, createMixamoFactory, loadMixamoAssets, pickMixamoId, resolvePoseRole,
   retargetClip, splitTrack,
 } from '../src/entities/Mixamo.js';
+import { createMixamoRider } from '../src/entities/Mixamo.rider.js';
+import { createMixamoKit } from '../src/entities/Mixamo.kit.js';
 import { POSE_IDS } from '../src/entities/Humanoid.poses.js';
 
 const PARENT = {
@@ -260,5 +262,63 @@ describe('loadMixamoAssets', () => {
     await expect(loadMixamoAssets(async (p) => { if (p.includes('james')) throw new Error('404'); return {}; }, '/')).resolves.toBeNull();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('Mixamo: pengendara (Bicycle) dan kit NPC kampus', () => {
+  const rigFactory = () => createMixamoFactory(assets());
+
+  it('cycle: telapak kaki mencapai pedal (IK), tulang tak hilang, jangkar tangan kanan ada', () => {
+    const f = rigFactory();
+    const r = createMixamoRider(f, 'james');
+    expect(r.mixamo).toBe(true);
+    expect(r.parts.body.userData.baseY).toBeGreaterThan(0.5);
+    expect(r.parts.handR).toBeTruthy();
+    const geo = { crankR: 0.17, bbY: -0.58, bbZ: 0.28 };
+    r.cycle(0, geo);
+    r.group.updateMatrixWorld(true);
+    const at = (k) => r.actor.root.worldToLocal(r.actor.bones.get(k).getWorldPosition(new THREE.Vector3()));
+    const hips = at('Hips');
+    // pedal kiri di bawah (sudut 0): y = bbY − crankR − 0,08 (SEAT_EXTRA), z = bbZ
+    expect(at('LeftFoot').y - hips.y).toBeCloseTo(-0.58 - 0.08 - 0.17, 1);
+    expect(at('LeftFoot').z - hips.z).toBeCloseTo(0.28, 1);
+    expect(at('RightFoot').y - hips.y).toBeCloseTo(-0.58 - 0.08 + 0.17, 1); // pedal kanan di atas
+    expect(Number.isFinite(at('RightHand').x)).toBe(true);
+    r.cycle(Math.PI, geo); // sudut berikutnya tetap stabil (tanpa NaN)
+    expect(Number.isFinite(at('LeftFoot').y)).toBe(true);
+  });
+
+  it('use/carry/walk/idle tidak melempar; panjang tulang tetap (hanya rotasi)', () => {
+    const r = createMixamoRider(rigFactory(), 'james');
+    const len = () => r.actor.bones.get('RightLeg').position.length();
+    const l0 = len();
+    for (const style of ['cangkul', 'gembor', 'raih']) r.use(0.5, style);
+    r.carry();
+    r.walk(0.4);
+    r.idle(1.2);
+    expect(len()).toBeCloseTo(l0, 6);
+    expect(createMixamoRider(null)).toBeNull();
+  });
+
+  it('kit: pelajar/satpam Mixamo bernama mixamo:, jalan/diam/duduk memainkan klip; non-Mixamo diteruskan ke fallback', () => {
+    const fb = {
+      createStudent: vi.fn(() => ({ fallback: true, group: new THREE.Group() })), createGuard: vi.fn(() => ({ fallback: true })),
+      createLod: () => ({ addFrom: vi.fn(), update: vi.fn() }), walk: vi.fn(), idle: vi.fn(), pose: vi.fn(), dispose: vi.fn(),
+    };
+    const kit = createMixamoKit({ factory: rigFactory(), fallback: fb });
+    const h = kit.createStudent(7);
+    expect(h.mixamo).toBe(true);
+    expect(h.group.children[0].name.startsWith('mixamo:')).toBe(true);
+    kit.walk(h, 1);
+    expect(h.current?.getClip().name).toBe('walk');
+    kit.pose(h, 'sitChairTyping', 1); // klip typing tak ada di aset tiruan → sitChair
+    expect(h.current?.getClip().name).toBe('sitChair');
+    expect(kit.canSit(h)).toBe(true);
+    const old = { fallback: true };
+    kit.walk(old, 1);
+    expect(fb.walk).toHaveBeenCalledWith(old, 1);
+    kit.dispose(h);
+    expect(createMixamoKit({ factory: null, fallback: fb }).createStudent(1).fallback).toBe(true);
+    expect(createMixamoKit({ factory: rigFactory(), fallback: fb, enabled: () => false }).createGuard(1).fallback).toBe(true);
   });
 });
