@@ -182,8 +182,6 @@ export function createMixamoFactory({ manifest, karakter, anim }) {
     /** Id karakter (urut abjad), disaring menurut jenis kelamin 'p'|'w' bila diberikan. */
     ids: (g = null) => ids.filter((id) => !g || manifest.karakter[id].g === g),
     has: (id) => ids.includes(id),
-    /** Karakter wanita yang sudah berhijab dari sananya (tanpa varian hijab; warna tidak diganti). */
-    hijabBawaan: (id) => manifest.karakter[id]?.bawaan === true,
     hasHijab: (id) => Boolean(manifest.karakter[id]?.hijab && karakter[`${id}-hijab`]),
     clips: rawClips,
     hasRole: (role) => rawClips.has(role),

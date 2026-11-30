@@ -64,11 +64,11 @@ async function stage({ hour, view }) {
   };
   const yaw = view === 'tiga-perempat' ? 0.6 : 0;
   add({ preset: 'tactical_blonde' }, -0.85, 0, yaw);
-  add({ preset: 'cardigan_hijab' }, 0, 0, yaw);
-  add({ preset: 'tactical_hijab' }, 0.85, 0, yaw);
-  add({ preset: 'cardigan_hijab' }, -1.0, -2.2, 0.3, 'walk');
+  add({ preset: 'tactical_blonde' }, 0, 0, yaw);
+  add({ preset: 'tactical_blonde' }, 0.85, 0, yaw);
+  add({ preset: 'tactical_blonde' }, -1.0, -2.2, 0.3, 'walk');
   add({ preset: 'tactical_blonde' }, 0.1, -2.2, 0, 'sitCrossLegged');
-  add({ preset: 'tactical_hijab' }, 1.1, -2.2, -0.3, 'drinkCup');
+  add({ preset: 'tactical_blonde' }, 1.1, -2.2, -0.3, 'drinkCup');
   s.app.scene.add(group);
   window.__presetLineup = group;
   const cam = s.app.camera;

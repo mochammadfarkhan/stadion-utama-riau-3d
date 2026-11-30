@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { currentScope } from '../engine/ResourceScope.js';
 
-export const PRESET_IDS = Object.freeze(['tactical_blonde', 'tactical_hijab', 'cardigan_hijab']);
+export const PRESET_IDS = Object.freeze(['tactical_blonde']);
 export const presetPath = (id) => `models/karakter/preset-${id}.glb`;
 export const PRESET_PATHS = Object.freeze(PRESET_IDS.map(presetPath));
 

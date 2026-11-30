@@ -70,6 +70,7 @@ import sys
 import tempfile
 import zipfile
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -103,8 +104,7 @@ ROLE = {'breathingidle': 'idle', 'unarmedwalkforward': 'walk', 'unarmedrunforwar
 GENDER = {**{k: 'p' for k in ('james', 'remy', 'aj', 'abe', 'leonard', 'romero', 'racer')},
           **{k: 'w' for k in ('louise', 'megan', 'kate', 'amy', 'claire', 'olivia', 'kaya', 'jolleen')},
           # karakter KITA yang diunggah ke Mixamo (auto-rig; assets-src/blender/karakter/tpose_export.py)
-          'pria1': 'p', 'pria2': 'p', 'hijab1': 'w', 'hijab2': 'w'}
-BAWAAN = ('hijab1', 'hijab2')  # sudah berhijab dari sananya: tanpa varian hijab, manifest "bawaan": true
+          'pria1': 'p', 'pria2': 'p', 'wanita1': 'w'}
 ALPHA_HINT = re.compile(r'hair|lash|brow', re.I)
 SMALL_MESH = 300   # mesh di bawah ini (mata, bulu mata, alis) tidak di-decimate
 FPS = 30
@@ -331,6 +331,59 @@ def axis_rot_to_z(v):
     return Matrix.Rotation(-s * math.pi / 2, 4, 'Y')
 
 
+HAIR_SWATCH = [(0.87, 0.66, 0.39), (0.89, 0.72, 0.49), (0.93, 0.81, 0.66)]  # kotak palet rambut pirang Orang
+
+
+def split_hair_by_palette(ob, meshes):
+    mat = ob.data.materials[0]
+    img = next((n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.size[0] > 0), None) if mat and mat.node_tree else None
+    if img is None:
+        return
+    w, h = img.size
+    px = np.array(img.pixels[:]).reshape(h, w, 4)
+    me = ob.data
+    uv = me.uv_layers[0].data
+    zs = np.array([(ob.matrix_world @ v.co).z for v in me.vertices])
+    top, bot = zs.max(), zs.min()
+    pilih = []
+    for p in me.polygons:
+        z = np.mean([zs[i] for i in p.vertices])
+        if z < top - 0.163 * (top - bot):
+            continue
+        u = np.mean([uv[l].uv[0] for l in p.loop_indices])
+        v = np.mean([uv[l].uv[1] for l in p.loop_indices])
+        c = tuple(round(float(x), 2) for x in px[min(h - 1, int(v * h)), min(w - 1, int(u * w))][:3])
+        if c in HAIR_SWATCH:
+            pilih.append(p.index)
+    sel = len(pilih)
+    if not sel:
+        return
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT')
+    bm = bmesh.from_edit_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        f.select = False
+    for i in pilih:
+        bm.faces[i].select = True
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(ob.data)
+    bpy.ops.mesh.separate(type='SELECTED')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    old = ob.name
+    ob.name = ob.data.name = 'body_' + old.replace('hair_', '')
+    for o in bpy.context.selected_objects:
+        if o is not ob:
+            o.name = o.data.name = old  # nama lama ('hair_<id>') tetap di rambut
+            m = mat.copy()
+            m.name = 'hair'
+            o.data.materials[0] = m
+            meshes.append(o)
+    warn(f'{ob.name}: rambut menyatu dipisah lewat palet ({sel} segitiga)')
+
+
 def load_char(path):
     """Impor FBX karakter → armature + mesh, transform diterapkan: meter, Z-atas, menghadap -Y, kaki z=0."""
     wipe()
@@ -350,6 +403,30 @@ def load_char(path):
     if not meshes:
         raise RuntimeError(f'{os.path.basename(path)}: tidak ada mesh')
     bpy.context.view_layer.update()
+    # Mixamo menyatukan mesh yang berbagi material: rambut yang digabung ke badan ("hair_<id>" berisi seluruh badan)
+    # dipisah lagi lewat warna palet UV (kotak rambut pirang Orang) di kepala, jadi objek "hair_<id>" ber-material 'hair'.
+    for o in list(meshes):
+        if o.name.startswith('hair_') and len(o.data.polygons) > 1000 and len(o.data.materials) == 1:
+            split_hair_by_palette(o, meshes)
+    # mesh rambut terpisah (nama objek memuat 'hair') yang berbagi material dengan badan: beri salinan material
+    # bernama 'hair' supaya konsolidasi material tidak melebur rambut ke badan dan add_hijab bisa menghapusnya
+    for o in meshes:
+        if 'hair' in o.name.lower() and len(meshes) > 1:
+            for i, m in enumerate(o.data.materials):
+                if m is not None and 'hair' not in m.name.lower():
+                    c = m.copy()
+                    c.name = 'hair'
+                    o.data.materials[i] = c
+    # gambar tak terbaca (FBX Mixamo merujuk berkas luar untuk material kedua): pakai gambar kembar yang terbaca
+    good = {re.sub(r'\.\d+$', '', i.name): i for i in bpy.data.images if i.size[0] > 0 and i.size[1] > 0}
+    for o in meshes:
+        for m in o.data.materials:
+            for n in (m.node_tree.nodes if m and m.node_tree else []):
+                if n.type == 'TEX_IMAGE' and n.image and (n.image.size[0] == 0 or n.image.size[1] == 0):
+                    alt = good.get(re.sub(r'\.\d+$', '', n.image.name))
+                    if alt is not None:
+                        warn(f'{n.image.name} tak terbaca → dipakai {alt.name}')
+                        n.image = alt
     # aksesori kaku berinduk joint (kacamata, topi): importer memasang parent_type BONE tanpa vertex group;
     # tanpa ini fix_weights memberi semua verteksnya ke Hips. Ganti dengan grup penuh ke tulang induknya.
     for o in meshes:
@@ -1570,9 +1647,7 @@ def build(argv=None):
                 line = (f"{cid}: g={g} tris {r['src_tris']}→{r['tris']} tinggi={r['tinggi']:.3f} "
                         f"pinggul={r['pinggul']:.3f} sel={r['cells']} alpha={'MASK' if r['alpha'] else 'OPAQUE'} "
                         f"{r['kb']:.0f} KB")
-                if cid in BAWAAN:
-                    entry['bawaan'] = True
-                elif g == 'w' and args.hijab == 'auto':
+                if g == 'w' and args.hijab == 'auto':
                     if hmod is None:
                         warn(f'{cid}: mixamo_hijab.py belum ada / tanpa add_hijab → varian hijab dilewati')
                     else:

@@ -22,7 +22,7 @@ const TALK = new Set(TALK_SLOTS);
 /** Tinggi pusat badan telentang di atas lantai (m) untuk cadangan rebahan tanpa klip [INFERENSI; ±setengah tebal dada]. */
 const LIE_FALLBACK_Y = 0.13;
 /** Karakter jadi kiriman user (Humanoid.preset.js) per anggota; hanya dipakai bila aset Mixamo tak termuat. */
-export const NPC_PRESET = Object.freeze({ 'npc-4': 'tactical_hijab', 'npc-12': 'cardigan_hijab' });
+export const NPC_PRESET = Object.freeze({});
 
 /** Pakaian NPC Humanoid (deterministik per seed data). */
 export function npcOutfit(def) {
@@ -72,7 +72,7 @@ function humanoidActor(def) {
 function mixamoActor(factory, def, index, counts) {
   const wanita = def.hijab != null;
   const g = wanita ? 'w' : 'p';
-  const ids = factory.ids(g).filter((id) => !wanita || factory.hasHijab(id) || factory.hijabBawaan(id));
+  const ids = factory.ids(g).filter((id) => !wanita || factory.hasHijab(id));
   const id = pickMixamoId(ids, counts[g]);
   if (!id) return null;
   const rng = makeRng(def.seed);

@@ -2,24 +2,6 @@
  "version": 1,
  "anim": "anim.glb",
  "karakter": {
-  "hijab1": {
-   "g": "w",
-   "glb": "hijab1.glb",
-   "hijab": null,
-   "tris": 3006,
-   "tinggi": 1.704,
-   "pinggul": 0.965,
-   "bawaan": true
-  },
-  "hijab2": {
-   "g": "w",
-   "glb": "hijab2.glb",
-   "hijab": null,
-   "tris": 3264,
-   "tinggi": 1.705,
-   "pinggul": 0.951,
-   "bawaan": true
-  },
   "pria1": {
    "g": "p",
    "glb": "pria1.glb",
@@ -35,6 +17,14 @@
    "tris": 1892,
    "tinggi": 1.746,
    "pinggul": 0.964
+  },
+  "wanita1": {
+   "g": "w",
+   "glb": "wanita1.glb",
+   "hijab": "wanita1-hijab.glb",
+   "tris": 1622,
+   "tinggi": 1.72,
+   "pinggul": 1.006
   }
  },
  "klip": {
