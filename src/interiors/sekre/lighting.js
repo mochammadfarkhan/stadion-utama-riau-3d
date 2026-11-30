@@ -22,7 +22,7 @@ import { createBerkasSinar } from './berkasSinar.js';
 
 export const TL_ON_FROM = 17.5;
 export const TL_ON_UNTIL = 6;
-const TL_INTENSITY = 1.1; // dulu 9: disetel saat draw ber-cahaya gagal (GL mismatch); dinding+ubin putih memantul, 1,1 cd cukup
+const TL_INTENSITY = 3.2; // R29 B8: 1,1 → 3,2 (malam didominasi LED ungu + langit biru); dulu 9 saat draw ber-cahaya gagal; // dulu 9: disetel saat draw ber-cahaya gagal (GL mismatch); dinding+ubin putih memantul, 1,1 cd cukup
 const WINDOW_SPOT = 16;
 const DOOR_SPOT = 12;
 const FLICKER_S = 0.6;
@@ -63,7 +63,22 @@ function createSorotSore() {
   return spot;
 }
 export const soreFactor = (h) => smoothstep(14.6, 15.4, wrapHour(h)) * (1 - smoothstep(17.1, 17.7, wrapHour(h)));
-const LED_INTENSITY = 3; // 16 → 7 menyapu seluruh ruang ungu setelah draw ber-cahaya diperbaiki; 3 = aksen, TL tetap penerang utama
+/** TL putih-kekuningan (rujukan foto: tabung TL 'warm white' sekre) [INFERENSI]. */
+const TL_WARNA = 0xfff0d8;
+/**
+ * Eksposur interior (R29 B8), murni: siang 0,76 (dinding putih tidak terbakar), malam bertolak dari 0,7 dan naik saat
+ * TL mati (mata beradaptasi ke gelap: LED + cahaya selasar tetap terbaca).
+ */
+export function interiorExposure(day, tl) {
+  const d = clamp01(day);
+  return 0.7 + 0.06 * d + 0.3 * (1 - d) * (1 - clamp01(tl));
+}
+/** Adaptasi halus menuju target (±1,5/detik, ~0,7 s); prev null = langsung (layar masih hitam saat masuk). */
+export function stepExposure(prev, target, dt) {
+  if (!Number.isFinite(prev)) return target;
+  return prev + (target - prev) * Math.min(1, Math.max(0, dt) * 1.5);
+}
+const LED_INTENSITY = 2; // 16 → 7 menyapu seluruh ruang ungu setelah draw ber-cahaya diperbaiki; 3 = aksen, TL tetap penerang utama
 
 /** Empat batang tipis menempel di sudut dinding-plafon (persegi hw × hd), satu geometri. */
 function mergeStrips(hw, hd, y) {
@@ -133,7 +148,7 @@ export function createSekreLighting({ renderer = null, scene }) {
   group.name = 'cahaya-sekre';
   const hemi = new THREE.HemisphereLight(0xdfe8f5, 0x6b4a3a, 0.2);
   const tl = TL_POS.map((p) => {
-    const l = new THREE.PointLight(0xf2f6ff, 0, 0, 2);
+    const l = new THREE.PointLight(TL_WARNA, 0, 0, 2); // putih-kekuningan (R29 B8; dulu 0xf2f6ff kebiruan)
     l.position.set(p.x, p.y - 0.15, p.z);
     return l;
   });
@@ -190,6 +205,7 @@ export function createSekreLighting({ renderer = null, scene }) {
   let flicker = 0;
   let on = false;
   let t = 0;
+  let exposure = null; // eksposur adaptasi mata (dihaluskan); null = frame pertama langsung ke target
   const dir = new THREE.Vector3();
   const tint = new THREE.Color();
 
@@ -224,7 +240,10 @@ export function createSekreLighting({ renderer = null, scene }) {
       flicker = Math.max(0, flicker - d);
       const level = on ? (flicker > 0 && Math.sin(flicker * 47) < 0.3 ? 0.08 : 1) : 0;
       for (const l of tl) l.intensity = TL_INTENSITY * level;
-      if (s.tlMaterial) s.tlMaterial.emissiveIntensity = 0.15 + 2.6 * level;
+      if (s.tlMaterial) {
+        s.tlMaterial.emissiveIntensity = 0.15 + 2.6 * level;
+        s.tlMaterial.emissive.setHex(TL_WARNA);
+      }
 
       const p = s.preset;
       const day = smoothstep(-4, 12, sunFromHour(s.hour).elevationDeg);
@@ -264,7 +283,8 @@ export function createSekreLighting({ renderer = null, scene }) {
       if (s.screenMaterial) s.screenMaterial.emissiveIntensity = laptop ? 1.4 : 0;
       if (scene.background?.isColor) scene.background.setHex(p.fogColor).multiplyScalar(0.6 + 0.4 * wet);
       scene.environmentIntensity = (0.05 + 0.25 * day * wet + 0.04 * level) * (1 - 0.8 * sore);
-      s.setExposure?.(0.7 + 0.06 * day); // malam lebih rendah: TL + LED tetap terbaca; siang 0,76 (dulu 1): dinding putih tidak terbakar, grading hangat terbaca
+      exposure = stepExposure(exposure, interiorExposure(day, level), d);
+      s.setExposure?.(exposure);
       s.setLook?.(sekreLook({ day, sore, tl: level, rain, fx: s.fx !== false }));
     },
     /** Lepas sumber daya di luar pohon scene: peta bayangan & env map. */

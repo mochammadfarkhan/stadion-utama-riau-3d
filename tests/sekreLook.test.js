@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mixHex, sekreLook, SEKRE_GRADE } from '../src/interiors/sekre/look.js';
 import { beamEnd } from '../src/interiors/sekre/berkasSinar.js';
+import { interiorExposure, stepExposure } from '../src/interiors/sekre/lighting.js';
 
 describe('sekre look', () => {
   it('mixHex: ujung, tengah, clamp', () => {
@@ -41,5 +42,19 @@ describe('berkas sinar', () => {
     expect(e[2]).toBeCloseTo(2, 6);
     const datar = beamEnd([0, 1, 0], [0, 1, 1], 3);
     expect(datar).toEqual([0, 1, 4]);
+  });
+});
+describe('eksposur interior', () => {
+  it('siang > malam ber-TL; malam tanpa TL beradaptasi naik', () => {
+    expect(interiorExposure(1, 0)).toBeCloseTo(0.76, 6);
+    expect(interiorExposure(0, 1)).toBeCloseTo(0.7, 6);
+    expect(interiorExposure(0, 0)).toBeGreaterThan(interiorExposure(0, 1));
+  });
+  it('stepExposure: frame pertama langsung, lalu halus tanpa melampaui', () => {
+    expect(stepExposure(null, 0.8, 0.016)).toBe(0.8);
+    const a = stepExposure(0.7, 1, 0.1);
+    expect(a).toBeGreaterThan(0.7);
+    expect(a).toBeLessThan(1);
+    expect(stepExposure(0.7, 1, 10)).toBe(1);
   });
 });
