@@ -1,0 +1,101 @@
+# R28 — Sekre: perabot Blender berkualitas + shader enak dipandang
+
+> **Untuk eksekutor:** baca `docs/rencana/README.md`, `docs/model/RESEP.md` (§0 "percantik harus terlihat"; tanpa `generate_3d`), `docs/model/POTONGAN.md`. UKM = **ERC**, ruang **D5**.
+> Dua jalur **independen** (boleh dua agen paralel, berkas berbeda): **Jalur A = agen Blender** (bentuk/GLB), **Jalur B = agen shader** (tampilan/cahaya).
+> Aturan: kerja langsung di `main`, commit kecil, `npm run lint` + tes terkait sebelum push. Bidikan sebelum/sesudah dengan kamera sama; bila tak beda = gagal, lapor jujur.
+
+## 1. Inventaris isi sekre (dicek 2026-11-30)
+
+Ruang utama 6×6×4 m (`ROOM`), selasar luar, ruang belakang (Ruang Kedua, Ruang Ketiga, WC). Sumber data: `src/interiors/sekre/data.js`; pembangun: `src/interiors/sekre/furniture.js` + `perabot/*.js`.
+
+**Legenda status:** GLB-Blender = sudah ada model dari skrip Blender · HQ = ada versi Tinggi (`public/models/sekre-hq`, CC0 Poly Haven + skrip) · PROSEDURAL = kotak/silinder di JS (`perabot/*.js`), paling mentah.
+
+| ID | Barang | Jumlah | Status sekarang | Prioritas naik kelas |
+|---|---|---|---|---|
+| S01 | Papan struktur kabinet | 1 | kanvas/teks | rendah (isi, bukan model) |
+| S02 | Papan proker | 1 | kanvas | rendah |
+| S03 | Whiteboard | 1 | PROSEDURAL + kanvas | **sedang** (bingkai alumunium, tray spidol, noda hapusan) |
+| S04–S05 | Kalender dinding, jadwal piket | 2 | kanvas | rendah |
+| S06 | Piagam berbingkai | 4 | PROSEDURAL | sedang (bingkai kayu berprofil, kaca) |
+| S07 | Piala | 3 | GLB-Blender (`s07-piala`) | sedang (variasi bentuk 3 piala, logam bertekstur) |
+| S08 | Bendera meja (organisasi/UNRI/merah-putih) | 3 | PROSEDURAL | sedang (tiang+dudukan, kain melengkung) |
+| S09 | Lemari arsip besi + 12 map ordner (S10) | 1 | HQ + prosedural | **tinggi** (benda paling menonjol di dinding belakang) |
+| S11 | Kardus properti | 3 | HQ | rendah |
+| S12 | Spanduk tergulung | 2 | PROSEDURAL | sedang |
+| S13 | Dispenser galon | 1 | GLB + HQ | rendah (sudah ada) |
+| S14 | Kipas berdiri | 1 | GLB + HQ | rendah (sudah ada) |
+| S15 | Printer tua | 1 | GLB-Blender | sedang (tray kertas, panel tombol) |
+| S16 | Meja lipat panjang hitam | 1 | HQ | rendah |
+| S17 | Laptop (2) | 2 | GLB + HQ | rendah |
+| S18 | Gelas kopi/plastik | 3 | PROSEDURAL | sedang (bentuk gelas, uap?) |
+| S19 | Gitar akustik | 1 | GLB-Blender | **tinggi** (benda khas sekre; lubang suara, leher, senar) |
+| S20 | Tas ransel | 3 | GLB-Blender | sedang (jahitan, resleting, variasi) |
+| S21 | Sepatu/sandal berpasang | 4 | PROSEDURAL | **tinggi** (kecil tapi dekat kamera di pintu) |
+| S22 | Karpet ambal marun | 1 | tekstur kanvas | **tinggi** (permukaan terluas; umbai/pinggiran, tebal) |
+| S23 | Bantal duduk/tikar | 3 | PROSEDURAL | sedang |
+| S24 | Lampu TL plafon | 4 | PROSEDURAL | sedang (rumah TL berkap, sambungan) |
+| S25, S27 | Stopkontak sambungan, saklar | 2 | PROSEDURAL | rendah |
+| S26 | Poster acara | 4 | kanvas | rendah |
+| S28 | Stiker | 3 | kanvas | rendah |
+| S29 | Jendela nako + tirai krem | 2 | PROSEDURAL (`jendela.js`, `perlengkapanErc.js`) | **tinggi** (sumber sinar sore; bilah kaca nako, teralis) |
+| S30 | Pintu ganda biru | 2 daun | PROSEDURAL (`pintu.js`) | **tinggi** (pandangan pertama saat masuk) |
+| – | Kursi lipat, kursi tamu ukir (2), permadani motif, jas hujan, rak siku hitam, meja detail (buku/mug/tanaman), kertas, toolbox | ±10 | HQ + prosedural | sedang |
+| – | Sofa + proyektor | 1 | PROSEDURAL (`sofaProyektor.js`) | **tinggi** (sofa besar di kiri, kain/bantalan) |
+| – | Perlengkapan khas ERC: ventilasi kotak, AC split, boks plastik, bola futsal | banyak | PROSEDURAL (`perlengkapanErc.js`) | sedang (AC split, bola futsal) |
+| – | Ruang belakang: dinding pemisah, 2 pintu dalam, WC | 3 ruang | PROSEDURAL (`ruangBelakang.js`) | sedang |
+| – | Fasad + selasar (lantai, atap, teralis, deret pintu seberang) | – | kanvas + PROSEDURAL (`room.js`) | sedang |
+| – | NPC (17 profil, Mixamo) + gitar/gelas/spidol genggam | 3–6 hadir | Mixamo | di luar kartu ini |
+
+12 benda interaktif (`INTERAKSI`) tetap: jangan ubah id, posisi, atau radius; model baru harus tetap muat di `dim` katalog (`ASET[..].dim`) dan di kotak tabrakan `SOLIDS`.
+
+## 2. Jalur A — agen Blender (bentuk, upaya besar)
+
+Tujuan: barang-barang tampak "dibuat tangan", bukan kotak. Masuk akal untuk kamera orang pertama 1,55 m dan jarak dekat 0,5–3 m.
+
+**Cara kerja:** skrip Python di `assets-src/blender/unri/` (pola `sekre_assets.py` / `sekre_hq.py`; helper `box/cyl/torus/sphere/solidify`, ekspor lewat `assets-src/blender/export_glb.py`). Satuan meter, origin tengah alas, **depan = +Y Blender (= −Z three.js)**. Pertahankan nama material yang dipakai runtime (`unri:kipas-kepala`, `unri:kipas-baling`, `unri:layar-emisif`). Boleh pakai Blender MCP (`execute_blender_code` + `look`) untuk melihat hasil. Tanpa `generate_3d`. Keluaran GLB ke `public/models/sekre-hq/` (Tinggi) atau `public/models/unri/` (semua preset), lalu daftarkan di `data.js` (`HQ_ASET` / `GLB_ASET`); barang prosedural yang digantikan disembunyikan lewat kunci yang sudah ada di `furniture.js`.
+
+**Teknik yang wajib dipakai (inilah "upaya besar"):**
+- Bevel pada semua tepi keras (lebar 1–3 mm skala nyata) — pemantul tepi adalah pembeda terbesar "kotak" vs "benda".
+- Detail sekunder: sekrup, engsel, jahitan, handle, label, retakan cat, noda pakai (vertex color atau tekstur kecil 256–512 px).
+- Material PBR nyata: roughness bervariasi, logam vs cat vs plastik vs kain jelas beda; tekstur bake AO ke vertex color/peta bila perlu.
+- Anggaran: model kecil ≤ 1.500 segitiga, perabot besar ≤ 6.000, tekstur ≤ 512 px (total GPU ≤ 70 MB, draw call region ≤ 250). Pakai instancing untuk barang berulang (sepatu, piala, bantal, map).
+- Variasi: 3 piala bentuk berbeda; 4 pasang alas kaki berbeda jenis; 12 map ordner tidak seragam.
+
+**Urutan kerja (satu kartu = satu commit, bidik sebelum/sesudah tiap kartu):**
+1. **Pintu ganda biru + jendela nako + teralis** (S30, S29) — pandangan pertama saat masuk. Daun berbingkai panel, engsel, gagang, kaca nako berbilah, teralis besi bermotif.
+2. **Sofa + proyektor** (`sofaProyektor.js`) — bantalan, sandaran, jahitan, kaki; proyektor gantung.
+3. **Lemari arsip besi + map ordner** (S09/S10) — laci, gagang, kunci, kaca rak bertekstur; map ordner bervariasi.
+4. **Karpet ambal marun** (S22) + permadani motif + bantal tikar (S23) — ketebalan, pinggiran berumbai, motif bake.
+5. **Gitar akustik** (S19) — badan melengkung, lubang suara, jembatan, 6 senar, kepala + tuner.
+6. **Whiteboard + piagam berbingkai + bendera meja** (S03, S06, S08).
+7. **Alas kaki, gelas, ransel, spanduk, piala** (S21, S18, S20, S12, S07) — kecil tapi sering dekat kamera.
+8. **AC split, bola futsal, kipas dinding, lampu TL berkap, stopkontak/saklar** (S24, S25, S27 + `perlengkapanErc`).
+9. **Ruang belakang + WC + fasad/selasar** — kusen, ubin, kloset, bak air, kran; langkah terakhir.
+
+**Selesai bila:** tiap kartu punya bidikan sebelum/sesudah yang terlihat beda; lint + tes `tests/interiorSekre.test.js` lulus; tidak ada benda keluar dari `dim`/tabrakan; draw call interior naik ≤ 15 total; `.blend` + `.py` di-commit.
+
+## 3. Jalur B — agen shader (tampilan, enak dipandang)
+
+Tujuan: sekre tampak hangat, hidup, dan konsisten dengan target seni "low poly jenuh, bayangan tegas" (memori `perangkat-rtx-3050-rujukan-seni`) **tanpa** menambah beban lewat anggaran RTX 3050. Fokus: material, cahaya, dan pasca-proses khusus interior. Titik masuk: `src/interiors/sekre/lighting.js`, `room.js` (material plester/keramik/plafon), `furniture.js` (material perabot), `src/core/postprocessing/` (grading, outline, AO, efek layar), `src/engine/styleState.js`.
+
+**Peringatan:** aturan lama di `lighting.js` — jumlah lampu & `castShadow` **tetap** sepanjang hidup interior (tanpa kompilasi ulang shader), dan jangan sampai lampu `castShadow` tanpa peta bayangan (akar putih pudar, memori `akar-render-putih-shadow-map-null`). Cek konsol GL setelah tiap perubahan.
+
+**Daftar kerja (urut dampak):**
+1. **Grading khusus interior** — preset terpisah dari luar ruangan: highlight hangat (lampu TL putih-kuning, sinar sore oranye), bayangan sejuk-biru; kontras sedikit naik; vinyet halus. Pakai `gradingShader.js` yang ada (parameter per-interior lewat uniform), bukan pass baru.
+2. **AO interior** — kontak gelap di sudut dinding/lantai, bawah meja/sofa/lemari (SSAO/GTAO murah atau AO ter-bake ke vertex color/lightmap sederhana untuk ruang statis). Ini kemungkinan perbaikan paling terlihat.
+3. **Material dinding/lantai/plafon** — plester dengan noda lembap & bekas tangan di sekitar saklar, ubin keramik dengan pantulan kabur (roughness bervariasi, `envMapIntensity` sudah ada), plafon bernoda; semua lewat peta roughness/normal kecil atau `onBeforeCompile` ringan (tanpa tekstur baru yang menambah > 8 MB GPU).
+4. **Cahaya volumetrik murah** — berkas sinar sore lewat jendela/pintu (kerucut tambah-blend bergradasi, bergaris bilah tirai) menyempurnakan `SOROT_SORE` + debu melayang (`MOTES`) yang sudah ada; berkedip halus saat TL starter.
+5. **Bloom/glow** — layar laptop, tabung TL, LED ungu, dan pintu terang ke selasar (`bloomIntensity` sudah ada di grading) tanpa mengaburkan teks papan.
+6. **Outline lembut** (`OutlinePass.js`) untuk benda interaktif saat disorot (ganti penanda sekarang bila ada) + sedikit toon-step pada bayangan perabot agar selaras gaya kota.
+7. **Kain & logam** — shader kain sederhana (fresnel/sheen palsu) untuk sofa, karpet, tirai; spekular logam pada lemari/kipas/pintu besi; kaca nako dengan pantulan env + bilah.
+8. **Perbaikan malam/siang** — transisi TL otomatis 17:30, warna cahaya langit per jam, hujan meredupkan; pastikan tidak ada lompatan eksposur saat masuk/keluar (`setExposure` di App).
+9. **Ukur** — jalankan `tools/shots/*` (port dev 5173, `--wait 9000` untuk malam) pada 3 sudut tetap (masuk, ke arah sofa, ke arah lemari) × siang/sore/malam; bandingkan FPS sebelum/sesudah di RTX 3050 (target ≥ 60, tak lebih dari −10%).
+
+**Selesai bila:** tiga sudut × tiga waktu menunjukkan beda yang jelas; tidak ada error GL di konsol; FPS dalam target; semua efek punya saklar kualitas (Rendah memangkas AO/volumetrik/bloom) lewat `src/config/quality.js`; tes logika murni (mis. `limitSaturation`) tetap lulus.
+
+## 4. Koordinasi dua agen
+
+- Jalur A menyentuh: `assets-src/blender/unri/*`, `public/models/*`, `data.js` (`HQ_ASET`/`GLB_ASET`), `perabot/*.js`.
+- Jalur B menyentuh: `lighting.js`, `room.js`, `src/core/postprocessing/*`, `config/quality.js`, material di `furniture.js`.
+- Titik temu: nama material GLB (Jalur B menyetel parameter material lewat nama, jadi Jalur A **tidak boleh** mengganti nama material yang sudah ada tanpa mencatatnya di `BACA-SAYA` kartu) dan vertex color AO (bila Jalur A mem-bake AO, Jalur B tidak menumpuk AO ruang-layar di barang itu).
+- Hindari konflik: `furniture.js` hanya diedit Jalur A untuk daftar barang dan Jalur B untuk material; commit kecil, `git pull --ff-only` sebelum tiap commit.
