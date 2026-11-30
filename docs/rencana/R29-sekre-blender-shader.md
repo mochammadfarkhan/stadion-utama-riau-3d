@@ -1,4 +1,4 @@
-# R28 — Sekre: perabot Blender berkualitas + shader enak dipandang
+# R29 — Sekre: perabot Blender berkualitas + shader enak dipandang
 
 > **Untuk eksekutor:** baca `docs/rencana/README.md`, `docs/model/RESEP.md` (§0 "percantik harus terlihat"; tanpa `generate_3d`), `docs/model/POTONGAN.md`. UKM = **ERC**, ruang **D5**.
 > Dua jalur **independen** (boleh dua agen paralel, berkas berbeda): **Jalur A = agen Blender** (bentuk/GLB), **Jalur B = agen shader** (tampilan/cahaya).

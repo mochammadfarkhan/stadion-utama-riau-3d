@@ -128,7 +128,7 @@ Jenis cek: **T** tes otomatis · **B** bidikan yang dibuka eksekutor · **M** uj
 | [R25](R25-kendaraan-lain.md) | Motor sebagai pembelian besar; collider badan kendaraan | ⬜ dibuka setelah R09 + R10 lulus uji main |
 | [R26](R26-menunggu-user.md) | Bahan dan keputusan dari user (rujukan manusia, foto stadion, isi sekre, landmark ikonik, …) | ⏸ |
 | R27 (belum ditulis) | Model manusia: wajah, proporsi, siluet, hijab (M1, M2, M4, M5) | 🔄 3 karakter ber-rig masuk lewat PR #39; penilaian ulang model manusia (R26 A1) belum |
-| [R28](R28-sekre-blender-shader.md) | Sekre: perabot Blender berkualitas (Jalur A) + shader/cahaya enak dipandang (Jalur B), dua agen paralel | ⬜ |
+| [R29](R29-sekre-blender-shader.md) | Sekre: perabot Blender berkualitas (Jalur A) + shader/cahaya enak dipandang (Jalur B), dua agen paralel | ⬜ |
 | R28 (belum ditulis) | Model landmark buatan tangan (K5) | 🔄 An-Nur, jembatan Siak, 23 landmark 3 LOD masuk lewat PR #58 |
 
 ### Urutan yang disarankan (irama D2: satu PR mode jalan, satu PR Kota)
