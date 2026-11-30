@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { BLENDER_ASET, ROOM, REAR, ASET, ordnerSlots } from '../src/interiors/sekre/data.js';
@@ -15,6 +15,24 @@ const tri = (mat) => {
   root.add(mesh);
   return root;
 };
+/** Kotak batas GLB (koordinat glTF Y-atas) dari min/max aksesor POSITION; node ekspor R29 tanpa transform. */
+function glbBox(path) {
+  const buf = readFileSync(path);
+  const json = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)));
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  expect(json.nodes.every((n) => !n.translation && !n.rotation && !n.scale)).toBe(true);
+  for (const mesh of json.meshes) {
+    for (const p of mesh.primitives) {
+      const acc = json.accessors[p.attributes.POSITION];
+      for (let i = 0; i < 3; i += 1) {
+        lo[i] = Math.min(lo[i], acc.min[i]);
+        hi[i] = Math.max(hi[i], acc.max[i]);
+      }
+    }
+  }
+  return { w: hi[0] - lo[0], h: hi[1] - lo[1], d: hi[2] - lo[2], lo, hi };
+}
 const faceNormal = (g) => {
   const p = g.attributes.position;
   const i = g.index ? [0, 1, 2].map((k) => g.index.getX(k)) : [0, 1, 2];
@@ -73,6 +91,19 @@ describe('R29 Jalur A: model Blender sekre', () => {
       expect(it.warna).toBe(s.warna);
     });
     expect(BLENDER_ASET.ordner.tint).toBe('r29:plastik');
+  });
+
+  it('ukuran GLB R29 muat di dim katalog / kotak tabrakan (toleransi gagang & lis)', () => {
+    const cek = [
+      ['s09-lemari-arsip', ASET.S09.dim, 0.03], ['s10-map-ordner', ASET.S10.dim, 0.005], ['s22-matras-busa', ASET.S22.dim, 0.001],
+      ['s23-bantal-duduk', ASET.S23.dim, 0.006], ['sekre-sofa-kulit', { w: 2.2, d: 0.9, h: 0.9 }, 0.01],
+      ['s30-daun-pintu', { w: ASET.S30.dim.w, d: 0.2, h: ASET.S30.dim.h }, 0.01],
+    ];
+    for (const [nama, dim, tol] of cek) {
+      const b = glbBox(join('public', 'models', 'unri', `${nama}.glb`));
+      expect([nama, b.w, b.d, b.h].join(' ')).toBe(nama + ' ' + [Math.min(b.w, dim.w + tol), Math.min(b.d, dim.d + tol), Math.min(b.h, dim.h + tol)].join(' '));
+      expect(b.lo[1]).toBeGreaterThan(-0.011); // alas di y ≈ 0
+    }
   });
 
   it('BLENDER_ASET: GLB ada di public/, penempatan di dalam ruang/dinding, daun pintu = S30', () => {

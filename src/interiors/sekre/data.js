@@ -288,6 +288,10 @@ export const BLENDER_ASET = freeze({
   proyektor: r29('proyektor', 'sekre-proyektor', [EKSTRA.proyektor]),
   lemari: r29('lemari', 's09-lemari-arsip', ASET.S09.items), // juga menggantikan HQ_ASET.lemari di preset Tinggi
   ordner: r29('ordner', 's10-map-ordner', ordnerSlots().map(ordnerR29), { tint: 'r29:plastik' }),
+  /** Matras busa alfabet (foto 4, 6; bukan ambal): hadap π → baris huruf A di sisi pintu seperti kanvas drawKarpet. */
+  karpet: r29('karpet', 's22-matras-busa', ASET.S22.items.map((it) => atRaw(it.x, it.y, it.z, PI))),
+  umbaiPermadani: r29('umbaiPermadani', 'sekre-umbai-permadani', [EKSTRA.permadani]), // tambahan: motif kanvas tetap
+  bantal: r29('bantal', 's23-bantal-duduk', ASET.S23.items, { tint: 'r29:kain' }),
 });
 
 /** Gitar dipegang NPC: transform relatif pivot spine (lihat Humanoid.poses guitarStrum). */

@@ -758,6 +758,134 @@ def s10_map_ordner():
     return "R29_S10_MapOrdner"
 
 
+# ---------------------------------------------------------------- S22 matras busa alfabet, umbai permadani, S23 bantal duduk
+
+PAL_KARPET = ["#e85d75", "#f4a261", "#2a9d8f", "#4a90d9", "#e9c46a", "#9b6bd1", "#6cc24a", "#ef8354"]  # = drawKarpet (room.js)
+
+
+def teks(name, body, size, loc, kls, warna, tebal=0.006, offset=0.0, rot=(0, 0, 0)):
+    """Huruf pejal (font bawaan Blender) di bidang XY lokal, tebal ke ±Z, rata tengah; jadi mesh biasa."""
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = body
+    cu.size = size
+    cu.align_x = "CENTER"
+    cu.align_y = "CENTER"
+    cu.extrude = tebal / 2
+    cu.offset = offset
+    cu.resolution_u = 3
+    fo = bpy.data.objects.new(name + "-font", cu)
+    ST["coll"].objects.link(fo)
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(fo.evaluated_get(deps))
+    bpy.data.objects.remove(fo, do_unlink=True)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    return _obj(name, bm, kls, warna, loc, rot)
+
+
+def _sambungan(p0, p1, pola, w=0.085, d=0.032):
+    """Titik di antara p0 → p1 (tanpa ujung) dengan lidah ekor-burung pada pecahan t (tanda ± = arah normal kiri)."""
+    (x0, y0), (x1, y1) = p0, p1
+    L = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    nx, ny = -uy, ux
+    pts = []
+    for t, s in pola:
+        c = t * L
+        for (a, h) in ((-w / 2, 0.0), (-w * 0.3, 0.45), (-w * 0.55, 1.0), (w * 0.55, 1.0), (w * 0.3, 0.45), (w / 2, 0.0)):
+            pts.append((x0 + ux * (c + a) + nx * s * d * h, y0 + uy * (c + a) + ny * s * d * h))
+    return pts
+
+
+def s22_matras_busa():
+    """
+    Matras busa alfabet 3 × 4 ubin 60 cm (foto 4, 6; warna & huruf = drawKarpet): ubin tebal 9,5 mm bertepi miring,
+    sambungan puzzle ekor-burung di setiap batas dalam (dua lidah, arah berselang), tepi luar lurus, huruf A–L pejal
+    berwarna kontras (bisa dicopot seperti aslinya). Origin = tengah; dipasang hadap π → X = x ruang, +Y = −z ruang.
+    """
+    S, C, R, T = 0.6, 3, 4, 0.0095
+    x0s = [-S * C / 2 + S * i for i in range(C + 1)]
+    ys = [S * R / 2 - S * j for j in range(R + 1)]  # baris 0 di +Y (= −z ruang, sisi pintu, seperti kanvas)
+    pola_v = {(i, j): [(0.3, 1 if (i + j) % 2 else -1), (0.7, -1 if (i + j) % 2 else 1)] for i in range(1, C) for j in range(R)}
+    pola_h = {(i, j): [(0.3, -1 if (i + j) % 2 else 1), (0.7, 1 if (i + j) % 2 else -1)] for i in range(C) for j in range(1, R)}
+    for j in range(R):
+        for i in range(C):
+            k = j * C + i
+            xa, xb, ya, yb = x0s[i], x0s[i + 1], ys[j + 1], ys[j]
+            poly = [(xa, ya)]  # keliling berlawanan jarum jam: bawah, kanan, atas, kiri
+            if j + 1 < R:
+                poly += _sambungan((x0s[i], ys[j + 1]), (x0s[i + 1], ys[j + 1]), pola_h[(i, j + 1)])
+            poly.append((xb, ya))
+            if i + 1 < C:
+                poly += _sambungan((x0s[i + 1], ys[j + 1]), (x0s[i + 1], ys[j]), pola_v[(i + 1, j)])
+            poly.append((xb, yb))
+            if j > 0:
+                poly += list(reversed(_sambungan((x0s[i], ys[j]), (x0s[i + 1], ys[j]), pola_h[(i, j)])))
+            poly.append((xa, yb))
+            if i > 0:
+                poly += list(reversed(_sambungan((x0s[i], ys[j + 1]), (x0s[i], ys[j]), pola_v[(i, j)])))
+            warna = PAL_KARPET[(k * 3 + j) % len(PAL_KARPET)]
+            u = prisma(f"ubin-{k}", poly, T, (0, 0, 0), "plastik", warna, var=0.03)
+            inset_muka(u, (0, 0, 1), 0.004, -0.0018)
+            cx, cy = (xa + xb) / 2, (ya + yb) / 2
+            teks(f"huruf-{k}", "ABCDEFGHIJKL"[k], 0.36, (cx, cy, T - 0.0026), "plastik",
+                 PAL_KARPET[(k * 3 + j + 4) % len(PAL_KARPET)], tebal=0.006, offset=0.006)
+
+    def noda(co, n, kls):
+        d = math.hypot(co.x + 0.1, co.y - 0.2)  # jalur duduk tengah sedikit kusam
+        return 1.0 - 0.07 * (1.0 - smooth01(0.2, 0.9, d))
+    selesai(ao=dict(jarak=0.03, kuat=0.5, occ=[rect_occ("z", 0.0, -2.0, 2.0, -2.0, 2.0)]), noda=noda, sudut=20)
+    return "R29_S22_MatrasBusa"
+
+
+def umbai_permadani():
+    """Umbai (rumbai) di dua ujung pendek permadani 1,0 × 1,5 (permadaniJas.js; motif kanvas tetap) + lis jahitan tepi
+    membulat sekeliling. Origin = alas permadani (y ruang 0,002)."""
+    W, L = 1.0, 1.5
+    BIND = "#3f2111"
+    for s in (-1, 1):
+        silinder(f"lis-ujung-{s}", 0.0065, W + 0.01, (0, s * L / 2, 0.0055), "kain", BIND, rot=(0, PI / 2, 0), seg=8)
+        silinder(f"lis-sisi-{s}", 0.0065, L - 0.004, (s * W / 2, 0, 0.0055), "kain", BIND, rot=(PI / 2, 0, 0), seg=8)
+    rng = ST["rng"]
+    for s in (-1, 1):
+        n = 44
+        for i in range(n):
+            x = -W / 2 + 0.012 + i * (W - 0.024) / (n - 1)
+            ln = rng.uniform(0.06, 0.085)
+            a = rng.uniform(-0.3, 0.3)
+            y = s * (L / 2 + ln / 2 - 0.004)
+            c = 0.88 + rng.uniform(-0.07, 0.05)
+            kotak(f"umbai-{s}-{i}", (0.0058, ln, 0.0018), (x + math.sin(a) * ln / 2 * s, y, -0.0011), "kain", (0.95 * c, 0.9 * c, 0.78 * c),
+                  rot=(0, 0, -a * s), bev=0.0)
+            if i % 3 == 0:
+                silinder(f"simpul-{s}-{i}", 0.0055, 0.008, (x + 0.008, s * (L / 2 + 0.005), 0.0008), "kain", "#d9caa6", rot=(PI / 2, 0, 0), seg=6)
+    selesai(ao=dict(jarak=0.02, kuat=0.4, occ=[rect_occ("z", -0.002, -1.0, 1.0, -1.0, 1.0)]))
+    return "R29_UmbaiPermadani"
+
+
+def s23_bantal_duduk():
+    """
+    Bantal duduk 0,5 × 0,35 × 0,1 (ASET.S23): badan mengembung (bevel besar + puncak/alas inset), lis jahitan di
+    pinggang, kancing tufting tengah dua sisi. Kain PUTIH → diwarnai per barang (tint r29:kain = warna S23).
+    """
+    b = kotak("badan", (0.49, 0.34, 0.078), (0, 0, 0.045), "kain", "#ffffff", bev=0.03, seg=3)
+    inset_muka(b, (0, 0, 1), 0.05, 0.012)
+    inset_muka(b, (0, 0, -1), 0.06, 0.004)
+    _pipa_persegi_kain("lis", -0.245, 0.245, -0.17, 0.17, 0.045, 0.0055, "#7d7d7d")
+    for x in (-0.12, 0.12):
+        bola(f"kancing-{x}", 0.012, (x, 0, 0.096), "kain", "#6a6a6a", seg=10, ring=6, scale=(1, 1, 0.45))
+        bola(f"kancing-bawah-{x}", 0.011, (x, 0, 0.003), "kain", "#6a6a6a", seg=8, ring=5, scale=(1, 1, 0.45))
+    selesai(ao=dict(jarak=0.05, kuat=0.45, occ=[rect_occ("z", -0.002, -1.0, 1.0, -1.0, 1.0)]), sudut=60)
+    return "R29_S23_BantalDuduk"
+
+
+def _pipa_persegi_kain(name, x0, x1, y0, y1, z, r, warna, ch=0.035):
+    pts2 = [(x0 + ch, y0), (x1 - ch, y0), (x1, y0 + ch), (x1, y1 - ch), (x1 - ch, y1), (x0 + ch, y1), (x0, y1 - ch), (x0, y0 + ch), (x0 + ch, y0)]
+    return tabung(name, [(a, b, z) for a, b in pts2], r, "kain", warna, sisi=5, tutup=False)
+
+
 # ---------------------------------------------------------------- daftar & ekspor
 
 BUILDERS = {
@@ -768,6 +896,9 @@ BUILDERS = {
     "sekre-proyektor": proyektor,
     "s09-lemari-arsip": s09_lemari_arsip,
     "s10-map-ordner": s10_map_ordner,
+    "s22-matras-busa": s22_matras_busa,
+    "sekre-umbai-permadani": umbai_permadani,
+    "s23-bantal-duduk": s23_bantal_duduk,
 }
 
 

@@ -172,8 +172,8 @@ export function buildFurniture({ materials, hq = false }) {
   });
   ASET.S18.items.forEach((it) => staticGroup.add(placed(buildGelas(m, it.isi), it)));
   ASET.S21.items.forEach((it) => staticGroup.add(placed(buildSepatu(m, it.warna), it)));
-  staticGroup.add(buildKarpet(m, ASET.S22.items[0]));
-  ASET.S23.items.forEach((it) => staticGroup.add(placed(buildBantal(m, it.warna), it)));
+  proc('karpet', buildKarpet(m, ASET.S22.items[0]));
+  ASET.S23.items.forEach((it) => proc('bantal', placed(buildBantal(m, it.warna), it)));
   staticGroup.add(buildTL(m));
   staticGroup.add(placed(buildStopkontak(m), ASET.S25.items[0]));
   staticGroup.add(buildKabel(m));
