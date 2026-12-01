@@ -28,7 +28,7 @@ export const SEKRE_GRADE = Object.freeze({
 });
 
 export const SEKRE_AO = Object.freeze({
-  radius: 0.5, intensity: 2.8, power: 1.5, bias: 0.004, strength: 0.85, tint: 0x4a3a40, samples: 16,
+  radius: 0.35, intensity: 1.6, power: 1.5, bias: 0.004, strength: 0.45, tint: 0x4a3a40, samples: 16,
   minPx: 3, maxPx: 72, fadeStart: 9, fadeEnd: 16, blurDepth: 0.05,
 });
 
