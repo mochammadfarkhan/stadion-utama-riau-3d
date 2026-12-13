@@ -6,6 +6,8 @@
  * Dikonsumsi App.setInteriorLook lewat ctx.setLook (lighting.update).
  */
 
+import { ROOM } from './data.js';
+
 const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 
 /** Campur dua warna hex sRGB per kanal (murni). */
@@ -38,6 +40,16 @@ export const SEKRE_BLOOM = Object.freeze({ threshold: 1.05, intensity: 0.55, int
 export const SEKRE_OUTLINE = Object.freeze({ color: 0x2a1f24, intensity: 0.35, fadeStart: 5, fadeEnd: 10 });
 
 /**
+ * Berkas sinar volumetrik (BerkasSinarPass, R29 B12): kotak udara ruang utama, kepadatan debu (1/m) dan anisotropi
+ * fase Henyey-Greenstein (0 = rata, 1 = hanya maju). Kekuatan sebenarnya datang dari lampu (sorot sore / matahari
+ * jendela) yang dibaca pass dari peta bayangannya; hujan menambah uap di udara.
+ */
+export const SEKRE_BERKAS = Object.freeze({
+  kepadatan: 1.4, gain: 1, g: 0.5,
+  kotak: Object.freeze({ min: Object.freeze([-ROOM.w / 2, 0, -ROOM.d / 2]), max: Object.freeze([ROOM.w / 2, ROOM.h, ROOM.d / 2]) }),
+});
+
+/**
  * @param {{day:number, sore:number, tl:number, rain?:number, fx?:boolean}} s day 0..1 (terang langit), sore 0..1,
  *   tl 0..1 (tingkat lampu TL), rain 0..1
  */
@@ -60,7 +72,8 @@ export function sekreLook({ day, sore, tl, rain = 0, fx = true }) {
     satCeil: 0.88,
     vignette: SEKRE_GRADE.vignette,
   };
-  if (!fx) return { grading, bloom: null, ao: null, outline: SEKRE_OUTLINE };
+  if (!fx) return { grading, bloom: null, ao: null, outline: SEKRE_OUTLINE, berkas: null };
   const glow = SEKRE_BLOOM.intensity + (SEKRE_BLOOM.intensityMalam - SEKRE_BLOOM.intensity) * Math.max(night, clamp01(tl) * 0.5);
-  return { grading, bloom: { threshold: SEKRE_BLOOM.threshold, intensity: glow }, ao: SEKRE_AO, outline: SEKRE_OUTLINE };
+  const berkas = { ...SEKRE_BERKAS, kepadatan: SEKRE_BERKAS.kepadatan * (1 + 0.6 * wet) }; // objek baru: lighting.update menambah waktu + lampu
+  return { grading, bloom: { threshold: SEKRE_BLOOM.threshold, intensity: glow }, ao: SEKRE_AO, outline: SEKRE_OUTLINE, berkas };
 }

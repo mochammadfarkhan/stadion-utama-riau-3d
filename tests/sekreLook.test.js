@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mixHex, sekreLook, SEKRE_GRADE } from '../src/interiors/sekre/look.js';
-import { beamEnd } from '../src/interiors/sekre/berkasSinar.js';
+import { ROOM } from '../src/interiors/sekre/data.js';
 import { interiorExposure, stepExposure } from '../src/interiors/sekre/lighting.js';
 
 describe('sekre look', () => {
@@ -35,13 +35,19 @@ describe('sekre look', () => {
   });
 });
 
-describe('berkas sinar', () => {
-  it('beamEnd: berhenti di lantai searah sinar, dibatasi panjang maks', () => {
-    const e = beamEnd([0, 4, 0], [0, 2, 1]);
-    expect(e[1]).toBeCloseTo(0, 6);
-    expect(e[2]).toBeCloseTo(2, 6);
-    const datar = beamEnd([0, 1, 0], [0, 1, 1], 3);
-    expect(datar).toEqual([0, 1, 4]);
+describe('berkas sinar (look)', () => {
+  it('fx mati: tanpa berkas; fx nyala: kotak udara membungkus ruang utama', () => {
+    expect(sekreLook({ day: 1, sore: 1, tl: 0, fx: false }).berkas).toBeNull();
+    const b = sekreLook({ day: 1, sore: 1, tl: 0 }).berkas;
+    expect(b.kotak.min).toEqual([-ROOM.w / 2, 0, -ROOM.d / 2]);
+    expect(b.kotak.max).toEqual([ROOM.w / 2, ROOM.h, ROOM.d / 2]);
+  });
+  it('hujan menebalkan kabut; tiap panggilan objek baru (aman ditempeli lampu & waktu)', () => {
+    const kering = sekreLook({ day: 1, sore: 0, tl: 0 }).berkas;
+    const hujan = sekreLook({ day: 1, sore: 0, tl: 0, rain: 1 }).berkas;
+    expect(hujan.kepadatan).toBeGreaterThan(kering.kepadatan);
+    expect(sekreLook({ day: 1, sore: 0, tl: 0 }).berkas).not.toBe(kering);
+    expect(Object.isFrozen(kering)).toBe(false);
   });
 });
 describe('eksposur interior', () => {

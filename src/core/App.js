@@ -11,6 +11,7 @@ import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { RENDER, RENDER_LAYERS } from '../config/constants.js';
 import { DepthRenderPass, OutlinePass } from './postprocessing/OutlinePass.js';
 import { CityAoPass } from './postprocessing/CityAoPass.js';
+import { BerkasSinarPass } from './postprocessing/BerkasSinarPass.js';
 import { createSystemRunner } from '../engine/SystemRunner.js';
 import { gateSystem } from '../engine/systemGate.js';
 import { createLabelList } from '../engine/hiddenSkip.js';
@@ -185,6 +186,7 @@ export class App {
     this.post.scenePass.camera = camera;
     this.post.outlinePass.camera = camera;
     this.post.cityAoPass.camera = camera;
+    this.post.berkasPass.camera = camera;
     const ao = this.post.gtaoPass;
     if (ao) {
       ao.scene = scene;
@@ -784,6 +786,9 @@ function createComposer(renderer, scene, camera) {
   const cityAoPass = new CityAoPass(camera, scenePass);
   cityAoPass.enabled = false; // hanya mode Kota (App.setCityAo)
   composer.addPass(cityAoPass);
+  const berkasPass = new BerkasSinarPass(camera, scenePass); // berkas sinar volumetrik interior (setelah AO: cahaya tersebar tidak digelapkan AO)
+  berkasPass.enabled = false; // hanya interior (App.setInteriorLook)
+  composer.addPass(berkasPass);
   const outlinePass = createOutlinePass(camera, scenePass, renderer.getPixelRatio());
   composer.addPass(outlinePass);
   const vignettePass = new ShaderPass(VignetteShader);
@@ -805,7 +810,7 @@ function createComposer(renderer, scene, camera) {
   const fxaaPass = new FXAAPass(); // sesudah OutputPass: FXAA bekerja pada warna akhir sRGB
   fxaaPass.enabled = false;
   composer.addPass(fxaaPass);
-  return { composer, gtaoPass: null, scenePass, cityAoPass, outlinePass, vignettePass, tiltPass, bloomPass, gradingPass, fxaaPass }; // gtaoPass dibuat malas (App.setAO)
+  return { composer, gtaoPass: null, scenePass, cityAoPass, berkasPass, outlinePass, vignettePass, tiltPass, bloomPass, gradingPass, fxaaPass }; // gtaoPass dibuat malas (App.setAO)
 }
 
 /** Render target HDR composer + DepthTexture (ukuran fisik; diperbarui composer.setSize). */

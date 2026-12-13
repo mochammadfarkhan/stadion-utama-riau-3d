@@ -2,12 +2,13 @@ import { tintVector } from './gradingShader.js';
 
 /**
  * Tampilan pasca-proses khusus interior (R29 Jalur B) memakai pass yang SUDAH ADA (grading, bloom, CityAoPass,
- * outline) — tanpa pass baru. Saat masuk: keadaan eksterior dipotret sekali; tiap frame interior menulis uniform
+ * outline) + BerkasSinarPass (berkas sinar volumetrik, R29 B12; mati di luar interior). Saat masuk: keadaan eksterior dipotret sekali; tiap frame interior menulis uniform
  * saja (tanpa kompilasi shader); saat keluar: potret dipulihkan persis (styleManager tidak perlu tahu).
  *
  * look = { grading:{saturation,contrast,strength,highlight,shadow,satKnee?,satCeil?,vignette?},
  *          bloom:{intensity,threshold}|null, ao:{radius,intensity,power,bias,strength,tint,...}|null,
- *          outline:{color,intensity,fadeStart,fadeEnd}|null }
+ *          outline:{color,intensity,fadeStart,fadeEnd}|null,
+ *          berkas?:{kepadatan,gain,g,waktu,kotak:{min,max},matahari,sorot}|null }   // BerkasSinarPass (pass baru, mati di luar)
  */
 
 const GRADE_KEYS = ['saturation', 'contrast', 'strength', 'satKnee', 'satCeil', 'vignette', 'bloomIntensity'];
@@ -28,6 +29,7 @@ export function snapshotPost(post) {
       minPx: ao.uMinPx.value, maxPx: ao.uMaxPx.value, blurDepth: ao.uBlurDepth.value,
     },
     outline: { enabled: post.outlinePass.enabled, color: ol.uColor.value.clone(), ...Object.fromEntries(OUTLINE_KEYS.map((k) => [k, ol[k].value])) },
+    berkas: { enabled: post.berkasPass.enabled },
   };
 }
 
@@ -52,6 +54,8 @@ export function restorePost(post, s) {
   ol.enabled = s.outline.enabled;
   ol.uniforms.uColor.value.copy(s.outline.color);
   for (const k of OUTLINE_KEYS) ol.uniforms[k].value = s.outline[k];
+  post.berkasPass.pakai(null); // lepas referensi lampu interior
+  post.berkasPass.enabled = s.berkas.enabled;
 }
 
 /** Terapkan tampilan interior (hanya tulis uniform + enabled). */
@@ -90,4 +94,5 @@ export function applyInteriorLook(post, look) {
     ol.uniforms.uFadeStart.value = look.outline.fadeStart;
     ol.uniforms.uFadeEnd.value = look.outline.fadeEnd;
   }
+  post.berkasPass.enabled = post.berkasPass.pakai(look.berkas); // berkas sinar ray-marching; null/tanpa lampu menyala = lewati
 }

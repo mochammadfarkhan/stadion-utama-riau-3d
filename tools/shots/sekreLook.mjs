@@ -18,6 +18,8 @@ const { values: o } = parseArgs({ options: {
   wait: { type: 'string', default: '9000' }, js: { type: 'string', default: '' }, only: { type: 'string', default: '' }, frames: { type: 'string', default: '120' },
   hujan: { type: 'boolean', default: false }, // selasar basah memantul (hujan sejak masuk; beri --wait ≥ 9000)
   ulang: { type: 'boolean', default: false }, // bidikan kedua 0,9 detik kemudian (<nama>-b.jpg): efek bergerak (riak genangan, kedip)
+  'js-shot': { type: 'string', default: '' }, // ekspresi JS dievaluasi SETELAH kamera diposisikan, sebelum bidikan (mis. ubah uniform berkas sinar); hasilnya dicetak.
+  // Bila diawali '[': larik JSON [{"n":"nama","js":"ekspresi"},…] → satu bidikan per varian (<nama>__<n>.jpg) dalam sesi yang sama.
 } });
 
 const SUDUT = {
@@ -26,6 +28,8 @@ const SUDUT = {
   lemari: { position: [-0.8, 1.55, -1.2], target: [1.5, 1.1, 2.8], fov: 70 },
   genangan: { position: [-0.1, 1.55, -0.9], target: [1.3, 0.1, 1.0], fov: 70 }, // dekat genangan bocor atap
   atap: { position: [0.6, 1.5, -1.6], target: [1.45, 3.6, -0.2], fov: 70 }, // noda bocor plafon di atas genangan
+  jendela: { position: [1.6, 1.5, 1.9], target: [-1.95, 1.3, -3.0], fov: 70 }, // menghadap jendela kiri dari dalam: sinar searah cahaya (berkas sinar)
+  pintu: { position: [0.5, 1.5, 2.0], target: [-0.3, 1.3, -3.0], fov: 70 }, // menghadap pintu dari dalam
   keluar: { position: [0.3, 1.5, -3.7], target: [5.0, 0.0, -5.2], fov: 70 }, // dari selasar menyusuri lantai semen (basah saat --hujan)
 };
 const JAM = { siang: 12, sore: 16, malam: 20 };
@@ -111,7 +115,14 @@ async function main() {
         const name = `${sudut}-${jam}`;
         if (o.only && !o.only.split(',').includes(name)) continue;
         await page.evaluate(PAGE.shot, { hour, pose, wait: jam === 'malam' ? Number(o.wait) : 3000 });
-        await page.screenshot({ path: join(o.out, `${name}.jpg`), type: 'jpeg', quality: 88 });
+        const varian = o['js-shot'].startsWith('[') ? JSON.parse(o['js-shot']) : [{ n: '', js: o['js-shot'] }];
+        for (const v of varian) {
+          if (v.js) {
+            console.log('js-shot', name, v.n, JSON.stringify(await page.evaluate(v.js)));
+            await new Promise((r) => setTimeout(r, 700)); // beri waktu satu-dua frame dengan nilai baru
+          }
+          await page.screenshot({ path: join(o.out, `${name}${v.n ? `__${v.n}` : ''}.jpg`), type: 'jpeg', quality: 88 });
+        }
         if (o.ulang) {
           await new Promise((r) => setTimeout(r, 900));
           await page.screenshot({ path: join(o.out, `${name}-b.jpg`), type: 'jpeg', quality: 88 });

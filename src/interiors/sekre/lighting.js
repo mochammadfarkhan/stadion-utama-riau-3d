@@ -18,7 +18,6 @@ import { directionFromAngles } from '../../world/Lighting.js';
 import { makeRng } from '../../entities/util.js';
 import { SELASAR, WINDOW, WINDOW_CENTER, DOOR, TL_POS, ROOM } from './data.js';
 import { sekreLook } from './look.js';
-import { createBerkasSinar } from './berkasSinar.js';
 
 export const TL_ON_FROM = 17.5;
 export const TL_ON_UNTIL = 6;
@@ -177,7 +176,6 @@ export function createSekreLighting({ renderer = null, scene }) {
   laptopGlow.position.set(1.5, 1.05, 1.2);
   const motes = createMotes();
   const sorot = createSorotSore();
-  const berkas = createBerkasSinar(SOROT_SORE.pos); // R29 B4: berkas sinar sore lewat jendela & pintu
   // LED ungu suasana malam (foto 2, 3): strip emisif keliling plafon ruang utama + satu PointLight ungu
   const ledMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
   ledMat.name = 'sekre:led-ungu';
@@ -188,7 +186,7 @@ export function createSekreLighting({ renderer = null, scene }) {
   led.name = 'led-ungu';
   const ledLight = new THREE.PointLight(LED_COLOR, 0, 0, 2);
   ledLight.position.set(0, ROOM.h - 0.4, 0);
-  group.add(hemi, ...tl, windowSpot, windowSpot.target, doorSpot, doorSpot.target, sun, sun.target, laptopGlow, motes, led, ledLight, sorot, sorot.target, berkas.mesh);
+  group.add(hemi, ...tl, windowSpot, windowSpot.target, doorSpot, doorSpot.target, sun, sun.target, laptopGlow, motes, led, ledLight, sorot, sorot.target);
 
   let envRT = null;
   if (renderer) {
@@ -272,7 +270,6 @@ export function createSekreLighting({ renderer = null, scene }) {
       sun.position.copy(sun.target.position).addScaledVector(dir, 12);
       sun.shadow.autoUpdate = beam > 0.01;
 
-      berkas.update(1.1 * sore * day + 0.15 * beam, t, s.fx !== false);
       motes.material.opacity = (0.15 + 0.5 * beam + 0.6 * sore) * day * wet;
       motes.position.y = 0.04 * Math.sin(t * 0.3);
       const night = 1 - day;
@@ -285,7 +282,9 @@ export function createSekreLighting({ renderer = null, scene }) {
       scene.environmentIntensity = (0.05 + 0.25 * day * wet + 0.04 * level) * (1 - 0.8 * sore);
       exposure = stepExposure(exposure, interiorExposure(day, level), d);
       s.setExposure?.(exposure);
-      s.setLook?.(sekreLook({ day, sore, tl: level, rain, fx: s.fx !== false }));
+      const look = sekreLook({ day, sore, tl: level, rain, fx: s.fx !== false });
+      if (look.berkas) Object.assign(look.berkas, { waktu: t, matahari: sun, sorot }); // R29 B12: BerkasSinarPass membaca peta bayangan kedua lampu
+      s.setLook?.(look);
     },
     /** Lepas sumber daya di luar pohon scene: peta bayangan & env map. */
     dispose() {
