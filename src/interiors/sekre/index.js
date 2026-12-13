@@ -21,6 +21,7 @@ import { createSekreNpcs } from './npcs.js';
 import { createSekreInteractables } from './interactables.js';
 import { createSekreLighting } from './lighting.js';
 import { createPantulanLantai } from './pantulan.js';
+import { createGenangan } from './genangan.js';
 import { createProbeRuang } from './probeRuang.js';
 import { createSekreAudio } from './audio.js';
 import { SEKRE_PHOTO_PRESETS } from './photo.js';
@@ -75,7 +76,9 @@ async function buildSekre(ctx) {
     };
   });
   const pantulan = createPantulanLantai({ renderer: ctx.renderer ?? null, scene }); // R29 B10: keramik & semen basah memantul
-  for (const m of room.lantai) pantulan.pasang(m);
+  const genangan = createGenangan(); // R29 B11: bocor atap, tetes AC, jejak basah saat hujan
+  pantulan.pasang(room.lantai.ruang, genangan);
+  pantulan.pasang(room.lantai.selasar);
   const probe = createProbeRuang({ renderer: ctx.renderer ?? null, scene, tanpa: (fn) => pantulan.tanpa(fn) });
   probe.pasang(materials.glass, 0.9); // kaca nako/lemari + logam & cat besi memantul isi ruangan, bukan env generik
   probe.pasang(materials.metal, 0.6);
@@ -130,6 +133,7 @@ async function buildSekre(ctx) {
       update: (dt) => {
         const aktif = ctx.store?.get?.('graphics.efekInterior') !== false;
         pantulan.update(aktif);
+        genangan.update(aktif, room.basah, dt);
         probe.update(dt, { aktif, hour: hour(), tlOn: lighting.tlOn, rain: rain() });
       },
     },

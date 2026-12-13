@@ -15,6 +15,7 @@ import { styleState } from '../../engine/styleState.js';
 import { loadPbr } from '../../world/textures/pbr.js';
 import { TILE_M, tierForQuality } from '../../world/textures/pbrCore.js';
 import { pakaiPermukaan } from './permukaan.js';
+import { BOCOR_ATAP } from './genangan.js';
 
 const PLESTER_M = 2.0; // meter per ulangan tekstur plester
 const KERAMIK_M = 1.2; // 2 × 2 ubin 60 cm (foto: keramik putih besar)
@@ -392,8 +393,8 @@ function rainGeometry() {
 
 /**
  * @param {{renderer?: THREE.WebGLRenderer|null}} opts
- * @returns {{staticGroup: THREE.Group, dynamicGroup: THREE.Group, lantai: THREE.MeshStandardMaterial[], update(dt:number, s:{rain:number}): void}}
- *   lantai = bahan lantai datar (keramik ruang, semen selasar) yang boleh memantul (pantulan.js)
+ * @returns {{staticGroup: THREE.Group, dynamicGroup: THREE.Group, lantai: {ruang: THREE.MeshStandardMaterial, selasar: THREE.MeshStandardMaterial}, basah: number, update(dt:number, s:{rain:number}): void}}
+ *   lantai = bahan lantai datar yang boleh memantul (pantulan.js); basah = kebasahan ruang 0..1 (genangan.js)
  */
 export function buildRoom({ renderer = null } = {}) {
   const tex = (draw, w, h, seed) => {
@@ -407,7 +408,7 @@ export function buildRoom({ renderer = null } = {}) {
   upgradeWallWithPbr(plester, PLESTER_M);
   pakaiPermukaan(plester, 'plester'); // noda lembap, bekas tangan saklar (R29 B3)
   pakaiPermukaan(keramik, 'keramik');
-  pakaiPermukaan(plafon, 'plafon');
+  pakaiPermukaan(plafon, 'plafon', { bocor: BOCOR_ATAP }); // noda bocor di atas genangan lantai (R29 B11)
   const facadeCanvas = makeCanvas(1024, 256);
   drawFacade(facadeCanvas.getContext('2d'), 1024, 256, SELASAR_SEBERANG);
   const facade = new THREE.MeshStandardMaterial({ map: canvasTexture(facadeCanvas, renderer), roughness: 0.9 });
@@ -447,7 +448,9 @@ export function buildRoom({ renderer = null } = {}) {
   return {
     staticGroup,
     dynamicGroup,
-    lantai: [keramik, selasarFloor],
+    lantai: { ruang: keramik, selasar: selasarFloor },
+    /** Kebasahan ruang 0..1 (hujan: basah cepat, kering lambat); dipakai genangan lantai. */
+    get basah() { return wet; },
     update(dt, { rain: intensity = 0 } = {}) {
       const d = Number.isFinite(dt) ? Math.max(0, dt) : 0;
       const target = Math.max(0, Math.min(1, intensity));

@@ -17,12 +17,15 @@ const { values: o } = parseArgs({ options: {
   out: { type: 'string', default: join(ROOT, 'renders', 'sekre-look') }, preset: { type: 'string', default: 'tinggi' },
   wait: { type: 'string', default: '9000' }, js: { type: 'string', default: '' }, only: { type: 'string', default: '' }, frames: { type: 'string', default: '120' },
   hujan: { type: 'boolean', default: false }, // selasar basah memantul (hujan sejak masuk; beri --wait ≥ 9000)
+  ulang: { type: 'boolean', default: false }, // bidikan kedua 0,9 detik kemudian (<nama>-b.jpg): efek bergerak (riak genangan, kedip)
 } });
 
 const SUDUT = {
   masuk: { position: [-0.45, 1.6, -3.35], target: [0.4, 1.0, 2.0], fov: 70 },
   sofa: { position: [1.4, 1.55, 0.3], target: [-2.4, 0.75, 0.3], fov: 70 },
   lemari: { position: [-0.8, 1.55, -1.2], target: [1.5, 1.1, 2.8], fov: 70 },
+  genangan: { position: [-0.1, 1.55, -0.9], target: [1.3, 0.1, 1.0], fov: 70 }, // dekat genangan bocor atap
+  atap: { position: [0.6, 1.5, -1.6], target: [1.45, 3.6, -0.2], fov: 70 }, // noda bocor plafon di atas genangan
   keluar: { position: [0.3, 1.5, -3.7], target: [5.0, 0.0, -5.2], fov: 70 }, // dari selasar menyusuri lantai semen (basah saat --hujan)
 };
 const JAM = { siang: 12, sore: 16, malam: 20 };
@@ -109,6 +112,10 @@ async function main() {
         if (o.only && !o.only.split(',').includes(name)) continue;
         await page.evaluate(PAGE.shot, { hour, pose, wait: jam === 'malam' ? Number(o.wait) : 3000 });
         await page.screenshot({ path: join(o.out, `${name}.jpg`), type: 'jpeg', quality: 88 });
+        if (o.ulang) {
+          await new Promise((r) => setTimeout(r, 900));
+          await page.screenshot({ path: join(o.out, `${name}-b.jpg`), type: 'jpeg', quality: 88 });
+        }
         const t = await page.evaluate(PAGE.timing, Number(o.frames));
         console.log('shot', name, JSON.stringify(t));
       }

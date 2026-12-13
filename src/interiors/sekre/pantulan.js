@@ -8,6 +8,7 @@
  *   (sudah HDR + berlampu), diburamkan menurut roughness lewat bias mip. BRDF three (fresnel, DFG) tetap yang
  *   menimbang → dekat kaki hampir tak tampak, makin jauh/landai makin jelas (fisik). Hanya normal mendatar di y≈planeY
  *   (plint & dinding tidak) dan roughness < ~0,8 (semen kering tidak, semen basah ya).
+ * - Genangan air di lantai (genangan.js) ikut lewat pasang(mat, genangan): ubin gelap, roughness ≈ 0, pantulan diperkuat.
  * - Hanya saat efek interior aktif (preset Sedang/Tinggi): `on` dari update(); mati = tanpa render tambahan.
  * Murni di sisi matematika: updateMirrorCamera (diuji di tests/sekrePantulan.test.js).
  */
@@ -66,17 +67,28 @@ export function updateMirrorCamera(camera, mirror, texMatrix, planeY = 0, clipBi
 
 const fmt = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
 
+/** Sebelum lights_physical_fragment: kerataan lantai (gnDatar) + keadaan genangan (nol bila tanpa genangan). */
+const DATAR = /* glsl */`
+float gnInti = 0.0;
+vec2 gnRiak = vec2(0.0);
+float gnDatar = smoothstep(0.94, 0.99, dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)))
+  * (1.0 - smoothstep(0.03, 0.06, abs(vPantulW.y - PANTUL_Y)));
+`;
+
 const FRAG = /* glsl */`
 #if defined( RE_IndirectSpecular )
   {
-    vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-    float datar = smoothstep(0.94, 0.99, dot(normalize(normal), upV)) * (1.0 - smoothstep(0.03, 0.06, abs(vPantulW.y - PANTUL_Y)));
-    float cermin = datar * (1.0 - smoothstep(0.45, 0.8, material.roughness)) * uPantulOn;
-    vec4 pc = uPantulM * vec4(vPantulW, 1.0);
+    float cermin = gnDatar * (1.0 - smoothstep(0.45, 0.8, material.roughness)) * uPantulOn;
+    vec4 pc = uPantulM * vec4(vPantulW + vec3(gnRiak.x, 0.0, gnRiak.y), 1.0);
     vec3 pantul = texture2D(tPantul, pc.xy / pc.w, material.roughness * PANTUL_BLUR).rgb;
-    radiance = mix(radiance, pantul * uPantulGain, cermin);
+    radiance = mix(radiance, pantul * uPantulGain * (1.0 + 0.5 * gnInti), cermin);
   }
 #endif
+`;
+
+/** Setelah lights_fragment_end: bintik sorot lampu titik pada air terlalu tajam (pantulan tabung sudah dari target). */
+const REDAM = /* glsl */`
+reflectedLight.directSpecular *= 1.0 - 0.9 * gnInti;
 `;
 
 const NOOP = Object.freeze({ pasang: (mat) => mat, update() {}, tanpa: (fn) => fn(), dispose() {}, get aktif() { return false; } });
@@ -143,13 +155,16 @@ export function createPantulanLantai({ renderer, scene, planeY = 0 }) {
   };
 
   return {
-    /** Tambal bahan lantai (MeshStandardMaterial) agar memantulkan target pantulan. Panggil sebelum render pertama. */
-    pasang(mat) {
+    /**
+     * Tambal bahan lantai (MeshStandardMaterial) agar memantulkan target pantulan. Panggil sebelum render pertama.
+     * @param {{uniforms:object, glslPars:string, glslBasah:string}|null} [genangan] dari genangan.js: bintik air di lantai
+     */
+    pasang(mat, genangan = null) {
       lantai.push(mat);
       const prev = mat.onBeforeCompile;
       mat.onBeforeCompile = (shader, r) => {
         prev?.call(mat, shader, r);
-        Object.assign(shader.uniforms, U);
+        Object.assign(shader.uniforms, U, genangan?.uniforms);
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vPantulW;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvPantulW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -161,11 +176,13 @@ uniform float uPantulOn;
 uniform float uPantulGain;
 varying vec3 vPantulW;
 #define PANTUL_Y ${fmt(planeY)}
-#define PANTUL_BLUR ${fmt(PANTULAN.blur)}`)
-          .replace('#include <lights_fragment_end>', `${FRAG}\n#include <lights_fragment_end>`);
+#define PANTUL_BLUR ${fmt(PANTULAN.blur)}
+${genangan?.glslPars ?? ''}`)
+          .replace('#include <lights_physical_fragment>', `${DATAR}${genangan?.glslBasah ?? ''}\n#include <lights_physical_fragment>`)
+          .replace('#include <lights_fragment_end>', `${FRAG}\n#include <lights_fragment_end>\n${REDAM}`);
       };
       const key = mat.customProgramCacheKey.bind(mat);
-      mat.customProgramCacheKey = () => `${key()}|pantul-${planeY}-${PANTULAN.blur}`;
+      mat.customProgramCacheKey = () => `${key()}|pantul-${planeY}-${PANTULAN.blur}${genangan ? '-genangan' : ''}`;
       mat.needsUpdate = true;
       return mat;
     },

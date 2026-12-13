@@ -4,7 +4,7 @@
  *   sekitar saklar, belang halus berfrekuensi rendah;
  * - keramik: roughness per ubin (60 cm) bervariasi + kusam di jalur lalu-lalang pintu → pantulan env tidak seragam;
  *   nat ubin kusam (memutus pantulan lantai, pantulan.js);
- * - plafon: bercak rembesan kekuningan bercincin.
+ * - plafon: bercak rembesan kekuningan bercincin + (opsional) noda bocor di atas genangan lantai (genangan.js).
  * Noise nilai 3D murah (hash) di koordinat dunia; satu varying. Matriks model mesh statis sekre = identitas.
  */
 import { DOOR } from './data.js';
@@ -52,7 +52,17 @@ const FRAG = {
     float bercak = smoothstep(0.62, 0.7, b);
     float cincin = smoothstep(0.69, 0.71, b) - smoothstep(0.71, 0.74, b);
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.82, 0.74, 0.56), bercak * 0.8) * (1.0 - 0.25 * cincin);
-  }`,
+  }
+  #ifdef BOCOR
+  {
+    // noda bocor atap di atas genangan lantai: piringan coklat bertepi tak beraturan + cincin gelap di batasnya
+    float jr = length(vSekreW.xz - BOCOR) * (0.85 + 0.3 * sekreNoise(vSekreW * 5.0));
+    float piring = 1.0 - smoothstep(0.12, 0.42, jr);
+    float tepi = smoothstep(0.3, 0.4, jr) * (1.0 - smoothstep(0.4, 0.5, jr));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.45, 0.3), piring * 0.65);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.22), tepi * 0.5);
+  }
+  #endif`,
 };
 
 const fmt = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
@@ -60,10 +70,11 @@ const fmt = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
 /**
  * @param {import('three').MeshStandardMaterial} mat
  * @param {'plester'|'keramik'|'plafon'} jenis
- * @param {{saklar?:number[]}} [o] posisi saklar ruang (S27)
+ * @param {{saklar?:number[], bocor?:number[]|null}} [o] posisi saklar ruang (S27); bocor = [x, z] noda bocor plafon
  */
-export function pakaiPermukaan(mat, jenis, { saklar = [-1.05, 1.35, -2.99] } = {}) {
-  const defs = `#define SAKLAR vec3(${saklar.map(fmt).join(', ')})\n#define PINTU_X ${fmt((DOOR.x0 + DOOR.x1) / 2)}\n`;
+export function pakaiPermukaan(mat, jenis, { saklar = [-1.05, 1.35, -2.99], bocor = null } = {}) {
+  const defs = `#define SAKLAR vec3(${saklar.map(fmt).join(', ')})\n#define PINTU_X ${fmt((DOOR.x0 + DOOR.x1) / 2)}\n`
+    + (bocor ? `#define BOCOR vec2(${bocor.map(fmt).join(', ')})\n` : '');
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     prev?.call(mat, shader, renderer);
@@ -75,7 +86,7 @@ export function pakaiPermukaan(mat, jenis, { saklar = [-1.05, 1.35, -2.99] } = {
       .replace('#include <common>', `#include <common>\n${defs}${NOISE}`)
       .replace(after, `${after}\n${FRAG[jenis]}`);
   };
-  mat.customProgramCacheKey = () => `sekre-permukaan-${jenis}`;
+  mat.customProgramCacheKey = () => `sekre-permukaan-${jenis}${bocor ? '-bocor' : ''}`;
   mat.needsUpdate = true;
   return mat;
 }
