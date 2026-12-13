@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { sunFromHour } from '../../sim/dayCycle.js';
+import { sunFromHour, lightingPreset } from '../../sim/dayCycle.js';
 import { directionFromAngles } from '../../world/Lighting.js';
 import { makeRng } from '../../entities/util.js';
 import { SELASAR, WINDOW, WINDOW_CENTER, DOOR, TL_POS, ROOM } from './data.js';
@@ -77,6 +77,8 @@ export function stepExposure(prev, target, dt) {
   if (!Number.isFinite(prev)) return target;
   return prev + (target - prev) * Math.min(1, Math.max(0, dt) * 1.5);
 }
+/** Kelompok cahaya yang di-bake terpisah ke atlas GI (R29 B13); GI linear terhadap intensitas, jadi bobot runtime = intensitas / nominal. */
+export const GI_GRUP = Object.freeze(['sore', 'langit', 'tl', 'led']);
 const LED_INTENSITY = 2; // 16 → 7 menyapu seluruh ruang ungu setelah draw ber-cahaya diperbaiki; 3 = aksen, TL tetap penerang utama
 
 /** Empat batang tipis menempel di sudut dinding-plafon (persegi hw × hd), satu geometri. */
@@ -204,6 +206,7 @@ export function createSekreLighting({ renderer = null, scene }) {
   let on = false;
   let t = 0;
   let exposure = null; // eksposur adaptasi mata (dihaluskan); null = frame pertama langsung ke target
+  let tlLevel = 0; // tingkat TL terakhir (termasuk kedip starter), untuk bobot GI
   const dir = new THREE.Vector3();
   const tint = new THREE.Color();
 
@@ -238,6 +241,7 @@ export function createSekreLighting({ renderer = null, scene }) {
       flicker = Math.max(0, flicker - d);
       const level = on ? (flicker > 0 && Math.sin(flicker * 47) < 0.3 ? 0.08 : 1) : 0;
       for (const l of tl) l.intensity = TL_INTENSITY * level;
+      tlLevel = level;
       if (s.tlMaterial) {
         s.tlMaterial.emissiveIntensity = 0.15 + 2.6 * level;
         s.tlMaterial.emissive.setHex(TL_WARNA);
@@ -285,6 +289,45 @@ export function createSekreLighting({ renderer = null, scene }) {
       const look = sekreLook({ day, sore, tl: level, rain, fx: s.fx !== false });
       if (look.berkas) Object.assign(look.berkas, { waktu: t, matahari: sun, sorot }); // R29 B12: BerkasSinarPass membaca peta bayangan kedua lampu
       s.setLook?.(look);
+    },
+    /**
+     * Bobot tiap kelompok cahaya GI (0..1; 1 = intensitas nominal saat di-bake). Hemisfer/env tidak ikut: itu ambien
+     * langit murah yang tetap dihitung real-time. Dipakai giSekre untuk mencampur atlas probe.
+     */
+    giBobot(out = {}) {
+      out.sore = clamp01(sorot.intensity / SOROT_SORE.intensity);
+      out.langit = clamp01(windowSpot.intensity / WINDOW_SPOT);
+      out.tl = clamp01(tlLevel);
+      out.led = clamp01(ledLight.intensity / LED_INTENSITY);
+      return out;
+    },
+    /**
+     * HANYA alat bake (tools/bake/sekreGi.mjs): nyalakan SATU kelompok pada intensitas nominal, matikan semua lampu lain
+     * (hemisfer, env, matahari, laptop). Langit memakai warna latar siang sebagai pemancar. Sinkron: tak ada frame di antara
+     * karena App.update yang akan menimpa nilai ini.
+     * @param {'sore'|'langit'|'tl'|'led'} grup
+     */
+    siapkanBake(grup, { tlMaterial = null } = {}) {
+      const g = (nama) => grup === nama;
+      hemi.intensity = 0;
+      scene.environmentIntensity = 0;
+      sun.intensity = 0;
+      laptopGlow.intensity = 0;
+      for (const l of tl) l.intensity = g('tl') ? TL_INTENSITY : 0;
+      if (tlMaterial) {
+        tlMaterial.emissive.setHex(TL_WARNA);
+        tlMaterial.emissiveIntensity = g('tl') ? 0.15 + 2.6 : 0;
+      }
+      windowSpot.color.setHex(0xfff6ea);
+      doorSpot.color.setHex(0xfff6ea);
+      windowSpot.intensity = g('langit') ? WINDOW_SPOT : 0;
+      doorSpot.intensity = g('langit') ? DOOR_SPOT : 0;
+      sorot.intensity = g('sore') ? SOROT_SORE.intensity : 0;
+      sorot.shadow.autoUpdate = true; // peta bayangan sorot harus ikut dirender ulang di dalam bake
+      sorot.shadow.needsUpdate = true;
+      ledLight.intensity = g('led') ? LED_INTENSITY : 0;
+      ledMat.color.setHex(LED_COLOR).multiplyScalar(g('led') ? 0.15 + 2.2 : 0);
+      if (scene.background?.isColor) scene.background.setHex(g('langit') ? lightingPreset(12).fogColor : 0x000000);
     },
     /** Lepas sumber daya di luar pohon scene: peta bayangan & env map. */
     dispose() {

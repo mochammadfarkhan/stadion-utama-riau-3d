@@ -23,6 +23,7 @@ import { createSekreLighting } from './lighting.js';
 import { createPantulanLantai } from './pantulan.js';
 import { createGenangan } from './genangan.js';
 import { createProbeRuang } from './probeRuang.js';
+import { createGiSekre } from './giSekre.js';
 import { createSekreAudio } from './audio.js';
 import { SEKRE_PHOTO_PRESETS } from './photo.js';
 import { createPenandaFokus } from './penandaFokus.js';
@@ -79,6 +80,8 @@ async function buildSekre(ctx) {
   const genangan = createGenangan(); // R29 B11: bocor atap, tetes AC, jejak basah saat hujan
   pantulan.pasang(room.lantai.ruang, genangan);
   pantulan.pasang(room.lantai.selasar);
+  const gi = createGiSekre({ scene }); // R29 B13: GI terbake (grid probe SH, atlas di-bake offline per kelompok cahaya)
+  const giBobot = {};
   const probe = createProbeRuang({ renderer: ctx.renderer ?? null, scene, tanpa: (fn) => pantulan.tanpa(fn) });
   probe.pasang(materials.glass, 0.9); // kaca nako/lemari + logam & cat besi memantul isi ruangan, bukan env generik
   probe.pasang(materials.metal, 0.6);
@@ -138,6 +141,11 @@ async function buildSekre(ctx) {
       },
     },
     {
+      id: 'interior.sekre.gi',
+      phase: 'world',
+      update: () => gi.update(ctx.store?.get?.('graphics.efekInterior') !== false, lighting.giBobot(giBobot)),
+    },
+    {
       id: 'interior.sekre.audio',
       phase: 'world',
       update: (dt) => audio.update(dt, { fanOn: furniture.fanOn, rain: rain(), talkers: npcs.talkers, gitar: npcs.isActive('gitar') }),
@@ -153,7 +161,7 @@ async function buildSekre(ctx) {
     systems,
     ready,
     /** Akses dev/E2E (window.__sim.portal.current.built.debug). */
-    debug: { npcs, lighting, furniture },
+    debug: { npcs, lighting, furniture, materials, pantulan, gi },
     /** Portal: benda interaktif yang sedang disorot (null = tidak ada). */
     setFocus: (item) => penanda.setFocus(item),
     /** Sumber daya di luar pohon scene; pohon scene + scope dilepas portal. */
@@ -163,6 +171,7 @@ async function buildSekre(ctx) {
       npcs.dispose();
       probe.dispose();
       pantulan.dispose();
+      gi.dispose();
       lighting.dispose();
       furniture.dispose();
       penanda.dispose();
