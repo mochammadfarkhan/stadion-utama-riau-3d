@@ -3,6 +3,7 @@
  * - plester: noda lembap naik dari lantai (pita bergelombang ±0,1–0,45 m, keabu-hijauan), bekas tangan kusam di
  *   sekitar saklar, belang halus berfrekuensi rendah;
  * - keramik: roughness per ubin (60 cm) bervariasi + kusam di jalur lalu-lalang pintu → pantulan env tidak seragam;
+ *   nat ubin kusam (memutus pantulan lantai, pantulan.js);
  * - plafon: bercak rembesan kekuningan bercincin.
  * Noise nilai 3D murah (hash) di koordinat dunia; satu varying. Matriks model mesh statis sekre = identitas.
  */
@@ -39,6 +40,11 @@ const FRAG = {
     jalur *= 1.0 - smoothstep(-3.0, 0.5, vSekreW.z);
     roughnessFactor = clamp(roughnessFactor + 0.22 * r * r + 0.22 * jalur * sekreNoise(vSekreW * 3.0) + 0.05 * sekreNoise(vSekreW * 11.0), 0.04, 1.0);
     diffuseColor.rgb *= 1.0 - 0.06 * jalur;
+    // nat (lebar ±7 mm di batas ubin 60 cm) kusam: memutus pantulan lantai di garis nat; meredup bila < 1 piksel (tanpa kerlip)
+    vec2 jarakNat = abs(fract(vSekreW.xz / 0.6 + 0.5) - 0.5) * 0.6;
+    float px = max(fwidth(vSekreW.x), fwidth(vSekreW.z)) + 1e-4;
+    float nat = (1.0 - smoothstep(0.0035 - 0.5 * px, 0.0040 + 0.5 * px, min(jarakNat.x, jarakNat.y))) * clamp(0.007 / px, 0.0, 1.0);
+    roughnessFactor = mix(roughnessFactor, 0.92, nat);
   }`,
   plafon: /* glsl */`
   {

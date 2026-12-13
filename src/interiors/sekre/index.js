@@ -20,6 +20,8 @@ import { buildBoards } from './boards.js';
 import { createSekreNpcs } from './npcs.js';
 import { createSekreInteractables } from './interactables.js';
 import { createSekreLighting } from './lighting.js';
+import { createPantulanLantai } from './pantulan.js';
+import { createProbeRuang } from './probeRuang.js';
 import { createSekreAudio } from './audio.js';
 import { SEKRE_PHOTO_PRESETS } from './photo.js';
 import { createPenandaFokus } from './penandaFokus.js';
@@ -72,6 +74,12 @@ async function buildSekre(ctx) {
       lighting: createSekreLighting({ renderer: ctx.renderer ?? null, scene }),
     };
   });
+  const pantulan = createPantulanLantai({ renderer: ctx.renderer ?? null, scene }); // R29 B10: keramik & semen basah memantul
+  for (const m of room.lantai) pantulan.pasang(m);
+  const probe = createProbeRuang({ renderer: ctx.renderer ?? null, scene, tanpa: (fn) => pantulan.tanpa(fn) });
+  probe.pasang(materials.glass, 0.9); // kaca nako/lemari + logam & cat besi memantul isi ruangan, bukan env generik
+  probe.pasang(materials.metal, 0.6);
+  probe.pasang(materials.catBesi, 0.7);
   const staticRoot = new THREE.Group();
   staticRoot.add(room.staticGroup, furniture.staticGroup, boards.group);
   const merged = mergeStatic(staticRoot);
@@ -91,6 +99,7 @@ async function buildSekre(ctx) {
     withScope(ctx.scope, () => furniture.loadModels(isCancelled)),
     boards.redrawWhenFontsReady(isCancelled),
   ]);
+  ready.then(() => probe.ubah());
 
   const hour = () => (Number.isFinite(ctx.time?.hour) ? ctx.time.hour : 12);
   const rain = () => (Number.isFinite(ctx.weather?.intensity) ? ctx.weather.intensity : 0);
@@ -116,6 +125,15 @@ async function buildSekre(ctx) {
       }),
     },
     {
+      id: 'interior.sekre.pantulan',
+      phase: 'world',
+      update: (dt) => {
+        const aktif = ctx.store?.get?.('graphics.efekInterior') !== false;
+        pantulan.update(aktif);
+        probe.update(dt, { aktif, hour: hour(), tlOn: lighting.tlOn, rain: rain() });
+      },
+    },
+    {
       id: 'interior.sekre.audio',
       phase: 'world',
       update: (dt) => audio.update(dt, { fanOn: furniture.fanOn, rain: rain(), talkers: npcs.talkers, gitar: npcs.isActive('gitar') }),
@@ -139,6 +157,8 @@ async function buildSekre(ctx) {
       disposed = true;
       audio.dispose();
       npcs.dispose();
+      probe.dispose();
+      pantulan.dispose();
       lighting.dispose();
       furniture.dispose();
       penanda.dispose();

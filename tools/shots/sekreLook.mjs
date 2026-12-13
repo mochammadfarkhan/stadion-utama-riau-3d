@@ -16,12 +16,14 @@ const PORT = 5177;
 const { values: o } = parseArgs({ options: {
   out: { type: 'string', default: join(ROOT, 'renders', 'sekre-look') }, preset: { type: 'string', default: 'tinggi' },
   wait: { type: 'string', default: '9000' }, js: { type: 'string', default: '' }, only: { type: 'string', default: '' }, frames: { type: 'string', default: '120' },
+  hujan: { type: 'boolean', default: false }, // selasar basah memantul (hujan sejak masuk; beri --wait ≥ 9000)
 } });
 
 const SUDUT = {
   masuk: { position: [-0.45, 1.6, -3.35], target: [0.4, 1.0, 2.0], fov: 70 },
   sofa: { position: [1.4, 1.55, 0.3], target: [-2.4, 0.75, 0.3], fov: 70 },
   lemari: { position: [-0.8, 1.55, -1.2], target: [1.5, 1.1, 2.8], fov: 70 },
+  keluar: { position: [0.3, 1.5, -3.7], target: [5.0, 0.0, -5.2], fov: 70 }, // dari selasar menyusuri lantai semen (basah saat --hujan)
 };
 const JAM = { siang: 12, sore: 16, malam: 20 };
 
@@ -34,11 +36,11 @@ function loadPlaywright() {
 }
 
 const PAGE = {
-  async enter() {
+  async enter(hujan) {
     const s = window.__sim;
     s.rig.exitPov();
     s.store.set('sky.advanceTime', false);
-    s.store.set('weather.raining', false);
+    s.store.set('weather.raining', Boolean(hujan));
     await s.fastTravel('unri-sekre');
     const t0 = performance.now();
     while (!s.app.scene.getObjectByName('region:unri-lembaga')?.userData.lembagaReady && performance.now() - t0 < 90000) await new Promise((r) => setTimeout(r, 200));
@@ -65,14 +67,17 @@ const PAGE = {
     const r = s.app.renderer;
     const gl = r.getContext();
     const px = new Uint8Array(4);
-    for (let i = 0; i < 10; i += 1) s.app.renderFrame();
+    // loop sinkron tak memberi sistem giliran: tandai frame baru tiap iterasi agar render pantulan lantai ikut terukur
+    const tick = s.portal.current?.built?.systems?.find((x) => x.id === 'interior.sekre.pantulan');
+    const frame = () => { tick?.update(0); s.app.renderFrame(); };
+    for (let i = 0; i < 10; i += 1) frame();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const t0 = performance.now();
-    for (let i = 0; i < frames; i += 1) s.app.renderFrame();
+    for (let i = 0; i < frames; i += 1) frame();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // satu sinkron di akhir: throughput, bukan latensi
     const ms = (performance.now() - t0) / frames;
     r.info.reset();
-    s.app.renderFrame();
+    frame();
     return { exp: Math.round(r.toneMappingExposure * 1000) / 1000, ms: Math.round(ms * 100) / 100, calls: r.info.render.calls, tex: r.info.memory.textures, geo: r.info.memory.geometries };
   },
 };
@@ -94,7 +99,7 @@ async function main() {
     await page.evaluate((p) => window.__sim.store.set('graphics.preset', p), o.preset);
     await page.getByText('Mulai Petualangan').click().catch(() => {});
     await new Promise((r) => setTimeout(r, 1500));
-    console.log('state', await page.evaluate(PAGE.enter));
+    console.log('state', await page.evaluate(PAGE.enter, o.hujan));
     if (o.js) console.log('js', JSON.stringify(await page.evaluate(o.js))); // dev: mis. "window.__sim.app.post.cityAoPass.uniforms.uDebug.value=1"
     const gpu = await page.evaluate(() => { const gl = window.__sim.app.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; });
     console.log('gpu', gpu);

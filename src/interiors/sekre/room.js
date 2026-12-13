@@ -392,7 +392,8 @@ function rainGeometry() {
 
 /**
  * @param {{renderer?: THREE.WebGLRenderer|null}} opts
- * @returns {{staticGroup: THREE.Group, dynamicGroup: THREE.Group, update(dt:number, s:{rain:number}): void}}
+ * @returns {{staticGroup: THREE.Group, dynamicGroup: THREE.Group, lantai: THREE.MeshStandardMaterial[], update(dt:number, s:{rain:number}): void}}
+ *   lantai = bahan lantai datar (keramik ruang, semen selasar) yang boleh memantul (pantulan.js)
  */
 export function buildRoom({ renderer = null } = {}) {
   const tex = (draw, w, h, seed) => {
@@ -446,6 +447,7 @@ export function buildRoom({ renderer = null } = {}) {
   return {
     staticGroup,
     dynamicGroup,
+    lantai: [keramik, selasarFloor],
     update(dt, { rain: intensity = 0 } = {}) {
       const d = Number.isFinite(dt) ? Math.max(0, dt) : 0;
       const target = Math.max(0, Math.min(1, intensity));

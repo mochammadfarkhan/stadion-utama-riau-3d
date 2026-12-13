@@ -10,7 +10,7 @@ export const QUALITY_PRESETS = Object.freeze({
     'graphics.shadowQuality': 'rendah',
     'graphics.outline': false,
     'graphics.bloom': false,
-    'graphics.efekInterior': false, // interior: AO kontak, bloom, berkas sinar (grading tetap)
+    'graphics.efekInterior': false, // interior: AO kontak, bloom, berkas sinar, pantulan lantai + probe kaca/logam (grading tetap)
     'graphics.kartuDaun': false,
     'graphics.tanahPbr': 'rendah',
     'graphics.crowdDensity': 0.4,
