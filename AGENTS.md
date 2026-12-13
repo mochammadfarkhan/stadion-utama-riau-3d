@@ -24,5 +24,6 @@ Proyek hobi: **cepat dan sederhana mengalahkan lengkap**. Bahasa: Indonesia. Ker
 - Perbaikan dari kritik: `docs/rencana/README.md` (satu kartu = satu commit). Kota: `docs/kota/PLAN.md`.
 - Model 3D: `docs/model/RESEP.md` (tanpa `generate_3d`); detail landmark kecil: `docs/model/POTONGAN.md` + `src/city/parts.data.js`.
 - Blender: `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --python-expr "import runpy;print(runpy.run_path(r'<skrip>')['build']())"`; skrip di `assets-src/blender/`.
+- Sekre (cahaya, pantulan, berkas sinar, GI): `docs/rencana/R29-sekre-blender-shader.md` B10–B13. GI terbake dibuat ulang dengan `node tools/bake/sekreGi.mjs` bila denah/perabot/lampu sekre berubah banyak; bidik: `tools/shots/sekreLook.mjs` (`--js-shot` varian parameter).
 - Alat pratinjau (dev): `/ruang-uji.html` (`tools/shots/uji.mjs --q "orang=…&anim=…"`), `/kit-gallery.html` (`kit=K14&fokus=0`, `malam=1`; bidik semua: `tests/e2e/kitGallery.shot.mjs --out renders/galeri-kit`).
 - Arsip rencana lama ada di luar repo (`../stadion-arsip/`): jangan dibaca.

@@ -98,6 +98,15 @@ Tujuan: sekre tampak hangat, hidup, dan konsisten dengan target seni "low poly j
 
 **Selesai bila:** tiga sudut × tiga waktu menunjukkan beda yang jelas; tidak ada error GL di konsol; FPS dalam target; semua efek punya saklar kualitas (Rendah memangkas AO/volumetrik/bloom) lewat `src/config/quality.js`; tes logika murni (mis. `limitSaturation`) tetap lulus.
 
+## 3b. Jalur C — gambar AI (Nano Banana) untuk detail konten [USULAN 2026-12-13, menunggu go user]
+
+Latar: selisih terbesar dengan gambar kolam rujukan user adalah detail konten (grunge, noda, puing, tekstur kotor), bukan teknik render: pantulan, genangan, berkas sinar, dan GI sudah ada (B10–B13). Apakah proyek rujukan memakai gambar AI **tidak bisa dipastikan dari tangkapan layar** [INFERENSI]; tabel tekniknya (GI terbake, pantulan planar, berkas ray-marching) tidak membutuhkannya, tetapi tekstur/decal kotor memang lazim dibuat dengan gambar AI atau pindaian foto.
+
+- **Alat**: `mcp__blender__generate_image` (Nano Banana; hasil PNG ke disk). Berbayar per panggilan, jadi **tanya user dulu: go + batas jumlah gambar**. Jalankan lewat subagen per kelompok supaya gambar tidak memenuhi konteks utama; subagen hanya mengembalikan path + catatan.
+- **Alur**: (1) gambar rujukan per sudut sekre (masuk, sofa, lemari, jendela, pintu, plafon) yang diikuti skrip Blender untuk mengubah bentuk (kebiasaan "ikuti gambar Flow"; shader/tekstur saja tidak cukup menurut user); (2) tekstur bisa-diulang untuk ubin lusuh, cat dinding bernoda, plafon bocor, semen selasar → dibuat mulus (sharp/PIL) lalu dipak satu atlas RGBA 1024² (R kotoran, G noda air, B aus tepi, A cat mengelupas ≈ 5,3 MB) dan disampel di `permukaan.js` (di bawah anggaran 70 MB); (3) decal noda/retak; (4) lukisan latar jendela (selasar/kampus).
+- **Aturan**: tanpa teks atau nama karangan di poster/papan (nama ERC/D5 ditulis sendiri); hasil AI hanya masukan, tetap diperiksa dengan bidikan sebelum/sesudah dari kamera game; hak pakai gambar AI [INFERENSI: periksa ketentuan layanan]; bake GI diulang (`node tools/bake/sekreGi.mjs`) bila bentuk ruang berubah banyak.
+- **Tahap usulan**: 1) ±6 gambar rujukan sudut; 2) ±4 tekstur bisa-diulang; 3) pasang + bidik + ukur memori tekstur.
+
 ## 4. Koordinasi dua agen
 
 - Jalur A menyentuh: `assets-src/blender/unri/*`, `public/models/*`, `data.js` (`HQ_ASET`/`GLB_ASET`), `perabot/*.js`.
