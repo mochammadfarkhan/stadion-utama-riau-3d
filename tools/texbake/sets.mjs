@@ -16,14 +16,14 @@ export const SETS = Object.freeze([
   { name: 'soilDry', id: 'Ground054', category: 'tanah-kering', tileM: 3.5 },
   { name: 'gravel', id: 'Gravel023', category: 'kerikil', tileM: 1.5 },
   { name: 'moss', id: 'Moss002', category: 'lumut', tileM: 1.5 },
-  { name: 'plaster', id: 'Plaster001', category: 'plester', tileM: 2, big: true },
+  { name: 'plaster', id: 'Plaster001', category: 'plester', tileM: 2 },
   { name: 'concrete', id: 'Concrete034', category: 'beton', tileM: 2.2 },
   { name: 'paving', id: 'PavingStones070', category: 'paving', tileM: 1.15 },
   { name: 'asphalt', id: 'Asphalt031', category: 'aspal', tileM: 2.5 },
-  { name: 'roofSteel', id: 'CorrugatedSteel005', category: 'atap-seng', tileM: 1.2, big: true },
-  { name: 'wood', id: 'Planks021', category: 'kayu', tileM: 1.4, big: true },
+  { name: 'roofSteel', id: 'CorrugatedSteel005', category: 'atap-seng', tileM: 1.2 },
+  { name: 'wood', id: 'Planks021', category: 'kayu', tileM: 1.4 },
   { name: 'tile', id: 'Tiles074', category: 'ubin', tileM: 2.1 },
-  { name: 'bark', id: 'Bark001', category: 'kulit-pohon', tileM: 1, big: true },
+  { name: 'bark', id: 'Bark001', category: 'kulit-pohon', tileM: 1 },
   // Interior sekre (perabot): detail bahan; warna dasar tetap dari warna verteks model (albedo dinormalkan ke rata-ratanya).
   { name: 'kain', id: 'Fabric036', category: 'kain-tenun', tileM: 0.5 },
   { name: 'catBesi', id: 'Metal028', category: 'besi-cat-bubuk', tileM: 1 },
@@ -33,13 +33,10 @@ export const SETS = Object.freeze([
 ]);
 
 export const TIER_SIZES = Object.freeze([512, 256]);
-export const BIG_SIZE = 1024;
 export const MAP_KINDS = Object.freeze(['albedo', 'normal', 'orm']);
 
-/** Ukuran keluaran untuk satu set: 512 & 256, ditambah 1024 hanya bila set.big. Urut menurun. */
-export function resizePlan(set) {
-  return set.big ? [BIG_SIZE, ...TIER_SIZES] : [...TIER_SIZES];
-}
+/** Ukuran keluaran semua set: 512 & 256 (game tidak pernah meminta lebih besar). Urut menurun. */
+export const resizePlan = () => [...TIER_SIZES];
 
 /** Path relatif (terhadap public/textures) satu peta. */
 export const mapPath = (name, kind, size) => `${name}/${kind}.${size}.webp`;

@@ -1,6 +1,6 @@
 Tekstur PBR dalam folder ini berasal dari ambientCG (https://ambientcg.com), lisensi CC0 1.0 (domain publik, tanpa kewajiban atribusi;
 dicatat di sini sebagai itikad baik). Lisensi: https://docs.ambientcg.com/license/
-Diubah ukuran ke 1024/512/256 px, dikonversi WebP, peta AO+Roughness dipak ke kanal R+G ("orm"). Tidak ada perubahan isi gambar lain.
+Diubah ukuran ke 512/256 px, dikonversi WebP, peta AO+Roughness dipak ke kanal R+G ("orm"). Tidak ada perubahan isi gambar lain.
 
 grass      Grass004             https://ambientcg.com/view?id=Grass004  (rumput, tile 1.4 m)
 soilMoist  Ground048            https://ambientcg.com/view?id=Ground048  (tanah-lembap, tile 1.4 m)

@@ -3,7 +3,7 @@
  * albedo = ETC1S sRGB (kecil), orm = ETC1S linear, normal = UASTC linear (ETC1S merusak normal). `--lower_left_maps_to_s0t0`
  * agar orientasi sama dengan Texture three.js biasa (flipY = true). Tanpa --normal_mode: material memakai normal RGB biasa.
  */
-export const KTX_SIZES = Object.freeze([1024, 512]); // 256 tetap WebP (tingkat 'rendah': albedo saja, kecil)
+export const KTX_SIZES = Object.freeze([512]); // 256 tetap WebP (tingkat 'rendah': albedo saja, kecil)
 
 export const ktxPath = (name, kind, size) => `${name}/${kind}.${size}.ktx2`;
 

@@ -25,7 +25,7 @@ async function bakeSet(set) {
   if (!color || !normal) throw new Error(`${set.id}: peta Color/NormalGL tidak ada`);
   const rough = pick('rough');
   const ao = pick('ao');
-  const sizes = resizePlan(set);
+  const sizes = resizePlan();
   mkdirSync(join(OUT, set.name), { recursive: true });
   let bytes = 0;
   for (const size of sizes) {
@@ -55,7 +55,13 @@ for (const set of SETS) {
   console.log(`${entry.name.padEnd(10)} ${entry.sourceId.padEnd(20)} ${entry.sizes.join('/')} ${(entry.bytes / 1024).toFixed(0)} KB avg ${entry.avg}`);
 }
 const prevPath = join(OUT, 'manifest.json');
-const atlases = existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, 'utf8')).atlases : undefined; // atlas daun milik leafAtlas.mjs
+const prev = existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, 'utf8')) : {};
+const { atlases } = prev; // atlas daun milik leafAtlas.mjs
+// `ktx2` milik ktx.mjs: tanpa ini bake ulang diam-diam mematikan KTX2 di game (terjadi di a34cda0).
+for (const s of sets) {
+  const old = prev.sets?.find((p) => p.name === s.name && p.sourceId === s.sourceId);
+  if (old?.ktx2) s.ktx2 = old.ktx2;
+}
 const manifest = { v: 1, source: SOURCE, sets, ...(atlases ? { atlases } : {}) };
 const errs = validateManifest(manifest);
 if (errs.length) throw new Error(`manifest tidak valid:\n${errs.join('\n')}`);
@@ -63,7 +69,7 @@ writeFileSync(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\
 const attribution = [
   'Tekstur PBR dalam folder ini berasal dari ambientCG (https://ambientcg.com), lisensi CC0 1.0 (domain publik, tanpa kewajiban atribusi;',
   `dicatat di sini sebagai itikad baik). Lisensi: ${SOURCE.licenseUrl}`,
-  'Diubah ukuran ke 1024/512/256 px, dikonversi WebP, peta AO+Roughness dipak ke kanal R+G ("orm"). Tidak ada perubahan isi gambar lain.',
+  'Diubah ukuran ke 512/256 px, dikonversi WebP, peta AO+Roughness dipak ke kanal R+G ("orm"). Tidak ada perubahan isi gambar lain.',
   '',
   ...sets.map((s) => `${s.name.padEnd(10)} ${s.sourceId.padEnd(20)} ${s.sourceUrl}  (${s.category}, tile ${s.tileM} m)`),
   '',

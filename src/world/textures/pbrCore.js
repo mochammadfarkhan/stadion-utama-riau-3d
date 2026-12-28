@@ -2,7 +2,7 @@
  * Logika murni tekstur PBR (dites): pemilihan tier ukuran, tingkat kualitas tanah (otomatis + manual), hitungan memori,
  * ukuran tile (meter nyata, identik dengan public/textures/manifest.json — dijaga tes).
  */
-export const PBR_TIERS = Object.freeze([256, 512, 1024]);
+export const PBR_TIERS = Object.freeze([256, 512]);
 export const PBR_KINDS = Object.freeze(['albedo', 'normal', 'orm']);
 
 export { TERRAIN_QUALITIES, TERRAIN_SETTING, autoTerrainQuality, effectiveTerrainQuality, resolveTerrainQuality } from '../../engine/terrainQuality.js';
@@ -14,7 +14,7 @@ export const TILE_M = Object.freeze({
   kain: 0.5, catBesi: 1, plastik: 0.6, kayuHalus: 1, kulit: 0.5, // perabot interior sekre
 });
 
-/** Tier ukuran tekstur dari tingkat kualitas: tinggi/sedang 512, rendah 256 (1024 hanya diminta eksplisit). */
+/** Tier ukuran tekstur dari tingkat kualitas: tinggi/sedang 512, rendah 256. */
 export function tierForQuality(quality) {
   return quality === 'rendah' ? 256 : 512;
 }

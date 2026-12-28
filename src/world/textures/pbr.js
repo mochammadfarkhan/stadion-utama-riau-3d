@@ -174,7 +174,7 @@ function disposeSet(set) {
  * Set tekstur PBR bernama (cache per ResourceScope aktif; panggil di dalam withScope bila perlu). `set.ready` =
  * Promise<boolean> selesai-dimuat (tidak wajib ditunggu: placeholder tampil lebih dulu).
  * @param {string} name nama set (lihat public/textures/manifest.json)
- * @param {{tier?: 256|512|1024, anisotropy?: number, kinds?: readonly ('albedo'|'normal'|'orm')[]}} [opts] kinds: subset yang dimuat (hemat memori)
+ * @param {{tier?: 256|512, anisotropy?: number, kinds?: readonly ('albedo'|'normal'|'orm')[]}} [opts] kinds: subset yang dimuat (hemat memori)
  */
 export function loadPbr(name, { tier = 512, anisotropy = 8, kinds = PBR_KINDS } = {}) {
   const key = `pbr:${name}:${tier}:${anisotropy}:${[...kinds].sort().join('')}`;

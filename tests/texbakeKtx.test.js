@@ -4,8 +4,7 @@ import { compressedBytes, textureBytes } from '../src/world/textures/pbrCore.js'
 
 describe('pipeline KTX2', () => {
   it('ukuran yang dikonversi = irisan ukuran set dan KTX_SIZES (256 tetap WebP)', () => {
-    expect(KTX_SIZES).toEqual([1024, 512]);
-    expect(ktxSizesFor([1024, 512, 256])).toEqual([1024, 512]);
+    expect(KTX_SIZES).toEqual([512]);
     expect(ktxSizesFor([512, 256])).toEqual([512]);
     expect(ktxSizesFor([256])).toEqual([]);
   });

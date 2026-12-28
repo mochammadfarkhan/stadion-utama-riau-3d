@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  SETS, averageColor, mapPath, packOrm, pickMapFile, resizePlan, validateManifest,
+  averageColor, mapPath, packOrm, pickMapFile, resizePlan, validateManifest,
 } from '../tools/texbake/sets.mjs';
 import {
   TERRAIN_LAYERS, TILE_M, autoTerrainQuality, maxTerrainSamples, resolveTerrainQuality, resolveTier, tierForQuality,
@@ -15,11 +15,16 @@ describe('texbake: pak ORM dan rencana ukuran', () => {
   it('packOrm tanpa AO/roughness memakai default (255 / 200)', () => {
     expect([...packOrm(null, null, 1)]).toEqual([255, 200, 0]);
   });
-  it('resizePlan: 512+256, ditambah 1024 hanya set besar', () => {
-    expect(resizePlan({ big: false })).toEqual([512, 256]);
-    expect(resizePlan({ big: true })).toEqual([1024, 512, 256]);
-    const big = SETS.filter((s) => s.big).map((s) => s.id).sort();
-    expect(big).toEqual(['Bark001', 'CorrugatedSteel005', 'Planks021', 'Plaster001']);
+  it('resizePlan: 512+256 untuk semua set', () => {
+    expect(resizePlan()).toEqual([512, 256]);
+  });
+  it('manifest: setiap set yang punya berkas KTX2 di disk juga menandainya (bake ulang pernah menghapusnya diam-diam)', () => {
+    const m = JSON.parse(readFileSync(new URL('../public/textures/manifest.json', import.meta.url), 'utf8'));
+    for (const s of m.sets) {
+      const ada = existsSync(new URL(`../public/textures/${s.name}/albedo.512.ktx2`, import.meta.url));
+      expect(s.ktx2 ?? [], s.name).toEqual(ada ? [512] : []);
+    }
+    expect(m.sets.filter((s) => s.ktx2).length).toBeGreaterThanOrEqual(13);
   });
   it('averageColor dan mapPath', () => {
     expect(averageColor(Uint8Array.from([255, 0, 0, 255, 0, 0]))).toBe('#ff0000');
