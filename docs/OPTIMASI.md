@@ -8,8 +8,9 @@ Ukur dulu, baru ubah. Diperbarui 2026-12-28.
 | Hal | Sebelum | Sesudah | Cara ukur |
 |---|---|---|---|
 | Unduhan sampai menu siap | 8,51 MB | 5,28 MB | `tools/shots/unduhan.mjs` (gzip, cache kosong) |
-| Waktu sampai Mulai, 5 Mbps | 20,3 dtk | 14,8 dtk | sama, `--mbps 5`, 1 putaran |
-| Waktu sampai Mulai, 20 Mbps | ±11 dtk | ±11 dtk | sama; yang lama = gambar peta ±2 dtk + tahap shader/jeda ±4 dtk, bukan unduhan |
+| Waktu sampai Mulai, 5 Mbps | 20,3 dtk | 11 dtk | sama, `--mbps 5`, 1 putaran |
+| Waktu sampai Mulai, 20 Mbps | 11,4–13,7 dtk | 6,6–7,9 dtk | sama; beberapa putaran, build lama dan baru di laptop yang sama |
+| Klik Mulai → tiba di sekre | 2,5–3,3 dtk | 1,1–4,1 dtk | `tibaDetik`; ±4 dtk bila langsung diklik, ±1,5 dtk bila menu sempat terbuka 8 dtk |
 | Model 3D `public/models` | 29,95 MB | 11,02 MB | `npm run bake:model` |
 | Memori tekstur PBR (Tinggi, rektorat) | 75,3 MB | 22,3 MB | `pbrMemory()`, KTX2 vs `?nokt2` |
 | Draw call utama, Rendah: sekre / jalan / rektorat | 154 / 146 / 184 | 139 / 121 / 159 | hitung per pass, titik sama |
@@ -20,6 +21,8 @@ FPS dan waktu CPU sengaja tidak dicantumkan: pengukuran "sebelum" berjalan bersa
 Akar masalah yang ditemukan:
 - **Resolusi adaptif tersangkut buram.** Syarat naik "frame < 80% target" mustahil tercapai saat FPS dibatasi 60/30. Sekarang resolusi dicoba naik berkala.
 - **KTX2 mati diam-diam sejak a34cda0.** Bake ulang tekstur menghapus penanda `ktx2` di manifest. Sekarang dipertahankan dan dijaga tes.
+- **Mulai menunggu latar menu.** Tombol kini aktif begitu dunia bisa dimainkan; latar memudar masuk setelah shadernya siap (`App.holdRender` / `releaseRender`), dan render ditahan selama layar perjalanan.
+- **Shader tidak benar-benar dihangatkan.** `compileAsync` three hanya menunggu varian terakhir tiap material, dan varian bayangan dikompilasi dengan kunci yang salah (`shadowMapEnabled`), sehingga dikompilasi ulang saat dipakai. Lihat `App.precompile` dan `#compileShadow`.
 - **Orang di belakang kamera tetap digambar.** Frustum culling karakter ber-skin dulu dimatikan (`entities/skinnedCull.js`).
 
 ## Istilah
@@ -64,7 +67,7 @@ Tidak dikejar: pindah WebGPU, Draco (meshopt sudah cukup), impostor, CSM, dan me
 Pembekuan matriks objek statis juga tidak: penyumbangnya tulang karakter tersembunyi yang sudah dilewati.
 
 ## Berikutnya, urut dampak
-1. **Waktu sampai Mulai:** pangkas tahap "Menggambar peta" (±2 dtk) dan tunggu `START_BUTTON_WAIT_MS` (sampai 4 dtk); ukur juga waktu tiba di sekre, bukan hanya tombol.
+1. **Beku ±1,3 dtk satu kali di menu** saat latar stadion pertama tergambar (hanya bila menu dibiarkan ±5 dtk): frame pertama menunggu GPU. Mencicil `getUniforms` sudah dicoba, tidak menolong.
 2. **Stadion ±470 draw call:** kabut menutup tanah dan gedung distrik yang jauh; gabungkan properti fasad dan tribun.
 3. **Atlas kanvas 2048² (±21 MB per lembar di GPU):** bake ke KTX2, periksa keterbacaan tulisan.
 4. **Chunk utama 1,2 MB (487 KB gzip):** pisahkan interior sekre, `gi.data.js` 92 KB lebih dulu.

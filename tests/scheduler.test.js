@@ -46,6 +46,14 @@ describe('scheduler: dasar', () => {
     expect(s.pending()).toBe(0);
   });
 
+  it('update(limitMs) memakai anggaran pengganti hanya untuk panggilan itu', () => {
+    const c = clock();
+    const s = createScheduler({ budgetMs: 2, now: c.now });
+    s.schedule(function* kerja() { for (let i = 0; i < 20; i += 1) { c.t += 1; yield; } });
+    expect(s.update(10)).toBe(10);
+    expect(s.update()).toBe(2);
+  });
+
   it('minimal satu potongan per update walau satu potongan melebihi anggaran', () => {
     const c = clock();
     const s = createScheduler({ budgetMs: 4, now: c.now });

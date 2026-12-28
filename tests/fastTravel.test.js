@@ -56,6 +56,19 @@ describe('createFastTravel', () => {
     expect(ft.busy).toBe(false);
   });
 
+  it('render ditahan selama layar perjalanan; layar baru ditutup setelah render dilepas, juga bila gagal', async () => {
+    const catat = [];
+    const holdRender = (on) => { catat.push(on); return Promise.resolve(); };
+    const { log, ft } = setup(true, { holdRender: (on) => { log.push(`tahan:${on}`); return holdRender(on); } });
+    await ft.go('annur');
+    expect(log.slice(0, 2)).toEqual(['show:Menuju Masjid Raya An-Nur…', 'tahan:true']);
+    expect(log.slice(-2)).toEqual(['tahan:false', 'hide']);
+    const gagal = setup(true, { holdRender, settle: () => Promise.reject(new Error('uji')) });
+    await expect(gagal.ft.go('annur')).rejects.toThrow('uji');
+    expect(catat).toEqual([true, false, true, false]);
+    expect(gagal.ft.busy).toBe(false);
+  });
+
   it('goTo titik bebas: teks label, tiba di titik walkable terdekat, menghadap yaw tersimpan; kedua saat sibuk = busy', async () => {
     const { log, bike, ft } = setup();
     const p = ft.goTo({ x: 10, z: 20, yaw: 1, label: 'Uji' });

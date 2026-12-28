@@ -130,6 +130,8 @@ export function findSpawnNear(x, z, { isWalkable, isCameraClear = null, fallback
 /** @typedef {'ok' | 'timeout' | 'busy' | 'unknown'} TravelStatus */
 
 /**
+ * `holdRender(on)`: tahan render selama layar perjalanan menutupi (konten yang belum terkompilasi membekukan frame);
+ * `on=false` selesai setelah frame pertama di tujuan tergambar.
  * @param {{destinations: ReturnType<typeof travelDestinations>, bike: {state: object, setCollider(c: Function): void},
  *   colliders: {isWalkable(x:number, z:number): boolean, penetration?(x:number, z:number): number}, city?: {whenSettled(x:number, z:number, r?:number): Promise<boolean>}|null,
  *   screen: {show(text:string): void, hide(): void}, settleRadius?: number,
@@ -139,7 +141,7 @@ export function findSpawnNear(x, z, { isWalkable, isCameraClear = null, fallback
  *   (fokus streamer = titik pandang POV, bukan sepeda). `settle(x, z) → Promise<boolean>`: tunggu tambahan, mis. distrik + region hero.
  */
 export function createFastTravel({
-  destinations, bike, colliders, city = null, screen, settleRadius = STREAM.lod0Radius, isCameraClear = null, rig = null, settle = null,
+  destinations, bike, colliders, city = null, screen, settleRadius = STREAM.lod0Radius, isCameraClear = null, rig = null, settle = null, holdRender = null,
 }) {
   let busy = false;
   const place = (x, z, yaw) => {
@@ -155,6 +157,7 @@ export function createFastTravel({
     if (busy) return 'busy';
     busy = true;
     screen.show(`Menuju ${label}…`);
+    holdRender?.(true);
     try {
       if (rig?.povId) rig.exitPov({ instant: true }); // fokus streamer kembali ke sepeda; tanpa terbang ke tujuan
       place(x, z, yaw); // fokus streamer pindah ke tujuan
@@ -168,6 +171,7 @@ export function createFastTravel({
       place(spot.x, spot.z, spot.yaw); // collider tile sudah ada: titik walkable dengan ruang kamera
       return cityOk && extraOk ? 'ok' : 'timeout';
     } finally {
+      await holdRender?.(false);
       screen.hide();
       busy = false;
     }

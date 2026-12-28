@@ -55,6 +55,20 @@ function proxyOf(o, material) {
   return new THREE.Mesh(o.geometry, material);
 }
 
+/** Scene kompilasi proxy depth = keadaan pass bayangan: kunci program memuat shadowMapEnabled (ada lampu bayangan), tanpa kabut. */
+function shadowWarmScene() {
+  const light = new THREE.Light(); // kelas dasar: menyalakan bayangan tanpa menambah jumlah lampu (0 saat pass bayangan)
+  light.castShadow = true;
+  return new THREE.Scene().add(light);
+}
+
+/** Target bake minimap; shader menulis sRGB (target bukan layar → tanpa tone mapping). */
+function minimapTarget(px) {
+  const target = new THREE.WebGLRenderTarget(px, px, { type: THREE.UnsignedByteType, stencilBuffer: false });
+  target.texture.colorSpace = THREE.SRGBColorSpace;
+  return target;
+}
+
 /** Sisi depth pass bayangan non-VSM (WebGLShadowMap): Front→Back, Back→Front, Double→Double. */
 const SHADOW_SIDE_FLIP = Object.freeze({ [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide });
 const AO_SAMPLES = 12;            // sampel GTAO per piksel (default 16; lebih ringan)
@@ -80,7 +94,7 @@ export class App {
   #frameGate = { next: 0 }; // jadwal frame berikutnya untuk batas FPS (engine/frameCap)
   #depthVariants = new Map(); // material depth tiruan pass bayangan (warmup)
   #readyKeys = new Set();     // material + jenis objek yang programnya sudah siap (materialReadyFor)
-  #shadowScene = new THREE.Scene(); // scene kosong: kompilasi proxy depth tanpa lampu (= pass bayangan)
+  #shadowScene = shadowWarmScene();
   #onResize = () => this.resize();
   #aoWanted = RENDER.ao;
   #aoLoading = false;
@@ -433,13 +447,33 @@ export class App {
     r.setRenderTarget(this.post.composer.readBuffer);
     const proxies = this.warmEnabled ? this.#shadowProxies(this.view.scene) : new THREE.Group(); // varian depth bayangan
     try {
-      return Promise.all([
-        r.compileAsync(this.view.scene, this.view.camera),
-        proxies.children.length ? r.compileAsync(proxies, this.view.camera, this.#shadowScene) : null,
-      ]).then(() => {}).finally(() => proxies.children.forEach((o) => o.isBatchedMesh && o.dispose()));
+      r.compile(this.view.scene, this.view.camera);
+      this.#compileShadow(proxies);
     } finally {
       r.setRenderTarget(prev);
     }
+    // Bukan compileAsync: three hanya menunggu varian TERAKHIR tiap material; varian lain (instanced, bayangan) lalu
+    // di-link sinkron di frame pertama (terukur 7,5 dtk beku saat cache shader dingin).
+    return this.#whenLinked([...r.info.programs]).finally(() => proxies.children.forEach((o) => o.isBatchedMesh && o.dispose()));
+  }
+
+  /** Selesai saat semua program selesai di-link, tanpa memblokir thread (KHR_parallel_shader_compile). */
+  #whenLinked(programs) {
+    return new Promise((resolve) => {
+      const poll = () => {
+        // usedTimes 0 = program sudah dibuang selagi ditunggu (material dilepas)
+        programs = programs.filter((p) => p.usedTimes > 0 && !p.isReady());
+        if (programs.length) setTimeout(poll, WARMUP_POLL_MS);
+        else resolve();
+      };
+      poll();
+    });
+  }
+
+  /** Lepaskan render yang ditahan (layar muat / layar perjalanan); kanvas yang disembunyikan selama muat memudar masuk. */
+  releaseRender() {
+    this.holdRender = false;
+    this.renderer.domElement.classList.remove('menunggu');
   }
 
   /**
@@ -459,17 +493,7 @@ export class App {
       done();
       return Promise.resolve();
     }
-    return new Promise((resolve) => {
-      const poll = () => {
-        for (let i = pending.length - 1; i >= 0; i -= 1) if (pending[i].isReady()) pending.splice(i, 1);
-        if (pending.length) setTimeout(poll, WARMUP_POLL_MS);
-        else {
-          done();
-          resolve();
-        }
-      };
-      poll();
-    });
+    return this.#whenLinked(pending).then(done);
   }
 
   /**
@@ -527,14 +551,34 @@ export class App {
     const proxies = this.#shadowProxies(root, shadowCasters);
     try {
       const mats = [...r.compile(root, camera, scene)];
-      // pass bayangan three.js menyusun program depth TANPA lampu → kompilasi proxy terhadap scene kosong
-      if (proxies.children.length) mats.push(...r.compile(proxies, camera, this.#shadowScene));
+      mats.push(...this.#compileShadow(proxies));
       // SEMUA program material (satu material bisa punya varian biasa/instanced/batched; currentProgram = varian terakhir)
       return mats.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => p?.isReady);
     } finally {
       r.setRenderTarget(prev);
       for (const o of proxies.children) if (o.isBatchedMesh) o.dispose();
     }
+  }
+
+  /**
+   * Kompilasi (non-blok) program depth pass bayangan. Kuncinya memuat jumlah lampu dari render SEBELUMNYA: 0 di frame
+   * pertama, lampu scene di frame berikutnya, jadi keduanya dihangatkan. Pass bayangan selalu tanpa kabut/IBL.
+   * @returns {THREE.Material[]}
+   */
+  #compileShadow(proxies) {
+    if (!proxies.children.length) return [];
+    const { scene, camera } = this.view;
+    const { fog, environment } = scene;
+    const mats = [...this.renderer.compile(proxies, camera, this.#shadowScene)];
+    scene.fog = null;
+    scene.environment = null;
+    try {
+      this.renderer.compile(proxies, camera, scene); // material sama; varian program-nya bertambah
+    } finally {
+      scene.fog = fog;
+      scene.environment = environment;
+    }
+    return mats;
   }
 
   /**
@@ -707,6 +751,7 @@ export class App {
    * @returns {Promise<ImageBitmap>}
    */
   async bakeMinimapAsync(worldHalf, center = { x: 0, z: 0 }) {
+    await this.#warmMinimap(); // varian shader peta (tanpa kabut/IBL/bayangan) di-link paralel dulu, bukan sinkron saat render
     const { target, px } = this.#renderMinimap(worldHalf, center);
     try {
       const buf = new Uint8ClampedArray(px * px * 4);
@@ -715,6 +760,33 @@ export class App {
     } finally {
       target.dispose();
     }
+  }
+
+  /** Kompilasi non-blok varian program yang dipakai #renderMinimap. */
+  #warmMinimap() {
+    const r = this.renderer;
+    const cam = new THREE.OrthographicCamera();
+    cam.layers.set(RENDER_LAYERS.minimap);
+    const root = new THREE.Group();
+    const seen = new Set();
+    this.scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.layers.test(cam.layers)) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const key = `${m.uuid}|${proxyKind(o)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        root.add(proxyOf(o, m));
+      }
+    });
+    const target = minimapTarget(1);
+    let programs = [];
+    this.#withMinimapScene(target, () => {
+      const mats = [...r.compile(root, cam, this.scene)];
+      programs = mats.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => p?.isReady);
+    });
+    target.dispose();
+    for (const o of root.children) if (o.isBatchedMesh || o.isInstancedMesh) o.dispose();
+    return this.#whenLinked(programs);
   }
 
   /** Render tampak atas layer minimap ke target baru; keadaan scene dipulihkan SEBELUM kembali. Pemanggil membuang target. */
@@ -727,8 +799,23 @@ export class App {
     cam.position.set(center.x, MINIMAP_BAKE_HEIGHT, center.z);
     cam.lookAt(center.x, 0, center.z);
     cam.updateMatrixWorld();
-    const target = new THREE.WebGLRenderTarget(px, px, { type: THREE.UnsignedByteType, stencilBuffer: false });
-    target.texture.colorSpace = THREE.SRGBColorSpace; // shader menulis sRGB; target bukan layar → tanpa tone mapping
+    const target = minimapTarget(px);
+    this.scene.updateMatrixWorld();
+    try {
+      this.#withMinimapScene(target, () => {
+        r.clear();
+        r.render(this.scene, cam);
+      });
+      return { target, px };
+    } catch (err) {
+      target.dispose();
+      throw err;
+    }
+  }
+
+  /** Jalankan `fn` dengan scene berkeadaan minimap (ambient merata, tanpa IBL/kabut/latar) ke `target`, lalu pulihkan. */
+  #withMinimapScene(target, fn) {
+    const r = this.renderer;
     const light = new THREE.AmbientLight(0xffffff, MINIMAP_BAKE_AMBIENT);
     light.layers.set(RENDER_LAYERS.minimap);
     const keep = { env: this.scene.environment, fog: this.scene.fog, bg: this.scene.background };
@@ -738,16 +825,10 @@ export class App {
     this.scene.environment = null;
     this.scene.fog = null;
     this.scene.background = null;
-    this.scene.updateMatrixWorld();
     try {
       r.setRenderTarget(target);
       r.setClearColor(0x000000, 0);
-      r.clear();
-      r.render(this.scene, cam);
-      return { target, px };
-    } catch (err) {
-      target.dispose();
-      throw err;
+      fn();
     } finally {
       r.setRenderTarget(null);
       r.setClearColor(clear, clearAlpha);
@@ -771,6 +852,7 @@ function createRenderer() {
   // AgX dipilih karena menjaga warna pastel (ACES menaikkan saturasi hijau/merah).
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = RENDER.exposure;
+  renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV); // cek log shader = panggilan sinkron ke GPU per program
   return renderer;
 }
 

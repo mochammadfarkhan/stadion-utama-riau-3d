@@ -22,6 +22,11 @@ export function setupFastTravel({ app, lifecycle, hud, rig, ents, colliders, cit
       await app.precompile().catch((err) => console.error('Prekompilasi shader tujuan gagal:', err));
       return districtOk !== false && regionOk;
     },
+    holdRender: (on) => {
+      if (on) { app.holdRender = true; return null; }
+      app.releaseRender();
+      return new Promise((done) => { setTimeout(done, 1500); requestAnimationFrame(() => requestAnimationFrame(done)); }); // tab latar: rAF tidak jalan
+    },
     isCameraClear: colliders.isCameraClear, rig, // POV ditutup dulu (menu & devtools); muncul dengan ruang kamera
   });
   const menu = new FastTravelMenu(document.body, {

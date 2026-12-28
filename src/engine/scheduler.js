@@ -29,7 +29,7 @@ export function runTaskNow(task) {
 /**
  * @param {{budgetMs?: number, now?: () => number, logger?: {error: (...args: unknown[]) => void}}} [opts]
  * @returns {{schedule(task: Task, opts?: {owner?: unknown}): TaskHandle, cancelOwner(owner: unknown): number,
- *   update(): number, pending(owner?: unknown): number, whenIdle(owner?: unknown): Promise<void>}}
+ *   update(limitMs?: number): number, pending(owner?: unknown): number, whenIdle(owner?: unknown): Promise<void>}}
  */
 export function createScheduler({ budgetMs = DEFAULT_BUDGET_MS, now = () => performance.now(), logger = console } = {}) {
   if (!Number.isFinite(budgetMs) || budgetMs < 0) throw new TypeError('createScheduler: budgetMs harus angka ≥ 0');
@@ -97,8 +97,8 @@ export function createScheduler({ budgetMs = DEFAULT_BUDGET_MS, now = () => perf
       if (jobs.length) settle();
       return jobs.length;
     },
-    /** Jalankan potongan sampai anggaran habis (minimal satu). @returns {number} jumlah potongan */
-    update() {
+    /** Jalankan potongan sampai anggaran habis (minimal satu). `limitMs`: anggaran pengganti untuk panggilan ini. @returns {number} jumlah potongan */
+    update(limitMs = budgetMs) {
       if (!queue.length) return 0;
       const start = now();
       let slices = 0;
@@ -112,7 +112,7 @@ export function createScheduler({ budgetMs = DEFAULT_BUDGET_MS, now = () => perf
         }
         slices += 1;
         if (finished && drop(job)) settle();
-      } while (queue.length > 0 && now() - start < budgetMs);
+      } while (queue.length > 0 && now() - start < limitMs);
       return slices;
     },
     /** Jumlah task tertunda; tanpa argumen = semua pemilik. */

@@ -75,8 +75,8 @@ import { setupStory } from './app/storySetup.js';
 import { setupMinimap } from './app/minimapSetup.js';
 import { setupActionDock } from './app/actionDock.js';
 
-const START_SETTLE_TIMEOUT_MS = 6000; // batas tunggu streaming area awal (berjalan di belakang menu)
-const START_BUTTON_WAIT_MS = 4000; // tombol Mulai aktif paling lambat sekian setelah dunia bisa digambar
+const MINIMAP_DELAY_MS = 800;
+const START_SETTLE_TIMEOUT_MS = 6000; // batas tunggu streaming latar menu
 
 /** Tunggu tile kota + distrik di sekitar titik awal termuat (dibatasi waktu: streaming lambat tidak menahan Mulai). */
 function settleStartArea({ city, unri, at }) {
@@ -352,8 +352,9 @@ async function main() {
   // Render ditahan selama layar muat: sistem (streaming kota/distrik/region) tetap jalan, lalu shader area awal
   // dikompilasi paralel sebelum frame pertama (render pertama yang mengompilasi sinkron membeku belasan detik).
   app.holdRender = true;
+  app.renderer.domElement.classList.add('menunggu'); // disembunyikan sampai app.releaseRender()
   const precompile = () => app.precompile().catch((err) => console.error('Prekompilasi shader gagal:', err));
-  const precompiled = precompile(); // mulai paralel sekarang; dunia yang sudah ada tidak menunggu streaming
+  precompile(); // mulai paralel sekarang; dunia yang sudah ada tidak menunggu streaming
   app.start((dt, t, rawDt) => {
     bikePos.set(ents.bike.state.x, ents.bike.groundY, ents.bike.state.z);
     rig.setFreeYaw(ents.bike.mode === 'jalan'); // jalan kaki: kamera memegang yaw sendiri (gerak relatif kamera)
@@ -394,23 +395,24 @@ async function main() {
     })
     .catch((err) => console.error('Panel pengaturan gagal dipasang:', err));
   // Model 3D opsional (ada cadangan prosedural; `stadion.ready` hanya untuk toast gagal): tidak ditunggu.
-  await loading.step(0.97, 'Menggambar peta…');
-  // Base layer minimap per region aktif dibake sekarang (galat bake ditangani manager: latar polos);
-  // region yang dipasang kemudian dibake setelah siap.
-  regions.attachMinimap(minimap);
   // Latar menu: kamera orbit sinematik mengelilingi stadion (sepeda dibekukan, cerita dijeda) sampai pemain menekan Mulai.
   // Dipasang sebelum menunggu streaming agar area yang dimuat = area yang tampil di belakang menu.
   rig.handlePovKey(POVS.find((p) => p.id === 'orbit').key);
-  await loading.step(0.98, 'Menyiapkan shader…');
-  await precompiled;
-  // Sisa streaming + prekompilasi berjalan di belakang orbit menu; Mulai aktif saat selesai atau paling lambat START_BUTTON_WAIT_MS.
-  const siap = settleStartArea({ city, unri, at: rig.focus }).then(precompile); // objek hasil streaming; program lama dari cache
-  await Promise.race([siap, new Promise((resolve) => setTimeout(resolve, START_BUTTON_WAIT_MS))]);
-  app.holdRender = false;
-  releaseBaked(); // bitmap tekstur bake tidak dibutuhkan lagi (pemasangan ulang = prosedural)
   await loading.step(1, 'Siap!');
   loading.done();
   menu.ready({ hasProgress: hasAnyProgress({ storyState: story.state, storage, savedPlace: story.savedPlace }), touch });
+  // Mulai tidak menunggu latar: pemain pindah ke sekre di balik layar perjalanan, yang menyiapkan shadernya sendiri.
+  // Latar menu memudar masuk setelah area + SEMUA varian shadernya siap.
+  const tampilkanLatar = () => {
+    if (travel.busy) { setTimeout(tampilkanLatar, 250); return; } // pemain sudah berangkat: layar perjalanan yang melepas render
+    app.releaseRender();
+    releaseBaked(); // bitmap tekstur bake tidak dibutuhkan lagi (pemasangan ulang = prosedural)
+    // Peta dasar region yang aktif (region berikutnya dibake setelah siap); ditunda agar kompilasinya tidak berebut GPU dengan frame pertama.
+    setTimeout(() => regions.attachMinimap(minimap), MINIMAP_DELAY_MS);
+  };
+  settleStartArea({ city, unri, at: rig.focus })
+    .then(() => (app.holdRender && !travel.busy ? precompile() : null))
+    .then(tampilkanLatar);
   if (perfProbe) {
     perfProbe.attach({
       app, store, quality,

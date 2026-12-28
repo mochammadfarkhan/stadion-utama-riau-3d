@@ -2,7 +2,7 @@
 /**
  * Pengukur unduhan & waktu muat hasil build seperti di GitHub Pages: server statis ber-gzip, cache kosong, jaringan dibatasi.
  *   npx vite build && node tools/shots/unduhan.mjs [--dist dist] [--mbps 20]
- * Cetak: detik sampai tombol Mulai aktif + byte terkirim per folder sampai menu siap, lalu sampai tiba di titik mulai.
+ * Cetak: detik sampai tombol Mulai aktif, detik dari klik Mulai sampai tiba (beserta tahapnya), frame terpanjang selama menu + byte terkirim per folder sampai menu siap, lalu sampai tiba di titik mulai.
  */
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -12,7 +12,7 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 
-const { values: o } = parseArgs({ options: { dist: { type: 'string', default: 'dist' }, mbps: { type: 'string', default: '20' } } });
+const { values: o } = parseArgs({ options: { dist: { type: 'string', default: 'dist' }, mbps: { type: 'string', default: '20' }, menu: { type: 'string', default: '1' } } });
 const DIST = resolve(o.dist);
 const BASE = readFileSync(join(DIST, 'index.html'), 'utf8').match(/src="([^"]*\/)assets\//)?.[1] ?? '/'; // '/stadion-utama-riau-3d/' bila GITHUB_PAGES
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
@@ -53,11 +53,21 @@ await page.waitForFunction(() => { const b = document.getElementById('start'); r
 const mulaiDetik = +(await page.evaluate(() => performance.now() / 1000)).toFixed(1);
 const langkah = await page.evaluate(() => Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('muat:')).map((m) => [m.name.slice(5), Math.round(m.startTime)])));
 const menu = snap();
-await page.evaluate(() => document.getElementById('start').click());
+const TUNGGU_MENU = Number(o.menu) * 1000; // berapa lama pemain melihat menu sebelum menekan Mulai
+const bekuMenuMs = await page.evaluate((ms) => new Promise((done) => { // jeda antar-frame terpanjang di menu = seberapa tersendat
+  const t0 = performance.now(); let last = t0; let max = 0;
+  const f = (t) => { max = Math.max(max, t - last); last = t; if (performance.now() - t0 < ms) requestAnimationFrame(f); else done(Math.round(max)); };
+  requestAnimationFrame(f);
+}), TUNGGU_MENU);
+const klik = await page.evaluate(() => { const t = performance.now(); document.getElementById('start').click(); return t; });
 await page.waitForTimeout(300);
 await page.waitForFunction(() => document.getElementById('travel-screen')?.classList.contains('hidden'), null, { timeout: 120000, polling: 100 });
+const tiba = await page.evaluate((t0) => ({
+  detik: +((performance.now() - t0) / 1000).toFixed(1),
+  tahap: Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('tujuan:')).map((m) => [m.name.slice(7), Math.round(m.startTime - t0)])),
+}), klik);
 await page.waitForTimeout(3000);
-console.log(JSON.stringify({ mbps: Number(o.mbps), mulaiDetik, langkah, menu, tiba: snap(), errors: errors.slice(0, 8) }, null, 1));
+console.log(JSON.stringify({ mbps: Number(o.mbps), mulaiDetik, tibaDetik: tiba.detik, bekuMenuMs, langkah, tahapTiba: tiba.tahap, menu, tiba: snap(), errors: errors.slice(0, 8) }, null, 1));
 await browser.close();
 server.close();
 process.exit(0);

@@ -25,6 +25,13 @@ export function startAtSekre({ restore = null, startFresh = null }) {
 export function setupMenu({ app, rig, hud, store, touchUi, touch, menu, story, input = null, restore = null, startFresh = null, resetGame = () => story.reset() }) {
   let panel = null;
   let started = false;
+  let wantSettings = false; // Pengaturan diklik sebelum panel (dipasang asinkron) siap: buka begitu terpasang
+  const openSettings = () => {
+    wantSettings = !panel;
+    if (!panel) return;
+    menu.away(true);
+    panel.togglePanel?.(true);
+  };
   const begin = () => {
     started = true;
     session.started = true;
@@ -41,7 +48,7 @@ export function setupMenu({ app, rig, hud, store, touchUi, touch, menu, story, i
     // Mulai/Lanjutkan: selalu dari sekre ERC (kemajuan tetap). Layar perjalanan menutupi.
     start: () => { begin(); startAtSekre({ restore, startFresh }); },
     newGame: () => { resetGame(); begin(); startFresh?.(); }, // cerita + dompet + kebun + tas; mulai di depan sekre ERC
-    settings: () => { menu.away(true); panel?.togglePanel?.(true); },
+    settings: openSettings,
   });
   // Kembalikan hasil pemasangan panel agar composition root dapat memanggil dispose()-nya.
   return mountSettingsPanel({
@@ -49,6 +56,7 @@ export function setupMenu({ app, rig, hud, store, touchUi, touch, menu, story, i
     onPanelToggle: (open) => { if (!open && !started) menu.away(false); }, // panel ditutup sebelum mulai: menu muncul lagi
   }).then((mounted) => {
     panel = mounted.panel;
+    if (panel && wantSettings && !started) openSettings();
     if (!mounted.panel) {
       // tanpa panel: klik kanvas mengunci pointer bila kunciKursor (panel memasang handler sendiri, cek isPointerOverUI)
       app.renderer.domElement.addEventListener('click', () => {

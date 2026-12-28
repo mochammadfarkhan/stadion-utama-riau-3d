@@ -103,6 +103,8 @@ html[data-gaya='kartun'] #hud-shop-close { color: #fff7e6; }
 
 .hidden { display: none !important; }
 
+#app canvas { transition: opacity 0.6s; }
+#app canvas.menunggu { opacity: 0; }
 #overlay {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at center, rgba(10, 30, 50, 0.8), rgba(5, 10, 16, 0.95));
