@@ -54,12 +54,12 @@ export const LAYOUT = Object.freeze({
   ],
   // Model GLB hasil Blender (public/models/...). Posisi dunia, Y ke atas.
   blenderModels: [
-    { path: 'models/uji/bangku-taman.glb', x: 7, z: -186, rotY: Math.PI },
+    { path: 'models/uji/bangku-taman.glb', x: 7, z: -186, rotY: Math.PI, mergeColors: true },
     // Tugu Lancang Kuning (Blender) menggantikan versi prosedural di posisi yang sama
-    { path: 'models/monumen/lancang-kuning.glb', x: SITE.tugu.x, z: SITE.tugu.z, replaces: 'tuguLancangKuning' },
+    { path: 'models/monumen/lancang-kuning.glb', x: SITE.tugu.x, z: SITE.tugu.z, replaces: 'tuguLancangKuning', mergeColors: true },
     // Angkot & bus kota pindah ke src/city/parkedVehicles.js (mangkal di lokasi nyata, Plan C Task 18b).
     // Patung serindit (Blender) menggantikan versi prosedural di posisi yang sama (lihat Fixtures.props STATUE_POS)
-    { path: 'models/monumen/serindit.glb', x: 22, z: -(STADIUM.innerSemiZ - 8), replaces: 'patungSerindit' },
+    { path: 'models/monumen/serindit.glb', x: 22, z: -(STADIUM.innerSemiZ - 8), replaces: 'patungSerindit', mergeColors: true },
   ],
   plazaCenter: { x: 0, z: -180 },
   plazaSpots: {

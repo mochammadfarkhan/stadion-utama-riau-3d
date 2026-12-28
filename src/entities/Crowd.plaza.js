@@ -11,6 +11,7 @@ import { randomCasualOutfit, randomRunnerOutfit } from './Humanoid.outfits.js';
 import { NPC_MIX, outfitFromMix } from './npcTypes.js';
 import { matFor, range, yawFromDir, lerpAngle, clamp, flatGround } from './util.js';
 import { createOrangRandom, orangPlay } from './Orang.js';
+import { mergeVertexColors } from '../engine/mergeVertexColors.js';
 
 const EXERCISE = { rows: 3, cols: 4, spacing: 1.6 };
 const BADMINTON = { gap: 6, flightTime: 1.1, peak: 2.6, swingTime: 0.45 };
@@ -54,7 +55,7 @@ function createRacket() {
   const head = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.008, 4, 14), matFor(0xeeeeee));
   head.position.y = -0.37;
   r.add(handle, head);
-  return r;
+  return mergeVertexColors(r);
 }
 
 /** Dua pemain berhadapan sepanjang sumbu Z lokal; kok terbang bolak-balik. */
@@ -104,7 +105,7 @@ function createSkateboard() {
     w.position.set(sx * 0.09, 0.03, sz * 0.28);
     b.add(w);
   }
-  return b;
+  return mergeVertexColors(b);
 }
 
 /** Skater berputar di lingkaran sekitar spot; papan diparent ke group skater. */

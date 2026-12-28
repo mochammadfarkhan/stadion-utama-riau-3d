@@ -71,13 +71,12 @@ function edgeLinesMesh(length) {
 }
 
 /** Lampu TL emissive di langit-langit tiap LAMP_SPACING meter. */
-function lampsMesh(length) {
+function lampsMesh(length, mat) {
   const count = Math.max(1, Math.floor(length / LAMP_SPACING));
   const y = TUNNEL.clearance - LAMP_SIZE.h / 2;
   const lamps = Array.from({ length: count }, (_, i) =>
     new THREE.BoxGeometry(LAMP_SIZE.len, LAMP_SIZE.h, LAMP_SIZE.w)
       .translate(0, y, (i + 0.5) * LAMP_SPACING));
-  const mat = new THREE.MeshLambertMaterial({ color: COLOR_LAMP, emissive: COLOR_LAMP, emissiveIntensity: 0.9 });
   const mesh = new THREE.Mesh(mergeFlat(lamps), mat);
   mesh.name = 'lampuTL';
   mesh.userData.lampCount = count;
@@ -101,17 +100,17 @@ function signMaterial(sign) {
 }
 
 /** Rambu kecil menggantung di bawah langit-langit dekat mulut terowongan. */
-function signMesh(sign, length) {
+function signMesh(sign, length, mat) {
   const g = new THREE.PlaneGeometry(SIGN_SIZE.w, SIGN_SIZE.h);
   g.rotateY(Math.PI); // menghadap −Z lokal: dibaca oleh yang bergerak searah +Z (masuk) / dari dalam terowongan (keluar)
   g.translate(0, TUNNEL.clearance - SIGN_DROP, sign.atInner ? length - SIGN_INSET : SIGN_INSET);
-  const mesh = new THREE.Mesh(g, signMaterial(sign));
+  const mesh = new THREE.Mesh(g, mat);
   mesh.name = `rambu${sign.text}`;
   return mesh;
 }
 
 /** Satu terowongan untuk satu gate utama; +Z lokal = arah masuk ke dalam stadion. */
-function createTunnel(gate) {
+function createTunnel(gate, mats) {
   const corr = corridorLine(gate);
   const frame = corridorFrame(corr);
   const group = new THREE.Group();
@@ -120,8 +119,8 @@ function createTunnel(gate) {
   concrete.name = 'betonTerowongan';
   concrete.castShadow = true;
   concrete.receiveShadow = true;
-  group.add(concrete, floorMesh(frame.length), edgeLinesMesh(frame.length), lampsMesh(frame.length));
-  SIGNS.forEach((sign) => group.add(signMesh(sign, frame.length)));
+  group.add(concrete, floorMesh(frame.length), edgeLinesMesh(frame.length), lampsMesh(frame.length, mats.lamp));
+  SIGNS.forEach((sign, i) => group.add(signMesh(sign, frame.length, mats.signs[i])));
   group.position.set(frame.startX, 0, frame.startZ);
   group.rotation.y = frame.yaw;
   group.userData.tunnel = Object.freeze({
@@ -141,7 +140,11 @@ function createTunnel(gate) {
 export function createTunnels({ gates = GATES.filter((g) => g.main) } = {}) {
   const group = new THREE.Group();
   group.name = 'terowongan';
-  gates.forEach((gate) => group.add(createTunnel(gate)));
+  const mats = { // dipakai bersama semua terowongan supaya tergabung per material
+    lamp: new THREE.MeshLambertMaterial({ color: COLOR_LAMP, emissive: COLOR_LAMP, emissiveIntensity: 0.9 }),
+    signs: SIGNS.map(signMaterial),
+  };
+  gates.forEach((gate) => group.add(createTunnel(gate, mats)));
   group.userData.tunnels = group.children.map((c) => c.userData.tunnel);
   return group;
 }

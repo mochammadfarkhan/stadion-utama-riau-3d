@@ -16,6 +16,7 @@ import { createTunnels } from './stadium/Tunnels.js';
 import { createFlagpoles } from './props/Flagpole.js';
 import { createGuardPosts } from './props/GuardPost.js';
 import { createRoadSign, createBanner, createBillboard } from './props/Signage.js';
+import { mergeSigns } from './props/signAtlas.js';
 import { createBenches } from './props/Bench.js';
 import { createTrashBins } from './props/TrashBin.js';
 import { createLampPosts } from './props/LampPost.js';
@@ -24,6 +25,7 @@ import { createLancangKuning, createTanjakMonument } from './props/Monument.js';
 import { createGapura } from './props/Gapura.js';
 import { createParkedCars, createParkedMotorcycles, pickParkingSpots } from './props/Vehicles.js';
 import { mergeByMaterial } from '../engine/mergeByMaterial.js';
+import { mergeVertexColors } from '../engine/mergeVertexColors.js';
 import { distanceToGateCorridor } from './stadium/gateCorridor.js';
 
 const ROW_DEPTH = STADIUM.rowDepth;
@@ -49,8 +51,9 @@ export function buildWorld({ layout, site = SITE, mask = null, vegetationKeep = 
   group.name = 'world';
   const updatables = [];
   const farDetail = []; // detail kecil yang disembunyikan region saat pemain jauh (lihat regions/stadion/farDetail.js)
-  const add = (obj, { merge = true, minimap = false, far = false } = {}) => {
-    const out = merge ? mergeByMaterial(obj) : obj;
+  // `colors`: bagian polos yang hanya beda warna ikut digabung (perlengkapan kecil ber-Lambert)
+  const add = (obj, { merge = true, colors = false, minimap = false, far = false } = {}) => {
+    const out = colors ? mergeVertexColors(obj, { singleMesh: true }) : merge ? mergeByMaterial(obj) : obj;
     if (minimap) enableMinimap(out);
     if (far) farDetail.push(out);
     group.add(out);
@@ -64,14 +67,14 @@ export function buildWorld({ layout, site = SITE, mask = null, vegetationKeep = 
   add(createLandscape({ keep: vegetationKeep ?? keep }));
   add(createGrass({ keep }), { merge: false });
   add(withMinimapParts(createShell(), MINIMAP_SHELL_PARTS));
-  add(createFacade());
+  add(mergeSigns(createFacade()));
   const tribune = add(withMinimapParts(createTribune(), MINIMAP_TRIBUNE_PARTS), { merge: false, far: true });
-  add(createPitch(), { minimap: true });
+  add(createPitch(), { colors: true, minimap: true });
   add(createTrack(), { minimap: true });
   add(createDecals(), { merge: false, far: true }); // dekal permukaan: 1 InstancedMesh, bukan layer minimap
-  add(createFixtures(), { far: true });
+  add(createFixtures(), { colors: true, far: true });
   add(createSerinditStatue(), { far: true }); // terpisah dari fixtures agar namanya terjaga: model Blender menggantikannya (layout.blenderModels)
-  add(createTunnels(), { far: true });
+  add(createTunnels(), { colors: true, far: true });
   addStadiumSurroundings(add, layout, site);
   addPlazaFurniture((obj, opts) => add(obj, { ...opts, far: true }), layout);
   addParking((obj, opts) => add(obj, { ...opts, far: true }), lots);
@@ -119,7 +122,7 @@ function addStadiumSurroundings(add, layout, site) {
   for (const s of layout.roadSigns) signs.add(placed(createRoadSign({ text: s.text, kind: s.kind }), s));
   for (const b of layout.banners) signs.add(placed(createBanner({ text: b.text }), b));
   for (const b of layout.billboards) signs.add(placed(createBillboard({ text: b.text }), b));
-  add(signs, { far: true });
+  add(mergeSigns(signs), { colors: true, far: true });
 }
 
 function addPlazaFurniture(add, layout) {

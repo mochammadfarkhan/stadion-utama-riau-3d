@@ -73,6 +73,7 @@ import { setupFastTravel } from './app/fastTravelSetup.js';
 import { setupPortal } from './app/portalSetup.js';
 import { setupStory } from './app/storySetup.js';
 import { setupMinimap } from './app/minimapSetup.js';
+import { setupStadiumInterior } from './app/stadiumInterior.js';
 import { setupActionDock } from './app/actionDock.js';
 
 const MINIMAP_DELAY_MS = 800;
@@ -246,6 +247,8 @@ async function main() {
   ents.updatables.forEach((e, i) => app.addSystem({
     id: `entities.${i}`, phase: 'sim', update: (dt, ctx) => e.update(dt, e === ents.bike ? ctx : toLocalCtx(ctx)),
   }));
+
+  setupStadiumInterior({ app, frame, ents, region: () => regions.active().find((a) => a.def.id === STADION_ID)?.region ?? null });
 
   await loading.step(0.8, 'Menyiapkan cerita dan HUD…');
   time.registerEmissive(ents.group);

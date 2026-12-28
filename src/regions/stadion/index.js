@@ -14,7 +14,7 @@ import { LAYOUT } from './layout.js';
 import { STADION_MASK, isVegetationSpot } from './mask.js';
 import { stadionNightLights } from './lamps.js';
 import { STADION_PLACEMENT } from './placement.js';
-import { createFarGate, createFogGate } from './farDetail.js';
+import { applyFarHidden, createFarGate, createFogGate } from './farDetail.js';
 import { registerContactSource } from '../../engine/contactShadows.js';
 import { toWorld } from '../../geo/regionTransform.js';
 
@@ -48,6 +48,22 @@ function buildStadion({ scope, placement = STADION_PLACEMENT, loadModels: withMo
   });
   let disposed = false;
   const ready = loadModels(scope, models, world.group, withModels, () => disposed);
+  // Isi stadion yang tertutup fasad dari luar (app/stadiumInterior.js); tiap bagian juga tunduk pada gerbang jauhnya sendiri.
+  const interior = [
+    { roots: ['kursi', 'vipBox'], gate: farGate },
+    { roots: ['pitch', 'track', 'serindit'], gate: fogGate },
+  ].map((e) => ({ ...e, applied: false, gateWas: false }));
+  let interiorHidden = false;
+  const applyInterior = () => {
+    for (const e of interior) {
+      const want = interiorHidden || e.gate.hidden;
+      if (want === e.applied && e.gate.hidden === e.gateWas) continue; // gerbang yang berubah menulis ulang layer anaknya
+      e.applied = want;
+      e.gateWas = e.gate.hidden;
+      applyFarHidden(e.roots.map((n) => world.group.getObjectByName(n)).filter(Boolean), want);
+    }
+  };
+  ready.then(() => { interior.forEach((e) => { e.applied = null; }); }, () => {}); // patung serindit baru ada setelah model dimuat
   // bayangan kontak di dasar tiang PJU plaza + ring road (dunia), seperti tiang distrik UNRI
   const poles = [...LAYOUT.plazaLamps, ...LAYOUT.ringRoadLamps].map((l) => toWorld(placement, l.x, l.z));
   const unregisterBlobs = registerContactSource((emit, focus) => {
@@ -63,12 +79,13 @@ function buildStadion({ scope, placement = STADION_PLACEMENT, loadModels: withMo
     minimapLayer: () => {}, // peta dasar region di-bake App.bakeMinimap dari layer minimap
     systems: [
       { id: 'stadion.world', phase: 'world', update: (dt, ctx) => world.update(dt, ctx.time, ctx.focus), dispose() {} },
-      { id: 'stadion.farDetail', phase: 'world', update: (dt, ctx) => { farGate.update(ctx.focus); fogGate.update(ctx.focus); }, dispose() {} },
+      { id: 'stadion.farDetail', phase: 'world', update: (dt, ctx) => { farGate.update(ctx.focus); fogGate.update(ctx.focus); applyInterior(); }, dispose() {} },
     ],
     seatSamples: world.seatSamples,
     layout: LAYOUT,
     nightLights: stadionNightLights(LAYOUT, placement),
     lateRoot: models,
+    setInteriorHidden(value) { interiorHidden = Boolean(value); applyInterior(); },
     ready,
     dispose() {
       if (disposed) return;

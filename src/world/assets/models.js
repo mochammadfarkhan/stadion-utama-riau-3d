@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { currentScope } from '../../engine/ResourceScope.js';
 import { disposeTree } from '../../engine/disposeTree.js';
+import { mergeVertexColors } from '../../engine/mergeVertexColors.js';
 
 /**
  * Pemuat model GLB hasil Blender. Satu loader; cache per URL di ResourceScope aktif: model yang sama
@@ -94,10 +95,11 @@ export function prepare(root) {
  * menghentikan yang lain; dikembalikan ringkasan agar pemanggil bisa melapor.
  * Item dengan `replaces` menyembunyikan objek prosedural bernama itu di `world`
  * HANYA bila model berhasil dimuat (versi prosedural tetap jadi cadangan).
+ * `mergeColors`: bagian yang hanya beda warna digabung jadi satu mesh (model statis tanpa tekstur).
  * `isCancelled()` true saat muatan selesai (pemilik sudah dibongkar) → tidak ada yang dipasang
  * maupun dilaporkan gagal; hasil `{cancelled: true}`.
  * @param {THREE.Object3D} group
- * @param {{path:string, x?:number, y?:number, z?:number, rotY?:number, scale?:number, replaces?:string}[]} items
+ * @param {{path:string, x?:number, y?:number, z?:number, rotY?:number, scale?:number, replaces?:string, mergeColors?:boolean}[]} items
  * @param {{world?: THREE.Object3D, isCancelled?: () => boolean}} [opts]
  */
 export async function placeModels(group, items, { world = null, isCancelled = () => false } = {}) {
@@ -110,7 +112,9 @@ export async function placeModels(group, items, { world = null, isCancelled = ()
       failed.push({ path: items[i].path, error: String(r.reason?.message ?? r.reason) });
       return;
     }
-    group.add(r.value);
+    const obj = items[i].mergeColors ? mergeVertexColors(r.value, { pbr: true }) : r.value;
+    obj.name = items[i].path.split('/').pop().replace('.glb', '');
+    group.add(obj);
     const target = items[i].replaces && world?.getObjectByName(items[i].replaces);
     if (target) {
       target.visible = false;

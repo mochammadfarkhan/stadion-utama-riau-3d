@@ -15,12 +15,27 @@
  * induknya, sisanya dipindah ke group hasil); jangan pakai group asal lagi. Geometri &
  * material sumber tidak di-dispose.
  */
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial, DoubleSide, FrontSide } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial, MeshStandardMaterial, DoubleSide, FrontSide } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeByMaterial } from './mergeByMaterial.js';
 
 const TEXTURE_SLOTS = ['map', 'alphaMap', 'emissiveMap', 'normalMap'];
+const METAL_MAX = 0.1; // `pbr`: logam di atas ini tetap mesh sendiri (kilapnya terlihat)
 const sharedMats = new Map(); // side → material gabungan bersama
+
+/** Material PBR gabungan: kekasaran = rata-rata berbobot jumlah verteks (warna per verteks tetap persis). */
+function standardMaterial(side, meshes) {
+  let sum = 0;
+  let n = 0;
+  for (const m of meshes) {
+    const c = m.geometry.attributes.position.count;
+    sum += (m.material.roughness ?? 1) * c;
+    n += c;
+  }
+  const mat = new MeshStandardMaterial({ vertexColors: true, side, roughness: sum / n, metalness: 0 });
+  mat.name = 'gabung:warnaPbr';
+  return mat;
+}
 
 function sharedMaterial(side) {
   if (!sharedMats.has(side)) {
@@ -40,6 +55,7 @@ function isPlain(obj) {
   if (!obj.geometry?.attributes?.position) return false;
   if (TEXTURE_SLOTS.some((k) => mat[k])) return false;
   if (mat.transparent || mat.opacity !== 1) return false;
+  if (Object.hasOwn(mat, 'onBeforeCompile')) return false; // shader ditambal (mis. angin): jangan hilangkan efeknya
   if (mat.emissive && mat.emissive.getHex() !== 0) return false;
   return mat.side === FrontSide || mat.side === DoubleSide;
 }
@@ -76,16 +92,18 @@ function bakeGeometry(mesh) {
 
 /**
  * @param {Group} group group statis yang sudah diposisikan
- * @param {{name?:string}} [opts]
+ * @param {{name?:string, pbr?:boolean, singleMesh?:boolean}} [opts] pbr: hasil MeshStandardMaterial, logam tidak ikut digabung (model
+ *   besar yang kilapnya terlihat); singleMesh: semua sisi jadi satu Mesh DoubleSide
  * @returns {Group} group baru: maks 2 Mesh `gabung:warna` + sisa mesh via mergeByMaterial
  */
-export function mergeVertexColors(group, { name } = {}) {
+export function mergeVertexColors(group, { name, pbr = false, singleMesh = false } = {}) {
   group.updateMatrixWorld(true);
   const bySide = new Map(); // side → mesh[]
   group.traverse((obj) => {
-    if (obj !== group && isPlain(obj)) {
-      if (!bySide.has(obj.material.side)) bySide.set(obj.material.side, []);
-      bySide.get(obj.material.side).push(obj);
+    if (obj !== group && isPlain(obj) && !(pbr && obj.material.metalness > METAL_MAX)) {
+      const side = singleMesh ? DoubleSide : obj.material.side;
+      if (!bySide.has(side)) bySide.set(side, []);
+      bySide.get(side).push(obj);
     }
   });
   const plain = [...bySide.values()].flat();
@@ -99,7 +117,7 @@ export function mergeVertexColors(group, { name } = {}) {
     geos.forEach((g) => g.dispose());
     if (!merged) continue;
     merged.computeBoundingSphere();
-    const mesh = new Mesh(merged, sharedMaterial(side));
+    const mesh = new Mesh(merged, pbr ? standardMaterial(side, meshes) : sharedMaterial(side));
     mesh.name = `gabung:warna+${meshes.length}`;
     mesh.castShadow = meshes.some((m) => m.castShadow);
     mesh.receiveShadow = meshes.some((m) => m.receiveShadow);

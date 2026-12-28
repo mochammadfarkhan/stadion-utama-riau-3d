@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BIKE } from '../config/constants.js';
 import { matFor } from './util.js';
+import { currentScope } from '../engine/ResourceScope.js';
 
 const R = BIKE.wheelRadius;
 const SPOKES = 16;
@@ -168,9 +169,32 @@ function createBasket(barY) {
   return basket;
 }
 
+const isPlain = (m) => m.isMeshLambertMaterial && !m.map && !m.transparent && m.side === THREE.FrontSide && m.emissive.getHex() === 0;
+
+/** Matriks per instans; mesh biasa = satu tanpa matriks. */
+function instanceMatrices(mesh) {
+  if (!mesh.isInstancedMesh) return [null];
+  return Array.from({ length: mesh.count }, (_, i) => {
+    const m = new THREE.Matrix4();
+    mesh.getMatrixAt(i, m);
+    return m;
+  });
+}
+
+/** Cat seluruh geometri dengan satu warna (atribut color). */
+function paint(geometry, color) {
+  const n = geometry.attributes.position.count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) color.toArray(a, i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(a, 3));
+}
+
+const paintedMaterial = () => currentScope().get('entities:mat:warnaVerteks', () => new THREE.MeshLambertMaterial({ vertexColors: true }));
+
 /**
- * Gabungkan mesh diam di bawah satu pivot menjadi satu mesh per material (draw call sepeda ±37 → ±21).
- * Pivot lain (`stop`) dan isinya tidak disentuh; InstancedMesh (jari-jari) dibiarkan. Transform relatif pivot dipanggang ke geometri.
+ * Gabungkan mesh diam di bawah satu pivot: material polos (Lambert tanpa emisif) jadi satu mesh ber-warna-verteks, sisanya
+ * satu mesh per material (draw call sepeda ±37 → ±9). Pivot lain (`stop`) dan isinya tidak disentuh; jari-jari instanced
+ * dipanggang per instans. Transform relatif pivot dipanggang ke geometri.
  * @param {THREE.Object3D} pivot
  * @param {Set<THREE.Object3D>} stop pivot bergerak lain yang tidak boleh ikut digabung
  */
@@ -181,24 +205,29 @@ export function mergePivot(pivot, stop) {
   const visit = (o) => {
     for (const c of [...o.children]) {
       if (stop.has(c)) continue;
-      if (c.isMesh && !c.isInstancedMesh && !Array.isArray(c.material)) {
-        const key = c.material.uuid;
+      if (c.isMesh && !Array.isArray(c.material)) {
+        const key = isPlain(c.material) ? 'warna' : c.material.uuid;
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(c);
       } else if (!c.isMesh) visit(c);
     }
   };
   visit(pivot);
-  for (const meshes of buckets.values()) {
-    const geos = meshes.map((m) => {
-      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-      return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+  for (const [key, meshes] of buckets) {
+    const plain = key === 'warna';
+    const geos = meshes.flatMap((m) => {
+      const world = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+      return instanceMatrices(m).map((im) => {
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        if (plain) paint(g, m.material.color);
+        return g.applyMatrix4(im ? world.clone().multiply(im) : world);
+      });
     });
     const geo = mergeGeometries(geos, false);
     geos.forEach((g) => g.dispose());
     if (!geo) continue;
-    const merged = new THREE.Mesh(geo, meshes[0].material);
-    merged.name = `sepeda:${meshes[0].material.name || 'gabung'}+${meshes.length}`;
+    const merged = new THREE.Mesh(geo, plain ? paintedMaterial() : meshes[0].material);
+    merged.name = `sepeda:${plain ? 'warna' : meshes[0].material.name || 'gabung'}+${meshes.length}`;
     merged.castShadow = meshes.some((m) => m.castShadow);
     for (const m of meshes) {
       m.removeFromParent();

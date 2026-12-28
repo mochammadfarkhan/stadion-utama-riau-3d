@@ -15,6 +15,9 @@ Ukur dulu, baru ubah. Diperbarui 2026-12-28.
 | Memori tekstur PBR (Tinggi, rektorat) | 75,3 MB | 22,3 MB | `pbrMemory()`, KTX2 vs `?nokt2` |
 | Draw call utama, Rendah: sekre / jalan / rektorat | 154 / 146 / 184 | 139 / 121 / 159 | hitung per pass, titik sama |
 | Segitiga di depan stadion, Rendah | 2,34 jt | 1,95 jt | sama |
+| Draw call stadion, Tinggi: depan / malam / plaza | 395 / 430 / 341 | 255 / 290 / 233 | hitung per pass utama, kawasan sekre dilepas |
+| Draw call stadion, Tinggi: tepat di garis terowongan utara / di dalam | 386 / 310 | 308 / 281 | sama; isi stadion terlihat, jadi tetap digambar |
+| Segitiga di depan stadion, Tinggi | 2,21 jt | 1,31 jt | sama |
 
 FPS dan waktu CPU sengaja tidak dicantumkan: pengukuran "sebelum" berjalan bersamaan dengan pekerjaan lain, jadi tidak adil dibandingkan.
 
@@ -23,6 +26,8 @@ Akar masalah yang ditemukan:
 - **KTX2 mati diam-diam sejak a34cda0.** Bake ulang tekstur menghapus penanda `ktx2` di manifest. Sekarang dipertahankan dan dijaga tes.
 - **Mulai menunggu latar menu.** Tombol kini aktif begitu dunia bisa dimainkan; latar memudar masuk setelah shadernya siap (`App.holdRender` / `releaseRender`), dan render ditahan selama layar perjalanan.
 - **Shader tidak benar-benar dihangatkan.** `compileAsync` three hanya menunggu varian terakhir tiap material, dan varian bayangan dikompilasi dengan kunci yang salah (`shadowMapEnabled`), sehingga dikompilasi ulang saat dipakai. Lihat `App.precompile` dan `#compileShadow`.
+- **Isi stadion digambar walau tertutup fasad.** Kursi, penonton, lapangan, dan lintasan kini dilewati saat kamera di luar dan rendah, kecuali di garis pandang terowongan gate utama ≤ 90 m (`world/stadium/interiorSight.js`, dipasang `app/stadiumInterior.js`). Diuji per piksel dari 288 titik keliling: beda paling besar 36 dari 129.600 piksel.
+- **Benda kecil beda warna = satu draw call per warna.** Digabung dengan `mergeVertexColors` (gerobak, sepeda, properti, terowongan, monumen dengan `mergeColors`); 12 papan gate jadi satu atlas (`world/props/signAtlas.js`).
 - **Orang di belakang kamera tetap digambar.** Frustum culling karakter ber-skin dulu dimatikan (`entities/skinnedCull.js`).
 
 ## Istilah
@@ -30,7 +35,7 @@ Akar masalah yang ditemukan:
 ### Ringan dijalankan
 | Istilah | Arti | Di game ini |
 |---|---|---|
-| Draw call | satu perintah gambar dari CPU ke GPU | anggaran ≤ 250; kampus lolos, stadion ±470 belum |
+| Draw call | satu perintah gambar dari CPU ke GPU | anggaran ≤ 250; kampus lolos; stadion 233–308, tergantung titik |
 | Instancing / BatchedMesh | banyak benda digambar dalam satu perintah (satu bentuk / banyak bentuk) | kursi, rumput, pohon / pohon UKM, motor |
 | Frustum culling | yang di luar pandangan tidak digambar | ✅ termasuk orang (baru) |
 | Occlusion culling | yang tertutup benda lain tidak digambar | belum; baru perlu bila terukur |
@@ -68,7 +73,7 @@ Pembekuan matriks objek statis juga tidak: penyumbangnya tulang karakter tersemb
 
 ## Berikutnya, urut dampak
 1. **Beku ±1,3 dtk satu kali di menu** saat latar stadion pertama tergambar (hanya bila menu dibiarkan ±5 dtk): frame pertama menunggu GPU. Mencicil `getUniforms` sudah dicoba, tidak menolong.
-2. **Stadion ±470 draw call:** kabut menutup tanah dan gedung distrik yang jauh; gabungkan properti fasad dan tribun.
+2. **Stadion masih 255–308 draw call di beberapa titik:** sisanya warga plaza (±33, satu per orang), pedagang (±18), tanah distrik, dan tile kota.
 3. **Atlas kanvas 2048² (±21 MB per lembar di GPU):** bake ke KTX2, periksa keterbacaan tulisan.
 4. **Chunk utama 1,2 MB (487 KB gzip):** pisahkan interior sekre, `gi.data.js` 92 KB lebih dulu.
 

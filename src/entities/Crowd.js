@@ -127,6 +127,9 @@ export class Crowd {
     }
   }
 
+  /** Grup penonton tribun (null bila tanpa kursi). */
+  get spectatorGroup() { return this.#spectators?.group ?? null; }
+
   /** @param {number} dt @param {{time:number}} ctx */
   update(dt, ctx = {}) {
     const step = clamp(dt, 0, MAX_DT);

@@ -54,7 +54,7 @@ async function loadCart(kind, banner) {
       const wrap = new THREE.Group();
       wrap.rotation.y = -Math.PI / 2;
       wrap.position.z = REAL_CART_EXTRA_Z;
-      wrap.add(mergeVertexColors(cart));
+      wrap.add(mergeVertexColors(cart, { singleMesh: true }));
       return wrap;
     }
   } catch {
@@ -96,7 +96,7 @@ export class VendorGroup {
     const h = createHumanoid(randomVendorOutfit(rng, kind));
     const cartSlot = new THREE.Group();
     cartSlot.position.z = CART_OFFSET_Z;
-    cartSlot.add(mergeVertexColors(createFallbackCart({ kind })));
+    cartSlot.add(mergeVertexColors(createFallbackCart({ kind }), { singleMesh: true }));
     root.add(h.group, cartSlot);
     this.group.add(root);
     const entry = { sim, h, root, cartSlot, name, kind, yaw: sim.yaw ?? 0 };
