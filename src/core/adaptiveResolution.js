@@ -5,6 +5,10 @@
  * Penurunan resolusi hanya membantu bila GPU/fill-rate yang menjadi kendala. Bila setelah satu
  * langkah turun waktu frame tidak membaik (CPU-bound), langkah itu dibatalkan dan adaptasi turun
  * dikunci agar tidak merusak kualitas gambar tanpa manfaat.
+ *
+ * Naik kembali: waktu frame tidak pernah lebih pendek dari batas FPS / vsync (16,7 ms di 60), jadi "jauh lebih cepat dari
+ * target" saja tidak cukup: dulu resolusi yang sekali turun tersangkut buram selamanya (2026-12-28). Karena itu frame yang
+ * STABIL di target dicoba naik satu langkah kecil; bila jadi lambat, dibatalkan dan percobaan berikutnya makin jarang.
  */
 const CHECK_SEC = 1;            // panjang jendela pengukuran
 const COOLDOWN_SEC = 2;         // jeda setelah perubahan (naik: 2x lebih lama)
@@ -15,6 +19,8 @@ const LOCK_SEC = 45;            // kunci turun setelah gagal membantu
 const MAX_SAMPLE_SEC = 0.5;     // dt lebih besar dianggap lonjakan tunggal (tab di-background, loading)
 const SPIKE_STREAK = 3;         // ...kecuali berturut-turut: itu mesin yang memang sangat lambat
 const CLAMP_SEC = 1;            // batas atas dt yang dihitung
+const PROBE_SEC = 8;            // frame stabil di target selama ini → coba naik satu langkah
+const PROBE_MAX_SEC = 240;      // jeda terpanjang setelah percobaan naik gagal berulang
 const STEP_DOWN = 0.1;
 const GRID = 0.05;
 const SETTLE_FRAMES = 12;       // abaikan frame sesaat setelah perubahan rasio (realokasi target = hitch, bukan beban nyata)
@@ -36,6 +42,9 @@ export function createAdaptiveResolution({ ceiling, floor = 0.6, targetMs = 20 }
   let prevAvg = 0;
   let spikes = 0;
   let settle = 0;
+  let stable = 0;               // detik berturut-turut di target
+  let probeWait = PROBE_SEC;
+  let probing = false;          // jendela ini menilai percobaan naik
 
   const change = (next, cool) => {
     ratio = Math.min(top, Math.max(floor, snap(next)));
@@ -43,6 +52,7 @@ export function createAdaptiveResolution({ ceiling, floor = 0.6, targetMs = 20 }
     settle = SETTLE_FRAMES;
     acc = 0;
     frames = 0;
+    stable = 0;
     return ratio;
   };
 
@@ -72,6 +82,7 @@ export function createAdaptiveResolution({ ceiling, floor = 0.6, targetMs = 20 }
       if (acc < CHECK_SEC) return null;
 
       const avg = (acc / frames) * 1000;
+      const span = acc;
       acc = 0;
       frames = 0;
 
@@ -82,6 +93,15 @@ export function createAdaptiveResolution({ ceiling, floor = 0.6, targetMs = 20 }
           return change(ratio + STEP_DOWN, COOLDOWN_SEC);
         }
       }
+      if (probing) {
+        probing = false;
+        if (avg > targetMs) { // percobaan naik terlalu berat: batalkan, coba lagi lebih jarang
+          probeWait = Math.min(PROBE_MAX_SEC, probeWait * 2);
+          return change(ratio - STEP_DOWN / 2, COOLDOWN_SEC);
+        }
+        probeWait = PROBE_SEC;
+      }
+      stable = avg <= targetMs ? stable + span : 0;
       if (cooldown > 0) return null;
 
       if (avg > targetMs * SLOW_FACTOR && ratio > floor && lock <= 0) {
@@ -90,6 +110,10 @@ export function createAdaptiveResolution({ ceiling, floor = 0.6, targetMs = 20 }
         return change(ratio - STEP_DOWN, COOLDOWN_SEC);
       }
       if (avg < targetMs * FAST_FACTOR && ratio < top) return change(ratio + STEP_DOWN / 2, COOLDOWN_SEC * 2);
+      if (stable >= probeWait && ratio < top) {
+        probing = true;
+        return change(ratio + STEP_DOWN / 2, COOLDOWN_SEC);
+      }
       return null;
     },
   };

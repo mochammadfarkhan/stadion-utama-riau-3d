@@ -26,6 +26,7 @@ export function createTribune(opts = {}) {
     createTribuneConcrete(layout), createVomitoryStairs(layout), createRailings(layout),
     createVipBox(layout), seats.group,
   );
+  group.userData.update = seats.update; // LOD kursi per sektor
   group.userData.sectors = sectors;
   group.userData.sectorCount = SECTOR_COUNT;
   group.userData.tiers = layout.tiers;

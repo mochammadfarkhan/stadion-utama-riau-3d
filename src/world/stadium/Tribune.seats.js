@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { STADIUM } from '../../config/constants.js';
+import { currentScope } from '../../engine/ResourceScope.js';
 import {
   createEllipseArcTable, ellipseAngleAtArc, ellipseArcAtAngle, ellipsePoint, mergeFlat, mulberry32,
 } from './ovalMath.js';
@@ -53,6 +54,29 @@ export function createSeatGeometry(scale = 1) {
   const g = mergeFlat([seat, back]);
   if (scale !== 1) g.scale(scale, scale, scale);
   return g;
+}
+
+/**
+ * Kursi sektor jauh: 8 segitiga (atas dudukan + depan/belakang/atas sandaran); sisi samping setebal 5 cm tak terbaca dari
+ * jauh. Siluet dan warna sama, jadi pergantian tidak terlihat.
+ */
+export function createFarSeatGeometry() {
+  const seat = boxWithoutFaces(SEAT_W, 0.06, 0.42, ['px', 'nx', 'ny', 'pz', 'nz']).translate(0, 0.42, 0.02);
+  const back = boxWithoutFaces(SEAT_W, 0.46, 0.05, ['px', 'nx', 'ny']).translate(0, 0.66, -0.2);
+  return mergeFlat([seat, back]);
+}
+
+export const SEAT_LOD = Object.freeze({ far: 70, near: 60 }); // m dari fokus ke tepi sektor (histeresis)
+
+/** Pilih geometri per sektor menurut jarak datar fokus (region-lokal) ke tepi bola sektor. */
+export function updateSeatLod(meshes, near, far, focus) {
+  if (!focus) return;
+  for (const m of meshes) {
+    const { center, radius } = m.boundingSphere;
+    const gap = Math.hypot(center.x - focus.x, center.z - focus.z) - radius;
+    const wanted = gap > (m.geometry === far ? SEAT_LOD.near : SEAT_LOD.far) ? far : near;
+    if (m.geometry !== wanted) m.geometry = wanted;
+  }
 }
 
 function hashInt(a, b, c) {
@@ -133,7 +157,7 @@ function buildInstanced(bucket, geometry, material, name) {
 
 /**
  * Kursi semua tier.
- * @returns {{group: THREE.Group, total: number, vip: number, perSector: number[]}}
+ * @returns {{group: THREE.Group, total: number, vip: number, perSector: number[], update(dt: number, t: number, focus?: {x: number, z: number}): void}}
  */
 export function createTribuneSeats(layout, sectors, opts = {}) {
   const ctx = {
@@ -150,16 +174,20 @@ export function createTribuneSeats(layout, sectors, opts = {}) {
   layout.tiers.forEach((tier, tierIdx) => {
     for (let row = 0; row < tier.rows; row++) placeRow(ctx, tier, tierIdx, row);
   });
-  const geom = createSeatGeometry();
+  // Milik scope (bukan disposeTree): salah satu dari keduanya selalu tidak terpasang di mesh mana pun.
+  const geom = currentScope().get('tribun:kursi', () => createSeatGeometry());
+  const farGeom = currentScope().get('tribun:kursiJauh', () => createFarSeatGeometry());
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const group = new THREE.Group();
   group.name = 'kursi';
+  const meshes = [];
   const perSector = ctx.buckets.map((b, i) => {
-    group.add(buildInstanced(b, geom, mat, `kursiSektor${i}`));
+    meshes.push(buildInstanced(b, geom, mat, `kursiSektor${i}`));
+    group.add(meshes[i]);
     return b.matrices.length / 16;
   });
   const vipMesh = buildInstanced(ctx.vip, createSeatGeometry(VIP_SCALE), new THREE.MeshLambertMaterial({ color: 0xffffff }), 'kursiVIP');
   group.add(vipMesh);
   const vip = ctx.vip.matrices.length / 16;
-  return { group, total: perSector.reduce((a, b) => a + b, 0) + vip, vip, perSector };
+  return { group, total: perSector.reduce((a, b) => a + b, 0) + vip, vip, perSector, update: (dt, t, focus) => updateSeatLod(meshes, geom, farGeom, focus) };
 }

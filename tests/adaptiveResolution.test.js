@@ -39,6 +39,29 @@ describe('createAdaptiveResolution', () => {
     expect(after).toBeLessThanOrEqual(1.25);
   });
 
+  it.each([[20, 1000 / 60], [35, 1000 / 30]])('naik lagi walau frame dibatasi vsync/batas FPS (target %d ms)', (targetMs, cap) => {
+    const c = make({ targetMs });
+    run(c, 8, (r) => 3 * targetMs * (r / 1.25) ** 2);
+    expect(c.ratio).toBeLessThan(1.1);
+    expect(run(c, 180, () => cap)).toBe(1.25);
+  });
+
+  it('batas nyata GPU: percobaan naik yang gagal dibatalkan dan makin jarang', () => {
+    const c = make();
+    c.setCeiling(0.9);
+    c.setCeiling(1.25);
+    let lambat = 0;
+    let t = 0;
+    while (t < 600) { // di atas 1.0 tiap frame meleset satu vsync (33 ms)
+      const ms = c.ratio > 1.001 ? 1000 / 30 : 1000 / 60;
+      if (ms > 20) lambat += ms / 1000;
+      c.sample(ms / 1000);
+      t += ms / 1000;
+    }
+    expect(c.ratio).toBeCloseTo(1, 5);
+    expect(lambat).toBeLessThan(600 * 0.03);
+  });
+
   it('CPU-bound: turun tidak membantu → dibatalkan dan tidak diulang terus', () => {
     const c = make();
     const changes = [];
