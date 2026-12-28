@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { skipMatrixWhenHidden } from '../engine/hiddenSkip.js';
 import { loopTime } from './Orang.js';
+import { enableSkinnedCulling } from './skinnedCull.js';
 
 export const MIXAMO_DIR = 'models/mixamo/';
 export const MIXAMO_ROLES = Object.freeze(['idle', 'walk', 'run', 'sitChair', 'sitFloor', 'typing', 'talk', 'drink', 'guitar', 'lie', 'sitTalk', 'write']);
@@ -214,13 +215,15 @@ export function createMixamoFactory({ manifest, karakter, anim }) {
         }
         o.castShadow = true;
         o.receiveShadow = false;
-        o.frustumCulled = false; // bounding sphere SkinnedMesh tidak ikut pose
         if (isHijab) hijabMesh = o;
         else if (o.isSkinnedMesh && !skinned) skinned = o;
       });
       const bones = new Map();
       root.updateMatrixWorld(true);
-      root.traverse((o) => { if (o.isBone) bones.set(boneKey(o.name), o); });
+      root.traverse((o) => {
+        if (o.isBone) bones.set(boneKey(o.name), o);
+        else if (o.isSkinnedMesh) enableSkinnedCulling(o);
+      });
       const hipsY = bones.get('Hips')?.getWorldPosition(new THREE.Vector3()).y ?? info.pinggul ?? animHips;
       const parts = {};
       for (const [part, key] of Object.entries(ANCHOR_BONES)) {

@@ -14,6 +14,7 @@
     "coverage": "vitest run --coverage",
     "bake": "node tools/citybake",
     "bake:campus": "node tools/campusbake",
+    "bake:model": "node tools/modelbake/kompres.mjs",
     "bake:tex": "node tools/texbake",
     "bake:ktx": "node tools/texbake/ktx.mjs",
     "download:tex": "node tools/texbake/download.mjs",

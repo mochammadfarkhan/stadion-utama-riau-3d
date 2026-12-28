@@ -10,9 +10,8 @@ import { ORANG_LOD } from './Orang.js';
 const _p = new THREE.Vector3();
 
 /**
- * Sembunyikan orang paket (`orang:*`) yang jauh dari kamera. Mesh-nya `frustumCulled = false` (bola pembatas SkinnedMesh
- * tidak ikut pose) dan tidak dikenal LOD humanoid lama, jadi tanpa ini SEMUA orang region tetap digambar (juga ke peta
- * bayangan) walau kamera berkilometer jauhnya: 79 draw call terbuang saat pemain di Masjid An-Nur (diukur 2026-11-26).
+ * Sembunyikan orang paket (`orang:*`) yang jauh dari kamera. Mesh-nya tidak dikenal LOD humanoid lama, jadi tanpa ini
+ * orang region yang masuk pandangan tetap digambar (juga ke peta bayangan) walau kamera berkilometer jauhnya: 79 draw call terbuang saat pemain di Masjid An-Nur (diukur 2026-11-26).
  * Histeresis 15% agar tidak berkedip di batas. Posisi diambil dari induk (grup orang), bukan root yang matriksnya dibekukan saat sembunyi.
  * @param {THREE.Object3D[]} roots @param {THREE.Vector3} camPos @param {number} [far]
  * @returns {{total:number, visible:number}}

@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGlbLoader, prepare } from '../world/assets/models.js';
 import { createHumanoid, animateIdle, animateWalk, animateRun } from '../entities/Humanoid.js';
 import { applyPose, POSES } from '../entities/Humanoid.poses.js';
 import { loadHumanoidKits, clearHumanoidKit, setAvatarStyle } from '../entities/Humanoid.kit.js';
@@ -176,8 +176,8 @@ async function loadKit() {
   setAvatarStyle(state.gaya);
   if (!state.kit) { clearHumanoidKit(); return; }
   const base = import.meta.env?.BASE_URL ?? '/';
-  const loader = new GLTFLoader();
-  await loadHumanoidKits((path) => loader.loadAsync(`${base}${path}`).then((gltf) => gltf.scene));
+  const loader = createGlbLoader();
+  await loadHumanoidKits((path) => loader.loadAsync(`${base}${path}`).then((gltf) => prepare(gltf.scene)));
 }
 
 window.__studio = { ready: false, stats: null };

@@ -9,7 +9,7 @@
  */
 import '@fontsource-variable/inter';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGlbLoader, prepare } from '../world/assets/models.js';
 import { loadHumanoidKits, setAvatarStyle } from '../entities/Humanoid.kit.js';
 import { createResourceScope, withScope } from '../engine/ResourceScope.js';
 import { lightingPreset } from '../sim/dayCycle.js';
@@ -85,8 +85,8 @@ async function boot() {
   const scope = createResourceScope('reels');
   const time = { hour: def.jam, preset: lightingPreset(def.jam) };
   setAvatarStyle(params.get('avatar')); // ?avatar=chibi = gaya lama
-  const loader = new GLTFLoader();
-  await loadHumanoidKits((path) => loader.loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${path}`).then((g) => g.scene));
+  const loader = createGlbLoader();
+  await loadHumanoidKits((path) => loader.loadAsync(`${import.meta.env?.BASE_URL ?? '/'}${path}`).then((g) => prepare(g.scene)));
   const built = await createSekreInterior({ exitTo: { region: 'reels', x: 0, z: 0, yaw: 0 } }).build({
     scope, renderer, time, fov: 55, setExposure: (v) => { renderer.toneMappingExposure = v * 0.92; },
   });

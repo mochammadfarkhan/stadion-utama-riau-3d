@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { skipMatrixWhenHidden } from '../engine/hiddenSkip.js';
+import { enableSkinnedCulling } from './skinnedCull.js';
 import { makeRng } from './util.js';
 
 export const ORANG_DIR = 'models/orang/';
@@ -94,9 +95,10 @@ export function createOrangFactory({ karakter, anim, palet }) {
         o.material = mat;
         o.castShadow = true;
         o.receiveShadow = false;
-        o.frustumCulled = false; // bounding sphere SkinnedMesh tidak ikut pose
         if (o.isSkinnedMesh) skinned = o;
       });
+      root.updateMatrixWorld(true);
+      root.traverse((o) => { if (o.isSkinnedMesh) enableSkinnedCulling(o); });
       const group = new THREE.Group();
       group.add(root);
       const mixer = new THREE.AnimationMixer(root);

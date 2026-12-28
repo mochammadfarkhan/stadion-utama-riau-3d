@@ -18,7 +18,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGlbLoader, prepare } from '../world/assets/models.js';
 import {
   ORANG_KARAKTER, ORANG_BAJU, ORANG_KULIT, loadOrangAssets, createOrangFactory, playOrang,
 } from '../entities/Orang.js';
@@ -170,8 +170,8 @@ function applyCahaya() {
 }
 
 // ---------- muatan ----------
-const loader = new GLTFLoader();
-const loadGlb = (path) => loader.loadAsync(`${BASE}${path}`).then((g) => { g.scene.animations = g.animations ?? []; return g.scene; });
+const loader = createGlbLoader();
+const loadGlb = (path) => loader.loadAsync(`${BASE}${path}`).then((g) => { g.scene.animations = g.animations ?? []; return prepare(g.scene); });
 let orangAssets = null;
 let factory = null;
 let mixamoAssets = null;

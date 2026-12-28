@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { currentScope } from '../../engine/ResourceScope.js';
 import { disposeTree } from '../../engine/disposeTree.js';
 
@@ -7,8 +8,16 @@ import { disposeTree } from '../../engine/disposeTree.js';
  * Pemuat model GLB hasil Blender. Satu loader; cache per URL di ResourceScope aktif: model yang sama
  * dimuat sekali lalu di-clone (geometri & material dibagikan antar salinan).
  * Path relatif terhadap folder public/, sehingga tetap benar di GitHub Pages.
+ * GLB dikompres meshopt oleh tools/modelbake/kompres.mjs (`npm run bake:model`); GLB polos tetap terbaca.
  */
-const loader = new GLTFLoader();
+const loader = createGlbLoader();
+
+/** GLTFLoader yang membaca GLB terkompresi meshopt (dipakai juga halaman dev). */
+export function createGlbLoader() {
+  const l = new GLTFLoader();
+  l.setMeshoptDecoder?.(MeshoptDecoder);
+  return l;
+}
 
 /** URL absolut terhadap base Vite ("/" saat dev, "/<repo>/" di Pages). */
 export function modelUrl(path) {
@@ -49,10 +58,31 @@ export async function instantiateModel(path, { x = 0, y = 0, z = 0, rotY = 0, sc
   return obj;
 }
 
-/** Bayangan untuk semua mesh model. */
-function prepare(root) {
+/**
+ * Normal hasil meshopt = int8 ter-interleave; kembalikan ke Float32 biasa agar geometri GLB tetap bisa digabung
+ * (mergeGeometries menuntut tipe larik sama) dengan geometri prosedural.
+ */
+export function floatNormals(geometry) {
+  const n = geometry.getAttribute('normal');
+  if (!n || (n.array instanceof Float32Array && !n.isInterleavedBufferAttribute)) return;
+  const out = new Float32Array(n.count * 3);
+  for (let i = 0; i < n.count; i += 1) {
+    const x = n.getX(i);
+    const y = n.getY(i);
+    const z = n.getZ(i);
+    const len = Math.hypot(x, y, z) || 1;
+    out[i * 3] = x / len;
+    out[i * 3 + 1] = y / len;
+    out[i * 3 + 2] = z / len;
+  }
+  geometry.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+}
+
+/** Normal Float32 + bayangan untuk semua mesh model. */
+export function prepare(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
+    floatNormals(o.geometry);
     o.castShadow = true;
     o.receiveShadow = true;
   });
