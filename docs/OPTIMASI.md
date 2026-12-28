@@ -15,8 +15,8 @@ Ukur dulu, baru ubah. Diperbarui 2026-12-28.
 | Memori tekstur PBR (Tinggi, rektorat) | 75,3 MB | 22,3 MB | `pbrMemory()`, KTX2 vs `?nokt2` |
 | Draw call utama, Rendah: sekre / jalan / rektorat | 154 / 146 / 184 | 139 / 121 / 159 | hitung per pass, titik sama |
 | Segitiga di depan stadion, Rendah | 2,34 jt | 1,95 jt | sama |
-| Draw call stadion, Tinggi: depan / malam / plaza | 395 / 430 / 341 | 255 / 290 / 233 | hitung per pass utama, kawasan sekre dilepas |
-| Draw call stadion, Tinggi: tepat di garis terowongan utara / di dalam | 386 / 310 | 308 / 281 | sama; isi stadion terlihat, jadi tetap digambar |
+| Draw call stadion, Tinggi: depan / malam / plaza | 395 / 430 / 341 | 216 / 228 / 207 | hitung per pass utama, kawasan sekre dilepas |
+| Draw call stadion, Tinggi: tepat di garis terowongan utara / di dalam | 386 / 282 | 278 / 236 | sama, tanpa mahasiswa kampus (jumlahnya berubah tiap pengukuran, +12–32); isi stadion terlihat, jadi tetap digambar |
 | Segitiga di depan stadion, Tinggi | 2,21 jt | 1,31 jt | sama |
 
 FPS dan waktu CPU sengaja tidak dicantumkan: pengukuran "sebelum" berjalan bersamaan dengan pekerjaan lain, jadi tidak adil dibandingkan.
@@ -28,6 +28,7 @@ Akar masalah yang ditemukan:
 - **Shader tidak benar-benar dihangatkan.** `compileAsync` three hanya menunggu varian terakhir tiap material, dan varian bayangan dikompilasi dengan kunci yang salah (`shadowMapEnabled`), sehingga dikompilasi ulang saat dipakai. Lihat `App.precompile` dan `#compileShadow`.
 - **Isi stadion digambar walau tertutup fasad.** Kursi, penonton, lapangan, dan lintasan kini dilewati saat kamera di luar dan rendah, kecuali di garis pandang terowongan gate utama ≤ 90 m (`world/stadium/interiorSight.js`, dipasang `app/stadiumInterior.js`). Diuji per piksel dari 288 titik keliling: beda paling besar 36 dari 129.600 piksel.
 - **Benda kecil beda warna = satu draw call per warna.** Digabung dengan `mergeVertexColors` (gerobak, sepeda, properti, terowongan, monumen dengan `mergeColors`); 12 papan gate jadi satu atlas (`world/props/signAtlas.js`).
+- **Satu orang = satu draw call (atau lebih).** Peserta senam, pejalan plaza, dan pelari kini satu mesh per kelompok dengan atlas palet (`entities/Orang.kerumunan.js`); aksesori pack orang menyatu ke badan (mahasiswa kampus memakai model Mixamo, belum tersentuh); pedagang, pemain badminton, dan skater dipanggang jadi satu mesh ber-tulang (dulu ±17 saat dekat). Kaca dan tulisan gerobak dilewati > 70 m, pedagang > 260 m.
 - **Orang di belakang kamera tetap digambar.** Frustum culling karakter ber-skin dulu dimatikan (`entities/skinnedCull.js`).
 
 ## Istilah
@@ -35,7 +36,7 @@ Akar masalah yang ditemukan:
 ### Ringan dijalankan
 | Istilah | Arti | Di game ini |
 |---|---|---|
-| Draw call | satu perintah gambar dari CPU ke GPU | anggaran ≤ 250; kampus lolos; stadion 233–308, tergantung titik |
+| Draw call | satu perintah gambar dari CPU ke GPU | anggaran ≤ 250; kampus lolos; stadion 196–278, tergantung titik |
 | Instancing / BatchedMesh | banyak benda digambar dalam satu perintah (satu bentuk / banyak bentuk) | kursi, rumput, pohon / pohon UKM, motor |
 | Frustum culling | yang di luar pandangan tidak digambar | ✅ termasuk orang (baru) |
 | Occlusion culling | yang tertutup benda lain tidak digambar | belum; baru perlu bila terukur |
@@ -73,7 +74,7 @@ Pembekuan matriks objek statis juga tidak: penyumbangnya tulang karakter tersemb
 
 ## Berikutnya, urut dampak
 1. **Beku ±1,3 dtk satu kali di menu** saat latar stadion pertama tergambar (hanya bila menu dibiarkan ±5 dtk): frame pertama menunggu GPU. Mencicil `getUniforms` sudah dicoba, tidak menolong.
-2. **Stadion masih 255–308 draw call di beberapa titik:** sisanya warga plaza (±33, satu per orang), pedagang (±18), tanah distrik, dan tile kota.
+2. **Stadion masih 267–278 draw call di garis terowongan utara:** isi stadion ikut tergambar di sana; sisanya pemain bola (11), kursi (17), tanah distrik, dan tile kota.
 3. **Atlas kanvas 2048² (±21 MB per lembar di GPU):** bake ke KTX2, periksa keterbacaan tulisan.
 4. **Chunk utama 1,2 MB (487 KB gzip):** pisahkan interior sekre, `gi.data.js` 92 KB lebih dulu.
 

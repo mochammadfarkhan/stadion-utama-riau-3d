@@ -11,6 +11,8 @@ import { randomCasualOutfit, randomRunnerOutfit } from './Humanoid.outfits.js';
 import { NPC_MIX, outfitFromMix } from './npcTypes.js';
 import { matFor, range, yawFromDir, lerpAngle, clamp, flatGround } from './util.js';
 import { createOrangRandom, orangPlay } from './Orang.js';
+import { mergeCrowd } from './Orang.kerumunan.js';
+import { bakeSkinnedHumanoid } from './Humanoid.skinned.js';
 import { mergeVertexColors } from '../engine/mergeVertexColors.js';
 
 const EXERCISE = { rows: 3, cols: 4, spacing: 1.6 };
@@ -43,7 +45,7 @@ function createExerciseGroup(spot, rng) {
     g.position.y = ground(spot.x, spot.z);
     people.forEach((p) => (p.h.orang ? orangPlay(p.h, 'pemanasan', time + p.offset) : animateExercise(p.h, time, p.offset)));
   };
-  return { group: g, update };
+  return { group: g, update, people: people.map((p) => p.h) };
 }
 
 // ---------- Badminton ----------
@@ -65,11 +67,12 @@ function createBadminton(spot, rng) {
   g.rotation.y = spot.yaw ?? 0;
   const players = [-1, 1].map((side) => {
     const h = createHumanoid(randomRunnerOutfit(rng));
+    h.parts.handR.add(createRacket());
+    const skin = bakeSkinnedHumanoid(h, { cull: true }); // raket ikut terpanggang; mengosongkan posisi grup
     h.group.position.set(0, 0, side * BADMINTON.gap / 2);
     h.group.rotation.y = side > 0 ? Math.PI : 0;
-    h.parts.handR.add(createRacket());
     g.add(h.group);
-    return { h, side, swing: 1 };
+    return { h, skin, side, swing: 1 };
   });
   const shuttle = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.08, 6), matFor(0xffffff));
   g.add(shuttle);
@@ -86,6 +89,7 @@ function createBadminton(spot, rng) {
       p.swing = Math.min(1, p.swing + dt / BADMINTON.swingTime);
       if (p.swing < 1) animateSwing(p.h, p.swing, 'R');
       else animateIdle(p.h, time + p.side);
+      p.skin.sync();
     });
   };
   return { group: g, update };
@@ -113,9 +117,10 @@ function createSkaters(spots, rng) {
   const g = new THREE.Group();
   const skaters = spots.map((spot, i) => {
     const h = createHumanoid({ ...randomRunnerOutfit(rng), hat: 0x111111 });
+    const skin = bakeSkinnedHumanoid(h, { cull: true });
     h.group.add(createSkateboard());
     g.add(h.group);
-    return { h, cx: spot.x, cz: spot.z, theta: rng() * Math.PI * 2, dir: i % 2 ? -1 : 1 };
+    return { h, skin, cx: spot.x, cz: spot.z, theta: rng() * Math.PI * 2, dir: i % 2 ? -1 : 1 };
   });
   const update = (dt, time, ground) => {
     for (const s of skaters) {
@@ -126,6 +131,7 @@ function createSkaters(spots, rng) {
       s.h.group.position.set(x, ground(x, z) + 0.09, z);
       s.h.group.rotation.y = yawFromDir(-sn * s.dir, c * s.dir);
       animateSkate(s.h, time + s.theta);
+      s.skin.sync();
     }
   };
   return { group: g, update };
@@ -151,7 +157,7 @@ function createWalkers(center, count, rng) {
   const update = (dt, time, ground) => {
     for (const w of walkers) stepWalker(w, dt, time, center, rng, ground);
   };
-  return { group: g, update };
+  return { group: g, update, people: walkers.map((w) => w.h) };
 }
 
 function stepWalker(w, dt, time, center, rng, ground) {
@@ -199,6 +205,7 @@ export function createPlazaActivities({ center, spots = {}, count = 30, rng }) {
     createWalkers(center, walkerCount, rng),
   ];
   acts.forEach((a) => group.add(a.group));
+  mergeCrowd(acts.flatMap((a) => a.people ?? []), group); // peserta senam + pejalan = 1 draw call
   const update = (dt, time, ground = flatGround) => {
     acts[0].update(time, ground);
     acts[1].update(dt, time, ground);

@@ -69,6 +69,7 @@ export function buildStaticLodMesh(group, body) {
  */
 export function createHumanoidLod({ near = LOD_NEAR, far = LOD_FAR } = {}) {
   const entries = new Map(); // group -> { body, mesh, level }
+  const baked = new Set();   // humanoid satu mesh (Humanoid.skinned): tanpa LOD, hanya bayangan kontak
 
   return {
     get size() { return entries.size; },
@@ -77,6 +78,7 @@ export function createHumanoidLod({ near = LOD_NEAR, far = LOD_FAR } = {}) {
     addFrom(root) {
       root.traverse((o) => {
         const info = o.userData?.humanoidLod;
+        if (o.userData?.contactShadow) baked.add(o);
         if (info && !entries.has(o)) entries.set(o, { body: info.body, mesh: info.mesh, level: 0 });
       });
       return entries.size;
@@ -89,13 +91,14 @@ export function createHumanoidLod({ near = LOD_NEAR, far = LOD_FAR } = {}) {
      */
     forEachNear(focus, radius, cb) {
       const r2 = radius * radius;
-      for (const [group, e] of entries) {
-        if (e.level > 1) continue;
+      const emit = (group) => {
         const m = group.matrixWorld.elements;
         const dx = m[12] - focus.x;
         const dz = m[14] - focus.z;
         if (dx * dx + dz * dz <= r2) cb(m[12], m[14]);
-      }
+      };
+      for (const [group, e] of entries) if (e.level <= 1) emit(group);
+      for (const group of baked) emit(group);
     },
 
     /** @param {THREE.Vector3} camPos */

@@ -14,6 +14,7 @@ import { createHumanoid, animateRun, animateWalk } from './Humanoid.js';
 import { randomRunnerOutfit, randomCasualOutfit } from './Humanoid.outfits.js';
 import { makeRng, range, isFiniteXZ, yawFromDir, clamp, flatGround, groundOf } from './util.js';
 import { createOrangRandom, orangPlay } from './Orang.js';
+import { mergeCrowd } from './Orang.kerumunan.js';
 
 /** Laju (m/s) klip pack orang: jalan 1,35, jogging ±2,6 (fase klip = waktu × laju / laju klip). */
 const ORANG_WALK = 1.35;
@@ -46,6 +47,7 @@ export class RunnerGroup {
     const laneList = lanes ?? Array.from({ length: count }, (_, i) => (i % TRACK.laneCount) + 1);
     this.group.name = 'runners';
     laneList.forEach((lane, i) => this.#spawn(lane, i, rng));
+    mergeCrowd(this.#runners.map((r) => r.h), this.group);
   }
 
   #spawn(lane, i, rng) {
@@ -128,6 +130,7 @@ export class LoopWalkers {
       });
     }
     for (const w of this.#walkers) this.#place(w, 0, flatGround);
+    mergeCrowd(this.#walkers.map((w) => w.h), this.group);
   }
 
   /** Posisi pada elips dengan offset lateral (sepanjang normal keluar); y = tanah + yOffset. */

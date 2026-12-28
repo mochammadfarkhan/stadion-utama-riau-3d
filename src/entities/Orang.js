@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { skipMatrixWhenHidden } from '../engine/hiddenSkip.js';
 import { enableSkinnedCulling } from './skinnedCull.js';
 import { makeRng } from './util.js';
@@ -58,6 +59,25 @@ export function loopTime(t, duration) {
 }
 
 /**
+ * Satukan aksesori (rambut, kacamata, stetoskop) ke badan: kulit dan materialnya sama, jadi cukup 1 draw call per orang.
+ * Mengubah `root` di tempat; tidak berbuat apa-apa bila sudah satu mesh atau tulangnya berbeda. Diekspor untuk tes.
+ */
+export function fuseSkinned(root) {
+  const meshes = [];
+  root.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
+  if (meshes.length < 2) return;
+  meshes.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
+  const [body, ...extras] = meshes;
+  const sameRig = (m) => m.skeleton.bones.length === body.skeleton.bones.length && m.skeleton.bones.every((b, i) => b === body.skeleton.bones[i])
+    && m.bindMatrix.equals(body.bindMatrix);
+  if (!extras.every(sameRig)) return;
+  const merged = mergeGeometries(meshes.map((m) => m.geometry), false);
+  if (!merged) return;
+  body.geometry = merged;
+  extras.forEach((m) => m.removeFromParent());
+}
+
+/**
  * Aset termuat: { karakter: {id: Object3D}, anim: Object3D (dengan .animations), palet: {"baju-kulit": Texture} }.
  * @returns {{create(id:string, baju:string, kulit:string):object}|null}
  */
@@ -69,6 +89,7 @@ export function createOrangFactory({ karakter, anim, palet }) {
     return [c.name, r];
   }));
   if (!clips.size) return null;
+  Object.values(karakter ?? {}).forEach((r) => { if (r) fuseSkinned(r); });
   const mats = new Map();
   const material = (key) => {
     if (!mats.has(key)) {
@@ -156,9 +177,9 @@ export function createOrangRandom(rng, id = null) {
   const [baju, kulit] = pickLook(rng);
   return registered.create(pick, baju, kulit);
 }
-/** Mainkan klip pada orang dari registri (fase t detik). */
+/** Mainkan klip pada orang dari registri (fase t detik); orang yang tersembunyi karena jarak dilewati. */
 export function orangPlay(h, name, t, dt) {
-  if (registered) playOrang(h, registered.clips, name, t, dt);
+  if (registered && h.root.visible) playOrang(h, registered.clips, name, t, dt);
 }
 
 export function createOrangKit({ factory, fallback, enabled = () => true }) {

@@ -1,6 +1,6 @@
 /**
  * Isi stadion tidak digambar saat kamera di luar dan rendah: fasad menutupinya (±1 juta segitiga, ±70 draw call).
- * Menggabungkan dua sisi: isi region (kursi, lapangan, lintasan, patung) dan entitas (penonton, pemain bola).
+ * Menggabungkan dua sisi: isi region (kursi, lapangan, lintasan, patung) dan entitas (penonton, pemain bola, pelari lintasan).
  */
 import * as THREE from 'three';
 import { interiorVisible } from '../world/stadium/interiorSight.js';
@@ -9,7 +9,7 @@ import { applyFarHidden } from '../regions/stadion/farDetail.js';
 /** @param {{app:object, region:() => object|null, frame:object, ents:object}} opts region: region stadion yang sedang terpasang */
 export function setupStadiumInterior({ app, region, frame, ents }) {
   const cam = new THREE.Vector3();
-  const people = [ents.match.group, ents.crowd.spectatorGroup].filter(Boolean);
+  const people = [ents.match.group, ents.runners.group, ents.crowd.spectatorGroup].filter(Boolean);
   let hidden = false;
   app.addSystem({
     id: 'stadiumInterior',

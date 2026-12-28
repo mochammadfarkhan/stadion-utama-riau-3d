@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { VENDOR_CATALOG, createVendor, stepVendor, createWallet, buy, consumeItem, credit, debit, restoreWallet } from '../sim/vendorSim.js';
 import { createHumanoid, animateWalk, animateSellIdle } from './Humanoid.js';
+import { bakeSkinnedHumanoid } from './Humanoid.skinned.js';
 import { randomVendorOutfit } from './Humanoid.outfits.js';
 import { createFallbackCart } from './Vendor.cart.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -16,7 +17,8 @@ import { mergeVertexColors } from '../engine/mergeVertexColors.js';
 import { makeRng, isFiniteXZ, lerpAngle, clamp, HAS_DOM, flatGround, groundOf } from './util.js';
 
 const LABEL_DISTANCE = 45;
-export const VENDOR_CULL_DISTANCE = 600; // m: di luar jarak ini pedagang + gerobak disembunyikan (hemat draw call)
+export const VENDOR_CULL_DISTANCE = 260; // m: di luar jarak ini pedagang + gerobak (≤ 6 piksel) disembunyikan (hemat draw call)
+const CART_DETAIL_DISTANCE = 70;     // m: di luar jarak ini kaca etalase & tulisan spanduk tak terbaca, tinggal kain polosnya
 export const PROMPT_DISTANCE = 3.5;   // meter; jarak munculnya prompt beli
 const CART_OFFSET_Z = 1.35;           // gerobak fallback di depan pedagang
 const REAL_CART_EXTRA_Z = 0.55;       // Cart.js lebih panjang (gagang 1 m): geser lagi ke depan
@@ -41,6 +43,16 @@ async function createLabel(text) {
   return obj;
 }
 
+/** Kain spanduk polos tepat di belakang tulisannya; ikut mesh gabungan, jadi warnanya tetap ada saat tulisan dilewati. */
+function addPlainBanner(cart) {
+  const text = cart.getObjectByName('spanduk');
+  if (!text?.material?.map) return; // tanpa document: spanduk sudah polos
+  const cloth = new THREE.Mesh(text.geometry, new THREE.MeshLambertMaterial({ color: cart.userData.kind === 'buah' ? 0x66bb6a : 0xef5350, side: THREE.DoubleSide }));
+  cloth.position.copy(text.position);
+  cloth.position.z -= 0.01;
+  cart.add(cloth);
+}
+
 /**
  * Coba ambil gerobak dari world/props/Cart.js; fallback bila gagal.
  * Cart.js: gagang di sisi -X, roda di ±Z (didorong ke arah +X) → dibungkus
@@ -54,7 +66,10 @@ async function loadCart(kind, banner) {
       const wrap = new THREE.Group();
       wrap.rotation.y = -Math.PI / 2;
       wrap.position.z = REAL_CART_EXTRA_Z;
-      wrap.add(mergeVertexColors(cart, { singleMesh: true }));
+      addPlainBanner(cart);
+      const merged = mergeVertexColors(cart, { singleMesh: true });
+      wrap.add(merged);
+      wrap.userData.details = merged.children.filter((o) => o.material.map || o.material.transparent);
       return wrap;
     }
   } catch {
@@ -94,12 +109,13 @@ export class VendorGroup {
     const root = new THREE.Group();
     root.name = `vendor-${spec.id}`;
     const h = createHumanoid(randomVendorOutfit(rng, kind));
+    const skin = bakeSkinnedHumanoid(h, { cull: true }); // 1 draw call, bukan ±17
     const cartSlot = new THREE.Group();
     cartSlot.position.z = CART_OFFSET_Z;
     cartSlot.add(mergeVertexColors(createFallbackCart({ kind }), { singleMesh: true }));
     root.add(h.group, cartSlot);
     this.group.add(root);
-    const entry = { sim, h, root, cartSlot, name, kind, yaw: sim.yaw ?? 0 };
+    const entry = { sim, h, skin, root, cartSlot, name, kind, yaw: sim.yaw ?? 0 };
     this.#vendors.push(entry);
     this.#place(entry, 0, flatGround);
     this.#attachAsync(entry, kind, name, spec.banner);
@@ -108,6 +124,7 @@ export class VendorGroup {
   /** Tukar gerobak fallback dengan Cart.js & pasang label bila tersedia. */
   #attachAsync(entry, kind, name, banner) {
     loadCart(kind, banner).then((cart) => {
+      entry.cartSlot.userData.details = cart.userData.details ?? [];
       entry.cartSlot.clear();
       entry.cartSlot.add(cart);
     }).catch(() => {});
@@ -131,12 +148,13 @@ export class VendorGroup {
   }
 
   #place(entry, time, ground) {
-    const { sim, h, root } = entry;
+    const { sim, h, skin, root } = entry;
     if (!isFiniteXZ(sim.pos)) return;
     root.position.set(sim.pos.x, ground(sim.pos.x, sim.pos.z), sim.pos.z);
     root.rotation.y = entry.yaw;
     if (sim.state === 'WALK') animateWalk(h, time);
     else animateSellIdle(h, time + root.position.x);
+    skin.sync();
   }
 
   /** @param {number} dt @param {{bikePos?:THREE.Vector3, time:number}} ctx */
@@ -153,7 +171,13 @@ export class VendorGroup {
     for (const e of this.#vendors) this.#place(e, time, ground);
     const view = ctx.focus ?? ctx.bikePos;
     // Pedagang jauh (mis. Kantin FKIP kampus ±1,5 km dari stadion) tidak digambar: gerobaknya bukan bagian LOD humanoid.
-    if (view) for (const e of this.#vendors) e.root.visible = Math.hypot(e.sim.pos.x - view.x, e.sim.pos.z - view.z) <= VENDOR_CULL_DISTANCE;
+    if (view) {
+      for (const e of this.#vendors) {
+        const d = Math.hypot(e.sim.pos.x - view.x, e.sim.pos.z - view.z);
+        e.root.visible = d <= VENDOR_CULL_DISTANCE;
+        for (const o of e.cartSlot.userData.details ?? []) o.visible = d <= CART_DETAIL_DISTANCE;
+      }
+    }
     this.#updatePrompt(ctx.bikePos);
     this.#updateLabels(ctx.focus ?? ctx.bikePos); // label mengikuti fokus tampilan (POV)
   }

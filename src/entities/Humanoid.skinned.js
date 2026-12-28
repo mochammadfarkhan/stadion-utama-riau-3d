@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { currentScope } from '../engine/ResourceScope.js';
+import { enableSkinnedCulling } from './skinnedCull.js';
 
 export const SKIN_PIVOTS = Object.freeze([
   'body', 'spine', 'headPivot', 'shoulderL', 'elbowL', 'handL', 'shoulderR', 'elbowR', 'handR', 'hipL', 'kneeL', 'hipR', 'kneeR',
@@ -51,9 +52,10 @@ function bakePiece(mesh, boneIndex) {
 
 /**
  * @param {{group: THREE.Group, parts: Record<string, THREE.Object3D>}} humanoid hasil createHumanoid (belum dipose)
+ * @param {{cull?: boolean}} [opts] cull: lewati saat di luar pandangan (dunia luar; interior tidak perlu)
  * @returns {{mesh: THREE.SkinnedMesh, skeleton: THREE.Skeleton, sync(): void, dispose(): void}}
  */
-export function bakeSkinnedHumanoid(humanoid) {
+export function bakeSkinnedHumanoid(humanoid, { cull = false } = {}) {
   const { group, parts } = humanoid;
   const lod = group.userData.humanoidLod;
   if (lod) {
@@ -101,6 +103,10 @@ export function bakeSkinnedHumanoid(humanoid) {
   group.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
   mesh.bind(skeleton);
+  if (cull) {
+    enableSkinnedCulling(mesh);
+    group.userData.contactShadow = true; // tak lagi terdaftar di LOD; bayangan kontaknya tetap (Humanoid.lod forEachNear)
+  }
   return {
     mesh,
     skeleton,
