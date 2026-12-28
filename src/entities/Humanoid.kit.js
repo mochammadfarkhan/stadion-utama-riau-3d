@@ -1,6 +1,6 @@
 /**
  * Kit bagian chibi kartun dari Blender (assets-src/blender/karakter/chibi_kit.py → public/models/karakter/chibi-kit.glb):
- * kepala bertelinga, wajah mata anime (warna per-vertex), rambut, hijab, dan torso berkerah. Setelah setHumanoidKit()
+ * kepala bertelinga, wajah mata anime (warna per-vertex), rambut, hijab, dan torso berkerah. Setelah addHumanoidKit()
  * dipanggil (sekali saat muat, sebelum entitas dibuat), Humanoid memakai geometri ini menggantikan bentuk prosedural;
  * bila GLB gagal dimuat, kitGeometry() mengembalikan null dan Humanoid tetap memakai bentuk lama.
  *
@@ -8,7 +8,6 @@
  * dengan kepingan prosedural (kacamata/kumis) dan dibakar ke LOD / SkinnedMesh.
  */
 import * as THREE from 'three';
-import { PRESET_IDS, addHumanoidPreset, presetPath } from './Humanoid.preset.js';
 
 export const HUMANOID_KIT_PATH = 'models/karakter/chibi-kit.glb';
 /**
@@ -64,16 +63,6 @@ function normalized(mesh) {
   if (!geo.getAttribute('normal')) geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;
-}
-
-/**
- * Pasang kit dari root GLB (sumber loadModel; tidak diubah). Mengembalikan daftar bagian yang terpasang.
- * @param {THREE.Object3D} root
- * @returns {string[]}
- */
-export function setHumanoidKit(root) {
-  clearHumanoidKit();
-  return addHumanoidKit(root);
 }
 
 /** Bagian kit dikenali: daftar KIT_PARTS, atau segmen/baju/aksesori manekin `m_*` / `f_*` (Humanoid.wardrobe.js). */
@@ -149,14 +138,7 @@ export async function loadHumanoidKits(load) {
     console.warn(`Kit karakter ${p} gagal dimuat:`, err);
     return null;
   })));
-  const added = roots.filter(Boolean).flatMap((root) => addHumanoidKit(root));
-  const presets = await Promise.all(PRESET_IDS.map((id) => load(presetPath(id))
-    .then((root) => (addHumanoidPreset(id, root) ? [`preset:${id}`] : []))
-    .catch((err) => {
-      console.warn(`Karakter jadi ${id} gagal dimuat:`, err);
-      return [];
-    })));
-  return [...added, ...presets.flat()];
+  return roots.filter(Boolean).flatMap((root) => addHumanoidKit(root));
 }
 
 /** Lepas kit (dipakai tes; Humanoid kembali ke bentuk prosedural). */

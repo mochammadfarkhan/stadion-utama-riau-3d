@@ -64,20 +64,6 @@ function motorcycleParts(bodyMat) {
   ];
 }
 
-/** Part angkot (minibus hijau membulat). */
-function angkotParts() {
-  const bodyMat = new THREE.MeshLambertMaterial({ color: VEHICLE_COLORS.angkot });
-  const glass = mergeAll([
-    roundedBox(3.3, 0.6, 1.8, EDGE.small).clone().translate(-0.2, 1.75, 0),
-    roundedBox(0.16, 0.6, 1.5, EDGE.small).clone().translate(2.1, 1.75, 0),
-  ]);
-  return [
-    { geometry: roundedBox(4.2, 1.8, 1.75, EDGE.cabin), material: bodyMat, matrix: localMatrix(0, 1.3, 0), castShadow: true, name: 'body' },
-    { geometry: glass, material: glassMat(), name: 'jendela' },
-    { geometry: carWheelGeo(), material: tireMat(), name: 'roda' },
-  ];
-}
-
 /** Part bus Trans Metro Pekanbaru (biru-putih, badan membulat, roda tebal). */
 function transMetroParts() {
   const bodyMat = new THREE.MeshLambertMaterial({ color: VEHICLE_COLORS.transMetro.body });
@@ -92,23 +78,6 @@ function transMetroParts() {
     { geometry: glass, material: glassMat(), name: 'jendela' },
     { geometry: busWheelGeo(), material: tireMat(), name: 'roda' },
   ];
-}
-
-/** Mobil tunggal. opts: { color, x, z, rotY } */
-export function createCar(opts = {}) {
-  const mat = new THREE.MeshLambertMaterial({ color: opts.color ?? VEHICLE_COLORS.car[0] });
-  return placeObject(groupFromParts(carParts(mat), 'mobil'), opts);
-}
-
-/** Motor tunggal. opts: { color, x, z, rotY } */
-export function createMotorcycle(opts = {}) {
-  const mat = new THREE.MeshLambertMaterial({ color: opts.color ?? VEHICLE_COLORS.moto[0] });
-  return placeObject(groupFromParts(motorcycleParts(mat), 'motor'), opts);
-}
-
-/** Angkot hijau. */
-export function createAngkot(opts = {}) {
-  return placeObject(groupFromParts(angkotParts(), 'angkot'), opts);
 }
 
 /** Bus Trans Metro biru-putih. */

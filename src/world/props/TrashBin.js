@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { instancePart, localMatrix, placeObject } from '../siteutil/instanceParts.js';
+import { instancePart, localMatrix } from '../siteutil/instanceParts.js';
 import { createRandom } from '../siteutil/rng.js';
 import { chubbyCylinder, dome, mergeAll } from '../siteutil/rounded.js';
 import { currentScope } from '../../engine/ResourceScope.js';
@@ -38,18 +38,6 @@ const POST_OFFSET_Z = -TRASH_BIN.radius - 0.05;
 
 function colorHex(kind) {
   return kind === 'biru' ? TRASH_BIN.colors.biru : TRASH_BIN.colors.hijau;
-}
-
-/** Satu tong sampah. opts: { kind: 'hijau'|'biru', x, z, rotY } */
-export function createTrashBin(opts = {}) {
-  const g = new THREE.Group();
-  g.name = 'tongSampah';
-  const body = new THREE.Mesh(bodyGeo(), new THREE.MeshLambertMaterial({ color: colorHex(opts.kind) }));
-  const post = new THREE.Mesh(postGeo(), postMat());
-  post.position.z = POST_OFFSET_Z;
-  g.add(body, post);
-  g.userData.kind = opts.kind ?? 'hijau';
-  return placeObject(g, opts);
 }
 
 /** Banyak tong sampah instanced dengan warna per-instance. positions: [{x,z,rotY?,kind?}] */

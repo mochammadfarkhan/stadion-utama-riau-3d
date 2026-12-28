@@ -15,7 +15,7 @@
  * induknya, sisanya dipindah ke group hasil); jangan pakai group asal lagi. Geometri &
  * material sumber tidak di-dispose.
  */
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, DoubleSide, FrontSide } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial, DoubleSide, FrontSide } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeByMaterial } from './mergeByMaterial.js';
 

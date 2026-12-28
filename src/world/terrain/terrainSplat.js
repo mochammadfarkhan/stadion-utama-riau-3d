@@ -59,13 +59,6 @@ export function splatAttribute(xz, weights, origin, step = 4) {
   return out;
 }
 
-/** Atribut splat konstan (mis. lantai hutan tanpa grid bobot) untuk `count` titik. */
-export function constantSplat(count, [g, s, w, k = 0]) {
-  const out = new Float32Array(count * 4);
-  for (let i = 0; i < count; i += 1) out.set([g, s, w, k], i * 4);
-  return out;
-}
-
 const VERT_DECL = /* glsl */ `
 attribute vec4 splat;
 varying vec4 vSplat;

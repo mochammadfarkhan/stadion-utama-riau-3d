@@ -32,12 +32,3 @@ export function setOrnamentLoaded(assetId, isLoaded) {
   for (const m of placeholders.get(assetId) ?? []) m.visible = !isLoaded;
 }
 
-export const isOrnamentLoaded = (assetId) => loaded.has(assetId);
-export const placeholderCount = (assetId) => placeholders.get(assetId)?.size ?? 0;
-
-/** Kosongkan registry (tes); placeholder yang tersisa ditampilkan lagi. */
-export function resetOrnaments() {
-  for (const set of placeholders.values()) for (const m of set) m.visible = true;
-  placeholders.clear();
-  loaded.clear();
-}

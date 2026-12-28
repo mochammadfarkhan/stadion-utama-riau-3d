@@ -99,16 +99,6 @@ export function silhouette(c, x, y, w, h, bg = '#c9d3dc', fg = '#8796a5') {
   c.fill();
 }
 
-export function diamond(c, x, y, rx, ry) {
-  c.beginPath();
-  c.moveTo(x, y - ry);
-  c.lineTo(x + rx, y);
-  c.lineTo(x, y + ry);
-  c.lineTo(x - rx, y);
-  c.closePath();
-  c.fill();
-}
-
 /**
  * PlaneGeometry width × height (normal +Z) dengan UV menunjuk persegi [px, py, pw, ph] (piksel, origin kiri-atas)
  * pada atlas berukuran `size` (CanvasTexture flipY default: v = 1 di baris atas). `segX` = ruas mendatar (kain melengkung).

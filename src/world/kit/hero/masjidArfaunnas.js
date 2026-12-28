@@ -361,20 +361,6 @@ function pelataran(f, groundY) {
   }
 }
 
-/** Pusat bay motor di pelataran (DUNIA) + yaw motor (menghadap masjid) — untuk motorParking M7. */
-export function masjidMotorBays() {
-  const c = Math.cos(MASJID_SITE.yaw);
-  const s = Math.sin(MASJID_SITE.yaw);
-  const out = [];
-  for (const zc of MASJID.baris) {
-    for (let k = 0; k < 35; k += 1) {
-      const x = -15.55 + 0.9 * k;
-      out.push(Object.freeze({ x: MASJID_SITE.x + c * x + s * zc, z: MASJID_SITE.z - s * x + c * zc, yaw: MASJID_SITE.yaw }));
-    }
-  }
-  return Object.freeze(out);
-}
-
 /**
  * HERO_BUILDERS['hero:masjid-arfaunnas'] — PartList dunia (spec §4.6). LOD 1 (250–900 m): massa, arkade, tangga,
  * kubah & mahkota saja (krem, oker, keramik, kubah, mahkota); tanpa isi, huruf, toa, dan pelataran.

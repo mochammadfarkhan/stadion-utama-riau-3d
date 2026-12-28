@@ -166,26 +166,6 @@ export function randomVendorOutfit(rng, kind = 'minuman') {
   };
 }
 
-/** Penampilan satpam / petugas: rompi oranye + helm proyek atau topi. */
-export function randomGuardOutfit(rng) {
-  const hardhat = rng() < 0.5;
-  return {
-    skin: pick(rng, SKIN_TONES),
-    shirt: 0x1f3a5f,
-    pants: 0x1f2a44,
-    hair: hardhat ? 'hardhat' : 'buzz',
-    hairColor: hardhat ? HARDHAT_COLOR : pick(rng, HAIR_COLORS),
-    hijab: null,
-    hat: hardhat ? null : 0x111111,
-    vest: VEST_COLOR,
-    bottom: 'pants',
-    longSleeve: true,
-    build: randomBuild(rng, { average: 55, chubby: 45 }),
-    height: range(rng, 1.62, 1.82),
-    rng,
-  };
-}
-
 const KITS = Object.freeze({
   // Tim A kuning-hijau (gaya PSPS Riau); kiper hitam
   a: { shirt: 0xf2c200, pants: 0x1f7a3a, badge: 0x1f7a3a, keeper: { shirt: 0x111111, pants: 0x111111, badge: 0xf2c200 } },

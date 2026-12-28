@@ -20,11 +20,6 @@ export const LEMBAGA_MASK_WORLD = freeze([
 /** Mask region-lokal (dipakai defineRegion). */
 export const LEMBAGA_MASK = freeze(LEMBAGA_MASK_WORLD.map(([x, z]) => toRegion(x, z)));
 
-/** Salinan dunia (untuk alat bake/diagnostik). */
-export function lembagaMaskWorld() {
-  return LEMBAGA_MASK_WORLD.map(([x, z]) => [x, z]);
-}
-
 /**
  * Aktivasi streaming region (spec §4.3): pusat dunia = pusat bbox mask; titik mask terjauh 383 m.
  * Spawn stadion (0, −275) berjarak 1.135 m → tidak terpasang saat mulai.

@@ -23,8 +23,6 @@ const TALK = new Set(TALK_SLOTS);
 const SEKRE_SKIP = new Set(['pria2', 'pria4', 'wanita3']);
 /** Tinggi pusat badan telentang di atas lantai (m) untuk cadangan rebahan tanpa klip [INFERENSI; ±setengah tebal dada]. */
 const LIE_FALLBACK_Y = 0.13;
-/** Karakter jadi kiriman user (Humanoid.preset.js) per anggota; hanya dipakai bila aset Mixamo tak termuat. */
-export const NPC_PRESET = Object.freeze({});
 
 /** Pakaian NPC Humanoid (deterministik per seed data). */
 export function npcOutfit(def) {
@@ -41,7 +39,6 @@ export function npcOutfit(def) {
     hair: berhijab ? null : (def.rambut ?? 'buzz'),
     hairColor,
     shoes: sock ?? base.skin,
-    preset: NPC_PRESET[def.id] ?? null,
     ...(berhijab ? { longSleeve: true, bottom: base.bottom === 'shorts' ? 'pants' : base.bottom } : {}),
   };
 }

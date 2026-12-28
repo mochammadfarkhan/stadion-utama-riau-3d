@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { instancePart, instanceParts, placeObject, colorizeInstances } from '../siteutil/instanceParts.js';
+import { instancePart, instanceParts, colorizeInstances } from '../siteutil/instanceParts.js';
 import { createRandom } from '../siteutil/rng.js';
 import { blobCluster, mergeAll } from '../siteutil/rounded.js';
 import { currentScope } from '../../engine/ResourceScope.js';
@@ -45,22 +45,6 @@ function potParts() {
     { geometry: soilGeo(), material: soilMat(), name: 'tanah' },
     { geometry: leafGeo(), material: leafMat(), name: 'daun' },
   ];
-}
-
-/** Satu pot bunga. opts: { x, z, rotY, flowerColor } */
-export function createPlanter(opts = {}) {
-  const g = new THREE.Group();
-  g.name = 'potBunga';
-  potParts().forEach((p) => {
-    const m = new THREE.Mesh(p.geometry, p.material);
-    m.name = p.name;
-    g.add(m);
-  });
-  const fMat = new THREE.MeshLambertMaterial({ color: opts.flowerColor ?? PLANTER.colors.bunga[0] });
-  const flowers = new THREE.Mesh(flowerGeo(), fMat);
-  flowers.name = 'bunga';
-  g.add(flowers);
-  return placeObject(g, opts);
 }
 
 /** Banyak pot instanced (tanpa bayangan: kecil); bunga diberi warna per-instance acak. positions: [{x,z,rotY?}] */

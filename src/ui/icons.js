@@ -61,7 +61,3 @@ export function icon(name, cls = 'ui-ico') {
     `stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`
   );
 }
-
-export function hasIcon(name) {
-  return Object.hasOwn(PATHS, ALIASES[name] ?? name);
-}

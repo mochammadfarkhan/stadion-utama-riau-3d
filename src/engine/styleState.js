@@ -17,11 +17,6 @@ export function setStyleState(patch) {
   return changed;
 }
 
-export function onStyleState(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
 /** Faktor turunan murni dari gaya + mode kamera (dites). */
 export function deriveStyleFactors(style, angled, sv) {
   const saving = angled && style !== 'asli';

@@ -1,5 +1,5 @@
 /**
- * Properti interior kecil untuk Fixtures.js: patung serindit, tunnel pemain,
+ * Properti interior kecil untuk Fixtures.js: patung serindit,
  * papan jadwal, tempat sampah concourse, kios concourse.
  */
 import * as THREE from 'three';
@@ -13,9 +13,6 @@ const COLOR_SERINDIT = 0x2e8b3d;
 const COLOR_GOLD = 0xd4af37;
 const COLOR_BEAK = 0xe8711c;
 const COLOR_FLAME = 0xff7a1a;
-const TUNNEL_W = 3.2;
-const TUNNEL_H = 3.0;
-const TUNNEL_DEPTH = 6;
 const CONCOURSE_OFFSET = STADIUM.lowerRows * STADIUM.rowDepth; // tepi dalam concourse
 const CONCOURSE_Y = STADIUM.lowerRows * STADIUM.rowRise;
 const BIN_SPACING = 15;
@@ -43,23 +40,6 @@ export function createSerinditStatue() {
   group.add(new THREE.Mesh(mergeFlat([bowl, stem]), new THREE.MeshLambertMaterial({ color: COLOR_GOLD, side: THREE.DoubleSide })));
   const flame = new THREE.ConeGeometry(0.4, 1.0, 10).translate(0, 3.8, 1.9);
   group.add(new THREE.Mesh(flame, new THREE.MeshBasicMaterial({ color: COLOR_FLAME })));
-  return group;
-}
-
-/** Tunnel pemain sisi barat: bukaan gelap menembus tribun + kanopi akrilik. */
-export function createPlayerTunnel() {
-  const group = new THREE.Group();
-  group.name = 'tunnelPemain';
-  const x0 = -STADIUM.innerSemiX;
-  const hole = new THREE.BoxGeometry(TUNNEL_DEPTH, TUNNEL_H, TUNNEL_W).translate(x0 - TUNNEL_DEPTH / 2 + 0.5, TUNNEL_H / 2, 0);
-  group.add(new THREE.Mesh(hole, new THREE.MeshBasicMaterial({ color: 0x0a0a0a })));
-  const frame = new THREE.BoxGeometry(0.3, TUNNEL_H + 0.6, TUNNEL_W + 0.6).translate(x0 + 0.55, (TUNNEL_H + 0.6) / 2, 0);
-  group.add(new THREE.Mesh(frame, new THREE.MeshLambertMaterial({ color: 0x3a3f45 })));
-  const canopy = new THREE.BoxGeometry(5, 0.12, TUNNEL_W + 1.5).translate(x0 + 3.2, TUNNEL_H + 0.4, 0);
-  group.add(new THREE.Mesh(canopy, new THREE.MeshLambertMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.4, depthWrite: false })));
-  const posts = [-1, 1].map((s) => new THREE.CylinderGeometry(0.05, 0.05, TUNNEL_H + 0.4, 8)
-    .translate(x0 + 5.5, (TUNNEL_H + 0.4) / 2, (s * (TUNNEL_W + 1.3)) / 2));
-  group.add(new THREE.Mesh(mergeFlat(posts), new THREE.MeshLambertMaterial({ color: 0x888888 })));
   return group;
 }
 

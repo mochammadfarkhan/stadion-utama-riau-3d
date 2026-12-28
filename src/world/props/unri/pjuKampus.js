@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { groupFromParts, instanceParts, placeObject } from '../../siteutil/instanceParts.js';
+import { instanceParts } from '../../siteutil/instanceParts.js';
 import { mergeAll } from '../../siteutil/rounded.js';
 import { currentScope } from '../../../engine/ResourceScope.js';
 import { LAMP_POST } from '../LampPost.js';
@@ -50,11 +50,6 @@ export function pjuKampusParts() {
     { geometry: structureGeo(), material: poleMat(), castShadow: true, name: 'tiangPJUKampus' },
     { geometry: faceGeo(), material: faceMat(), name: 'lampuPJUKampus' },
   ];
-}
-
-/** Satu PJU kampus. opts: { x, z, y?, rotY } */
-export function createPjuKampus(opts = {}) {
-  return placeObject(groupFromParts(pjuKampusParts(), 'pjuKampus'), opts);
 }
 
 /** Banyak PJU kampus instanced. positions: [{x, y, z, rotY}] */

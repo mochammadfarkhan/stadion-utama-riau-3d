@@ -20,10 +20,6 @@ export function setWindStrength(v) {
   WIND_UNIFORMS.uWindStrength.value = Math.min(1, Math.max(0, Number(v) || 0));
 }
 
-export function setWindDirection(x, z) {
-  WIND_UNIFORMS.uWindDir.value.set(x, z).normalize();
-}
-
 /** Potongan GLSL bersama: deklarasi uniform + fungsi goyang (dipakai lewat onBeforeCompile). */
 export const WIND_GLSL_UNIFORMS = /* glsl */ `
 uniform float uWindTime;

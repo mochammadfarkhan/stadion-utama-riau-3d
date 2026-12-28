@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { instanceParts, localMatrix, placeObject, groupFromParts } from '../siteutil/instanceParts.js';
+import { instanceParts, localMatrix } from '../siteutil/instanceParts.js';
 import { chubbyCylinder, dome, mergeAll } from '../siteutil/rounded.js';
 import { currentScope } from '../../engine/ResourceScope.js';
 
@@ -65,14 +65,6 @@ function lampParts(double) {
     { geometry: headGeo(), material: headMat(), matrix: headMatrix(s), name: 'rumahLampu' },
     { geometry: bulbGeo(), material: bulbMat(), matrix: bulbMatrix(s), name: 'bohlam' },
   ]);
-}
-
-/** Satu tiang PJU. opts: { double, broken, x, z, rotY } */
-export function createLampPost(opts = {}) {
-  const parts = [...structureParts(!!opts.double), ...(opts.broken ? [] : lampParts(!!opts.double))];
-  const g = groupFromParts(parts, 'tiangPJU');
-  g.userData = { double: !!opts.double, broken: !!opts.broken };
-  return placeObject(g, opts);
 }
 
 /** Banyak tiang PJU instanced. positions: [{x,z,rotY?,double?,broken?}] */

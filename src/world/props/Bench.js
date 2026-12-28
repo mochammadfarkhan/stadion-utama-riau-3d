@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { instanceParts, localMatrix, placeObject, groupFromParts } from '../siteutil/instanceParts.js';
+import { instanceParts, localMatrix } from '../siteutil/instanceParts.js';
 import { roundedBox } from '../siteutil/rounded.js';
 import { currentScope } from '../../engine/ResourceScope.js';
 
 /**
  * Bangku taman gaya cozy: 'semen' (dudukan tebal membulat + dua kaki gemuk)
  * atau 'besi' (bilah tebal membulat + rangka kaki membulat).
- * createBench(opts) -> Group tunggal; createBenches(positions) -> InstancedMesh per material.
+ * createBenches(positions) -> InstancedMesh per material.
  * Bangku tidak memancarkan bayangan (kecil & banyak) demi performa shadow pass.
  */
 export const BENCH = Object.freeze({
@@ -50,14 +50,6 @@ function besiParts() {
     parts.push({ geometry: backLeg, material: matKaki(), matrix: localMatrix(x, BENCH.seatH + BENCH.backH / 2, -BENCH.seatDepth / 2 - 0.03, -0.15), name: 'tiangSandaran' });
   });
   return parts;
-}
-
-/** Satu bangku. opts: { type: 'semen'|'besi', x, z, rotY } */
-export function createBench(opts = {}) {
-  const type = opts.type === 'besi' ? 'besi' : 'semen';
-  const g = groupFromParts(type === 'besi' ? besiParts() : semenParts(), `bangku-${type}`);
-  g.userData.type = type;
-  return placeObject(g, opts);
 }
 
 /** Banyak bangku (instanced). positions: [{x, z, rotY?, type?}] */
