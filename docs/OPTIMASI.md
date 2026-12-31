@@ -33,7 +33,7 @@ Akar masalah yang ditemukan:
 
 ## Mode realistis (hanya preset Tinggi, 2026-12-31)
 
-Saklar `graphics.realistis` → `styleState.realistis` (`engine/styleState.js`, dengar lewat `onStyleState`). Mati = tampilan kartun lama persis. Auto-turun kualitas melepasnya paling akhir (< 45 FPS terus-menerus); dilepas dua kali = tetap mati sampai setelan diubah.
+Saklar `graphics.realistis` → `styleState.realistis` (`engine/styleState.js`, dengar lewat `onStyleState`). Mati = tampilan kartun lama persis. Auto-turun kualitas (< 45 FPS terus-menerus) hanya melepas efek beratnya (`styleState.realistisBerat`: rumput lebat, pohon daun, pasca-proses); langit dan material tetap. Dilepas dua kali = tetap mati sampai setelan diubah.
 
 | Teknik (istilah) | Di game ini | Berkas |
 |---|---|---|
@@ -47,6 +47,13 @@ Saklar `graphics.realistis` → `styleState.realistis` (`engine/styleState.js`, 
 Biaya di RTX 3050 Laptop (1600×900 × 1,25; GPU sedang panas dan berjalan ±1 GHz dari maks 2,1): waktu GPU mati → nyala: kampus 6,6 → 9–13 ms, depan sekre 14,3 → 18–19 ms, tugu 10 → 14 ms, parkiran hujan 11,3 → 18 ms (timer GPU membesar saat dibatasi vsync); median frame tetap 16,7 ms di keempatnya. Bersepeda: sama lancarnya dengan mode mati setelah pemuatan awal. HP belum diuji.
 
 Pelajaran: `tools`/headless yang sibuk memicu auto-turun, jadi kunci `timer.getDelta` ≤ 1/60 saat membidik; bidikan diam tidak memperlihatkan sentakan (masker rumput sempat membekukan game 1–2 detik tiap 8 m), jadi selalu ukur sambil bersepeda.
+
+### Sentakan di kampus (2026-12-31)
+
+- **Auto-turun mengganti material = shader dikompilasi ulang satu per satu**, game beku 1,2–4,3 dtk justru saat GPU sedang berat. Kini auto-turun tidak menyentuh material; saklar manual memakai `App.recompile()` (paralel, gambar terakhir tetap di layar; 4,7 → ±0,9 dtk).
+- **Rincian petak kota (atap, pohon, marka) dibangun sekaligus**, sampai 33 ms dalam satu frame. Kini generator (`tileDetailSteps`) dicicil 3 ms per frame oleh `TileLoader` (40 ms selama layar muat, 12 ms di mode peta).
+- Tanah kampus, masker rumput, dan ikatan klip mahasiswa juga dipotong lebih kecil; `pointInPolygon` tanpa destrukturisasi (dulu ±150 MB sampah memori per 45 dtk).
+- Cara ukur: seret pemain melintasi kampus ±45 dtk, lalu lihat ms tiap sistem per frame dari profil CPU. FPS tidak bisa dipercaya bila proyek lain sedang memakai CPU.
 
 ## Istilah
 
