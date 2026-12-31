@@ -100,6 +100,7 @@ export class App {
   #aoLoading = false;
   #lookSaved = null; // potret pasca-proses eksterior selama tampilan interior aktif (setInteriorLook)
   #gate = null; // (id) => boolean; null = semua sistem jalan (lihat setSystemGate)
+  #pause = null; // (id) => boolean; true = sistem dilewati (mode peta, lihat setSystemPause)
   #shadowLights = { scene: null, list: [], frame: -Infinity }; // lampu ber-shadow view aktif (lihat #shadowMapMissing)
   #compiling = 0; // recompile() yang belum selesai: render ditahan
   #realistisWanted = false;
@@ -144,7 +145,7 @@ export class App {
 
   /** Daftarkan sistem berfase (lihat engine/SystemRunner); dibungkus gerbang (setSystemGate). */
   addSystem(system) {
-    this.systems.add(gateSystem(system, (id) => this.#gate === null || this.#gate(id)));
+    this.systems.add(gateSystem(system, (id) => (this.#gate === null || this.#gate(id)) && !this.#pause?.(id)));
     return system;
   }
 
@@ -177,6 +178,11 @@ export class App {
    */
   setSystemGate(fn) {
     this.#gate = typeof fn === 'function' ? fn : null;
+  }
+
+  /** Jeda sistem yang hasilnya tak terlihat di mode peta (terpisah dari gerbang portal). null = semua jalan lagi. */
+  setSystemPause(fn) {
+    this.#pause = typeof fn === 'function' ? fn : null;
   }
 
   /**

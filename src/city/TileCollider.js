@@ -5,7 +5,9 @@
  * - bangunan memblok sepeda (di dalam footprint atau < `clearance` dari dinding) dan kamera;
  * - air memblok sepeda kecuali di atas jalan (jembatan = jalan yang melintasi poligon air);
  * - tile yang belum dimuat = terbuka (spec §5: area tetap dapat dilalui);
- * - rintangan lingkaran (`addObstacles`, mis. kendaraan mangkal) dan cincin bangunan (`addBuildings`, mis. landmark) memblok seperti bangunan, terpisah dari tile.
+ * - rintangan lingkaran (`addObstacles`, mis. kendaraan mangkal) dan cincin bangunan (`addBuildings`, mis. landmark) memblok seperti bangunan, terpisah dari tile;
+ *   `{camera: false}` = rintangan rendah yang tidak menghalangi kamera;
+ * - rintangan bergerak (`setDynamic`, lalu lintas): daftar lingkaran {n, x[], z[], r[]} yang diubah pemiliknya di tempat; memblok jalan, bukan kamera.
  * `penetration(x, z)` = kedalaman titik di zona terhalang (0 bila walkable), dipakai `createCollider`
  * agar sepeda yang terjebak (tile dimuat di bawahnya) hanya boleh bergerak keluar, tidak menembus.
  * Murni (tanpa three/DOM); memakai pointInPolygon/distanceToRing dari geo/polygon.js.
@@ -52,9 +54,34 @@ export function createTileCollider({ cellSize = TILE_COLLIDER.cellSize, clearanc
   const shapesAt = (x, z) => cells.get(keyOf(cellOf(x), cellOf(z))) ?? [];
   const inBox = (s, x, z) => x >= s.bbox.minX && x <= s.bbox.maxX && z >= s.bbox.minZ && z <= s.bbox.maxZ;
 
-  const nearBuilding = (x, z, gap) => shapesAt(x, z).some((s) => inBox(s, x, z) && (s.kind === 'building'
+  const nearBuilding = (x, z, gap, camera = false) => shapesAt(x, z).some((s) => inBox(s, x, z) && (s.kind === 'building'
     ? pointInPolygon(x, z, s.ring) || distanceToRing(x, z, s.ring) < gap
-    : s.kind === 'circle' && Math.hypot(x - s.x, z - s.z) < s.r + gap));
+    : s.kind === 'circle' && !(camera && s.low) && Math.hypot(x - s.x, z - s.z) < s.r + gap));
+
+  const dynamics = new Map(); // key → {n, x, z, r}: sedikit lingkaran yang berpindah, ditelusuri langsung (tanpa hash)
+  let moving = [];
+  const dynamicDepth = (x, z) => {
+    let depth = 0;
+    for (let k = 0; k < moving.length; k += 1) {
+      const d = moving[k];
+      for (let i = 0; i < d.n; i += 1) {
+        const dx = x - d.x[i];
+        const dz = z - d.z[i];
+        const reach = d.r[i] + clearance;
+        if (dx * dx + dz * dz < reach * reach) depth = Math.max(depth, reach - Math.hypot(dx, dz));
+      }
+    }
+    return depth;
+  };
+  const setDynamic = (key, circles) => {
+    dynamics.set(key, circles);
+    moving = [...dynamics.values()];
+  };
+  const removeDynamic = (key) => {
+    const had = dynamics.delete(key);
+    moving = [...dynamics.values()];
+    return had;
+  };
   const inWater = (x, z) => shapesAt(x, z).some((s) => s.kind === 'water' && inBox(s, x, z)
     && pointInPolygon(x, z, s.outer) && !s.holes.some((h) => pointInPolygon(x, z, h)));
   const onRoad = (x, z) => shapesAt(x, z).some((s) => s.kind === 'road' && inBox(s, x, z)
@@ -72,7 +99,7 @@ export function createTileCollider({ cellSize = TILE_COLLIDER.cellSize, clearanc
   const penetration = (x, z) => {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return Infinity;
     const bridge = onRoad(x, z);
-    let depth = 0;
+    let depth = dynamicDepth(x, z);
     for (const s of shapesAt(x, z)) {
       if (!inBox(s, x, z)) continue;
       if (s.kind === 'building') depth = Math.max(depth, buildingDepth(s, x, z));
@@ -98,12 +125,12 @@ export function createTileCollider({ cellSize = TILE_COLLIDER.cellSize, clearanc
   const removeObstacles = (key) => removeFrom(obstacles, key);
 
   /** Rintangan lingkaran {x, z, r} (dunia) di bawah satu kunci; pendaftaran ulang kunci yang sama mengganti. */
-  const addObstacles = (key, circles) => {
+  const addObstacles = (key, circles, { camera = true } = {}) => {
     if (obstacles.has(key)) removeObstacles(key);
     const rec = { cellKeys: new Set(), shapes: [] };
     for (const { x, z, r } of circles) {
       if (![x, z, r].every(Number.isFinite) || r <= 0) continue;
-      insert(rec, { kind: 'circle', x, z, r, bbox: { minX: x - r - pad, minZ: z - r - pad, maxX: x + r + pad, maxZ: z + r + pad } });
+      insert(rec, { kind: 'circle', low: !camera, x, z, r, bbox: { minX: x - r - pad, minZ: z - r - pad, maxX: x + r + pad, maxZ: z + r + pad } });
     }
     obstacles.set(key, rec);
   };
@@ -135,18 +162,20 @@ export function createTileCollider({ cellSize = TILE_COLLIDER.cellSize, clearanc
     addObstacles,
     addBuildings,
     removeObstacles,
+    setDynamic,
+    removeDynamic,
     penetration,
     has: (key) => tiles.has(key),
     get tileCount() { return tiles.size; },
     get cellCount() { return cells.size; },
     isWalkable(x, z) {
       if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-      if (nearBuilding(x, z, clearance)) return false;
+      if (nearBuilding(x, z, clearance) || dynamicDepth(x, z) > 0) return false;
       return !inWater(x, z) || onRoad(x, z);
     },
     isCameraClear(x, z) {
       if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-      return !nearBuilding(x, z, cameraClearance);
+      return !nearBuilding(x, z, cameraClearance, true);
     },
   };
 }

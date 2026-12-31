@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { createTileMerge, isTileRoot, tileSetKey } from '../../src/city/tileMerge.js';
+import { compactTileDetail, createTileMerge, createTreeLod, isTileRoot, tileSetKey } from '../../src/city/tileMerge.js';
 
 const wait = (ms = 200) => new Promise((r) => { setTimeout(r, ms); });
+/** Simpul ke-i dalam dunia (gabungan menyimpan posisi terkuantisasi + skala di mesh). */
+const dunia = (mesh, i) => new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(mesh.matrix);
 
 /** Tile tiruan seperti GLB tile: posisi Int16 ternormalisasi + skala node, normal Int8, satu mesh per lapisan. */
 function fakeTile(key, x, mats) {
@@ -55,8 +57,8 @@ describe('tileMerge', () => {
     const walls = merged.children.find((m) => m.material === mats.buildings_walls);
     const pos = walls.geometry.attributes.position;
     expect(pos.count).toBe(6);
-    expect(pos.getX(1)).toBeCloseTo(100, 1); // 32767/32767 × 100 m
-    expect(pos.getX(4)).toBeCloseTo(600, 1); // tile kedua digeser 500 m
+    expect(dunia(walls, 1).x).toBeCloseTo(100, 1); // 32767/32767 × 100 m
+    expect(dunia(walls, 4).x).toBeCloseTo(600, 1); // tile kedua digeser 500 m
 
     merge.update(false, tiles);
     expect(tiles.every((t) => t.visible)).toBe(true);
@@ -101,9 +103,44 @@ describe('tileMerge', () => {
     merge.update(true, [root]);
     await wait();
     const m = parent.getObjectByName('tileGabung').children[0];
-    const pos = m.geometry.attributes.position;
-    expect(pos.getZ(0)).toBeCloseTo(50, 3); // rotasi +90° Y: x −50 → z +50
+    expect(dunia(m, 0).z).toBeCloseTo(50, 3); // rotasi +90° Y: x −50 → z +50
     const nor = m.geometry.attributes.normal;
     expect(nor.getZ(0)).toBeCloseTo(-1, 1); // normal +X → −Z
+  });
+
+  it('compactTileDetail: atap dipadatkan tanpa menggeser bentuk; mesh lain tak disentuh', () => {
+    const root = new THREE.Group();
+    const geo = () => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([-260, 0, 0.5, 250, 42.25, -13, 0, 3, 260], 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute([0.6, 0.2, 0.1, 0.6, 0.2, 0.1, 0.6, 0.2, 0.1], 3));
+      return g;
+    };
+    const atap = Object.assign(new THREE.Mesh(geo()), { name: 'atap', matrixAutoUpdate: false }); // seperti roofs.js
+    const lain = Object.assign(new THREE.Mesh(geo()), { name: 'roads' });
+    root.add(atap, lain);
+    compactTileDetail(root);
+    expect(atap.geometry.attributes.position.array).toBeInstanceOf(Int16Array);
+    expect(atap.geometry.attributes.color.array).toBeInstanceOf(Uint8Array);
+    expect(lain.geometry.attributes.position.array).toBeInstanceOf(Float32Array);
+    expect(dunia(atap, 1).distanceTo(new THREE.Vector3(250, 42.25, -13))).toBeLessThan(0.02);
+    expect(atap.geometry.attributes.color.getX(0)).toBeCloseTo(0.6, 2);
+  });
+
+  it('createTreeLod: tajuk sederhana hanya di pratinjau jarak jauh, geometri asli kembali', () => {
+    const full = new THREE.BoxGeometry();
+    const pohon = new THREE.InstancedMesh(full, new THREE.MeshLambertMaterial(), 2);
+    pohon.name = 'pohon';
+    const root = new THREE.Group().add(pohon);
+    const lod = createTreeLod({ hideAt: 3000, showAt: 2600 });
+    lod.update(true, 2900, () => [root]);
+    expect(pohon.geometry).toBe(full);
+    lod.update(true, 3100, () => [root]);
+    expect(pohon.geometry).not.toBe(full);
+    lod.update(true, 2900, () => [root]); // histeresis
+    expect(pohon.geometry).not.toBe(full);
+    lod.update(false, 2900, () => [root]); // keluar pratinjau
+    expect(pohon.geometry).toBe(full);
   });
 });

@@ -55,6 +55,26 @@ Pelajaran: `tools`/headless yang sibuk memicu auto-turun, jadi kunci `timer.getD
 - Tanah kampus, masker rumput, dan ikatan klip mahasiswa juga dipotong lebih kecil; `pointInPolygon` tanpa destrukturisasi (dulu ±150 MB sampah memori per 45 dtk).
 - Cara ukur: seret pemain melintasi kampus ±45 dtk, lalu lihat ms tiap sistem per frame dari profil CPU. FPS tidak bisa dipercaya bila proyek lain sedang memakai CPU.
 
+## Mode peta (K), 2026-12-31
+
+RTX 3050 Laptop, Chromium headless, layar 1536×864 ×1,25 (= 1920×1080), kamera sama. `awal` = sesudah intro K, `tengah` = zoom 3, `jauh` = zoom 14. Angka per frame termasuk pass bayangan.
+
+| Hal | awal | tengah | jauh |
+|---|---|---|---|
+| Draw call (adegan + bayangan, Rendah) | 199 → 152 | 297 → 261 | 154 → 136 |
+| Segitiga (juta) | 1,99 → 1,21 | 3,37 → 1,03 | 3,10 → 2,89 |
+| Memori geometri (MB) | 226 → 188 | 215 → 176 | 292 → 217 |
+
+Lain-lain: kamera diam → 30 fps (dulu 60 di Sedang/Tinggi); AO kota setengah resolusi 2,3–4,2 → 0,8–1,3 ms GPU (indikatif, mesin sedang dipakai); `updateMatrixWorld` 2,7 → 1,4 ms (7.453 → 2.409 objek ditelusuri); simpul bangunan jauh −30% (diindeks); memuat kota jauh ±3,6 → 1,4 dtk CPU; peta lengkap sesudah K 14–25 dtk (pencicilan 3 ms/frame dari 7101914 membuatnya 32–62 → jatah 12 ms di mode peta; sebelum pencicilan 13–19).
+
+Yang dipakai: blok kota jauh tanpa isi di layar tidak digambar (`farCity.js`, sel hunian 500 m); pohon petak bertajuk 8 segitiga di atas 3 km dan atap/marka dipadatkan 36 → 12 byte/simpul (`tileMerge.js`); gabungan jarak jauh berposisi Int16; bayangan diam dipakai ulang, entitas & minimap tersembunyi dijeda (`app/cityPreview.js`).
+
+Tampilan (beda piksel bidikan beku): awal dan jauh ≤ 0,6% piksel berbeda nyata; tengah ±10% karena bentuk tajuk (luas hijau tetap 22%). Atap mode jalan tidak berubah.
+
+Pelajaran: `roofs.js` memasang `matrixAutoUpdate = false`, jadi skala kuantisasi butuh `updateMatrix()` (tanpa itu atap hilang tanpa galat — tertangkap dari bidikan).
+
+Berikutnya bila masih berat: geometri petak `jauh` masih 1,2 juta segitiga (atap 0,5 juta) → versi jauh tanpa detail atap; bangunan jauh 1,4 juta segitiga → ambang `farDetail` lebih agresif.
+
 ## Istilah
 
 ### Ringan dijalankan

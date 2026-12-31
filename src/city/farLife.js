@@ -118,6 +118,9 @@ export function parseRivers(buffer) {
   return out;
 }
 
+/** Posisi mobil & perahu dihitung ulang tiap N frame menurut jarak kamera (m): pada 8 km satu piksel ≈ 2,6 m. */
+export const carUpdateEvery = (distance) => (distance > 8000 ? 3 : distance > 4000 ? 2 : 1);
+
 export const BOATS = Object.freeze({ max: 300, perLaneSpacing: 380, maxPerLane: 5, speed: 2.6, scale: 2.2, minLaneLength: 120 });
 /** Banyak perahu pada lajur sungai (menurut panjang), dibatasi. */
 export const boatsOnLane = (lane) => Math.min(BOATS.maxPerLane, Math.floor(lane.len / BOATS.perLaneSpacing));
@@ -230,6 +233,17 @@ export function createFarLife({ parent }) {
     poolKey = { x, z, R };
   };
 
+  /** Unggah hanya instans terpakai (tanpa ini seluruh buffer 4.000 mobil diunggah tiap frame). Panjang 0 = tak diunggah. */
+  const upload = (mesh, count) => {
+    mesh.count = count;
+    if (count === 0) return;
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, count * 16);
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  let tick = 0;
+  let stale = true; // belum dihitung sejak pool/penyalaan berganti
+
   const tmp = { x: 0, z: 0, ux: 0, uz: 0 };
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -256,12 +270,15 @@ export function createFarLife({ parent }) {
         if (lane) boatLanes.push(lane);
       }
     },
-    setVisible(on) { boats.visible = Boolean(on); cars.visible = Boolean(on); if (!on) { lamps.visible = false; carLights.visible = false; } },
+    setVisible(on) { boats.visible = Boolean(on); cars.visible = Boolean(on); stale = true; if (!on) { lamps.visible = false; carLights.visible = false; } },
     update({ time, focus, distance, hour }) {
       if (!cars.visible) return;
       const R = Math.min(LIFE.maxRadius, Math.max(LIFE.minRadius, distance * LIFE.radiusPerDistance));
       const moved = Math.hypot(focus.x - poolKey.x, focus.z - poolKey.z);
-      if (moved > R * LIFE.repoolDistance || Math.abs(R - poolKey.R) > poolKey.R * 0.25) repool(focus.x, focus.z, R);
+      if (moved > R * LIFE.repoolDistance || Math.abs(R - poolKey.R) > poolKey.R * 0.25) { repool(focus.x, focus.z, R); stale = true; }
+      tick += 1;
+      if (!stale && tick % carUpdateEvery(distance) !== 0) return; // dari jauh gerak per frame < ¼ px
+      stale = false;
       const density = trafficDensity(hour);
       let count = 0;
       outer: for (const { lane, n, speed } of pool) {
@@ -283,10 +300,8 @@ export function createFarLife({ parent }) {
           count += 1;
         }
       }
-      cars.count = count;
-      carLights.count = count;
-      cars.instanceMatrix.needsUpdate = true;
-      carLights.instanceMatrix.needsUpdate = true;
+      upload(cars, count);
+      upload(carLights, count);
       let nb = 0;
       const nearBoats = selectLanes(boatLanes, focus.x, focus.z, R * 1.3);
       for (const lane of nearBoats) {
@@ -300,8 +315,7 @@ export function createFarLife({ parent }) {
           nb += 1;
         }
       }
-      boats.count = nb;
-      boats.instanceMatrix.needsUpdate = true;
+      upload(boats, nb);
       const night = nightFactor(hour);
       carLights.visible = night > 0.05;
       lightMat.color.setScalar(Math.min(1, night) * 2.2);

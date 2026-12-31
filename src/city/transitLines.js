@@ -263,7 +263,7 @@ export function createTransitLines({ parent }) {
     const totalCars = line.trains * line.cars;
     const mesh = new THREE.InstancedMesh(geo, trainMat, totalCars);
     mesh.name = `transitKereta:${line.id}`;
-    mesh.castShadow = true;
+    mesh.castShadow = false; // satu-satunya pemancar bergerak di pratinjau: tanpanya peta bayangan diam boleh dipakai ulang
     mesh.frustumCulled = false;
     group.add(mesh);
     return { track, schedule: schedules[ti], mesh };

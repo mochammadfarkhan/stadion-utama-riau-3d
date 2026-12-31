@@ -4,8 +4,11 @@
  * proxy satu mesh, entitas (sepeda, penonton, pelari) disembunyikan. Kabut dilonggarkan dan near/far kamera
  * mengikuti jarak agar kota tidak tertutup kabut/terpotong. Semua dipulihkan saat keluar.
  * Sistem 'cityPreview' (fase camera) mengikuti `rig.povId`, jadi tombol K, menu panel, dan Digit0/V semuanya bekerja.
+ * Ringan (2026-12-31): kamera diam → 30 fps; peta bayangan dipakai ulang selama tak ada yang berubah; sistem & matriks
+ * benda tersembunyi (entitas, minimap, stadion asli) dijeda. Semua dipulihkan saat keluar.
  */
 import { CITY } from '../core/cameraPresets.js';
+import { FPS_CAP } from '../config/quality.js';
 import { nightFactor } from '../city/facade.js';
 import { applyPlacement } from './mountRegion.js';
 import { buildStadionProxy } from '../regions/stadion/proxy.js';
@@ -18,6 +21,11 @@ const FOG_PREVIEW = 9000;      // m: jarak kabut selama pratinjau (setelan "Jara
 const FOG_PER_DISTANCE = 30;     // fogDistance ≈ 30 × jarak kamera: kota di layar jernih, hanya cakrawala jauh yang berkabut (arah seni 2026-11-16)
 const MAX_PREVIEW_PIXEL_RATIO = 1.5;
 const LOW_TIER_PIXEL_RATIO = 1;     // GPU lemah (tier rendah, mis. iGPU): bloom + tilt-shift di resolusi penuh terlalu berat
+const LOW_PRESET_PIXEL_RATIO = 1.25; // preset Rendah dipilih pemain: layar 150–200% tidak perlu resolusi penuh
+const IDLE_AFTER_S = 1.5;           // kamera diam selama ini → batas FPS turun (yang bergerak hanya mobil & kereta kecil)
+const IDLE_FPS = 30;
+const SHADOW_KEEP_S = 2;            // peta bayangan dipakai ulang selama kamera/matahari diam; disegarkan tiap sekian detik
+const HIDDEN_SKIP_MIN = 16;         // subpohon tersembunyi sebesar ini tidak dihitung matriksnya
 const SHADOW_EXTENT_RANGE = Object.freeze([200, 700]); // setengah lebar frustum bayangan (m): ikut jarak kamera agar bangunan di layar bersayangan
 const LABEL_ZOOM = 0.4;       // zoom saat terbang ke landmark
 const NEAR_RANGE = Object.freeze([0.3, 120]);
@@ -40,6 +48,44 @@ const PHOTO_SCALE = 2;          // foto Kota: resolusi ×2 (label & bar disembun
 const INTRO_ZOOM = 9;          // intro terbang: mulai dari ketinggian ini lalu menukik ke stadion
 const INTRO_END_ZOOM = 0.9;
 const HINT = 'Kota isometrik: WASD/seret geser · Q/Z putar · roda zoom (jauhkan untuk seluruh peta) · K keluar';
+/** Sistem yang tak ada hasilnya di layar selama pratinjau: entitas disembunyikan, minimap ditutup CSS. */
+export const isPausedInPreview = (id) => id === 'minimap' || id.startsWith('entities.');
+
+/** Batas FPS saat kamera diam: tidak lebih tinggi dari IDLE_FPS maupun pilihan pemain (0 = tanpa batas). */
+export function idleFrameCap(userFps, idle) {
+  return idle && (userFps === 0 || userFps > IDLE_FPS) ? IDLE_FPS : userFps;
+}
+
+/**
+ * Lewati perhitungan matriks dunia subpohon besar yang tersembunyi (stadion asli, entitas region): three tetap menghitung
+ * ribuan matriks tersembunyi tiap frame. Yang tampil lagi dihitung seperti biasa.
+ * @returns {{scan(root: import('three').Object3D): void, restore(): void}} restore: pulihkan dan hitung ulang semuanya
+ */
+export function createHiddenMatrixSkip(min = HIDDEN_SKIP_MIN) {
+  const patched = new Map(); // objek → updateMatrixWorld milik sendiri sebelumnya (undefined = dari prototipe)
+  const size = (o, limit) => {
+    let n = 1;
+    for (const c of o.children) { n += size(c, limit - n); if (n >= limit) break; }
+    return n;
+  };
+  const visit = (o) => {
+    if (o.visible) { for (const c of o.children) visit(c); return; }
+    if (patched.has(o) || size(o, min) < min) return;
+    const run = o.updateMatrixWorld;
+    patched.set(o, Object.hasOwn(o, 'updateMatrixWorld') ? run : undefined);
+    o.updateMatrixWorld = function skipWhenHidden(force) { if (this.visible) run.call(this, force); };
+  };
+  return {
+    scan: visit,
+    restore() {
+      for (const [o, own] of patched) {
+        if (own) o.updateMatrixWorld = own; else delete o.updateMatrixWorld;
+        o.updateMatrixWorld(true);
+      }
+      patched.clear();
+    },
+  };
+}
 
 /**
  * @param {{app: object, rig: object, regions: object, time: object, store: object, hud: {toast: Function},
@@ -74,6 +120,54 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
     pools.clear();
   };
   const light = lighting?.userData ?? {};
+  const hiddenSkip = createHiddenMatrixSkip();
+  let stillFor = 0;             // detik kamera diam
+  let idle = false;             // batas FPS diam terpasang
+  const lastCam = [NaN, NaN, NaN];
+  let shadowAge = Infinity;     // detik sejak peta bayangan terakhir dirender
+  let shadowState = [];         // masukan peta bayangan saat terakhir dirender
+
+  const userFps = () => FPS_CAP[store.get('performance.fpsCap')] ?? 60;
+  const setIdle = (on) => {
+    if (on === idle) return;
+    idle = on;
+    app.setFrameCap?.(idleFrameCap(userFps(), on));
+  };
+
+  const updateIdle = (dist, dt) => {
+    const c = camera.position;
+    const moved = !(Math.hypot(c.x - lastCam[0], c.y - lastCam[1], c.z - lastCam[2]) <= dist * 1e-4);
+    lastCam[0] = c.x; lastCam[1] = c.y; lastCam[2] = c.z;
+    stillFor = moved || lapse || rig.director.transitioning ? 0 : stillFor + dt;
+    // jangan turunkan FPS selagi petak masih dimuat: pencicilan muat bekerja per frame
+    setIdle(stillFor > IDLE_AFTER_S && (idle || !tilesLoading()));
+  };
+
+  const tilesLoading = () => {
+    const s = city?.stats?.();
+    return Boolean(s && (s.loading > 0 || s.inFlight > 0));
+  };
+
+  /**
+   * Pratinjau nyaris statis: peta bayangan dirender ulang hanya bila fokus, jarak, matahari, luas bayangan, atau isi
+   * kota berubah (atau tiap SHADOW_KEEP_S); selain itu frame bayangan dibatalkan (ctx dibaca App.render sesudahnya).
+   */
+  const reuseShadow = (dist, dt, ctx) => {
+    shadowAge += dt;
+    const sun = light.sun;
+    if (!ctx?.shadowFrame || !sun) return;
+    const state = [
+      rig.focus.x, rig.focus.z, dist, light.getShadowExtent?.() ?? 0, city?.group?.children.length ?? 0,
+      (sun.position.x - sun.target.position.x) * 10, (sun.position.y - sun.target.position.y) * 10, (sun.position.z - sun.target.position.z) * 10,
+    ];
+    if (shadowAge < SHADOW_KEEP_S && state.every((v, i) => Math.abs(v - shadowState[i]) < 0.5)) {
+      ctx.shadowFrame = false;
+      return;
+    }
+    shadowAge = 0;
+    shadowState = state;
+  };
+
   const labels = createCityLabels(document.body, {
     landmarks, onSelect: (l) => rig.director.flyTo(l.x, l.z, LABEL_ZOOM),
   });
@@ -186,15 +280,21 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
     city?.setPreview(true); // semua tile peta dimuat (LOD0), tanah dasar diperluas
     // Resolusi penuh: adegan pratinjau ringan, dan skala render < 1 membuat atap/jalan buram & bergerigi dari atas.
     app.setPixelCap?.(Infinity);
+    const preset = store.get('graphics.preset');
+    const low = preset === 'rendah' || (preset === 'otomatis' && tier() === 'rendah');
     // Batas bawah = setelan Resolusi render pemain (preset Tinggi 1,25×): di monitor DPR 1 kota ikut di-supersample, tidak dipaksa 1×.
     const wanted = Math.max(window.devicePixelRatio || 1, Number(store.get('graphics.pixelRatio')) || 1);
-    app.setPixelRatio?.(Math.min(wanted, tier() === 'rendah' ? LOW_TIER_PIXEL_RATIO : MAX_PREVIEW_PIXEL_RATIO));
+    const cap = tier() === 'rendah' ? LOW_TIER_PIXEL_RATIO : low ? LOW_PRESET_PIXEL_RATIO : MAX_PREVIEW_PIXEL_RATIO;
+    app.setPixelRatio?.(Math.min(wanted, cap));
     app.setAdaptiveResolution?.(false);
     if (store.get('camera.kotaMaket')) applyMaket();
     applyGrade();
-    const preset = store.get('graphics.preset');
-    const low = preset === 'rendah' || (preset === 'otomatis' && tier() === 'rendah');
     if (!low) app.setCityAo?.(KOTA_AO);
+    app.setSystemPause?.(isPausedInPreview);
+    hiddenSkip.scan(app.scene);
+    stillFor = 0;
+    lastCam[0] = NaN;
+    shadowAge = Infinity;
     if (store.get('camera.kotaSuara') && audioBus) startSound();
     document.body.classList.add('is-city-preview');
     labels.setVisible(true);
@@ -212,6 +312,9 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
 
   const exit = () => {
     active = false;
+    setIdle(false);
+    app.setSystemPause?.(null);
+    hiddenSkip.restore();
     regions.setHold(false);
     const g = stadionGroup();
     if (g) g.visible = true;
@@ -242,7 +345,7 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
   };
 
   /** near/far mengikuti jarak ke titik pandang selama pratinjau & transisinya; default dipulihkan setelah itu. */
-  const updateProjection = (dt) => {
+  const updateProjection = (dt, ctx) => {
     const engaged = active || (projected && rig.director.transitioning);
     if (!engaged) {
       if (projected) {
@@ -265,8 +368,10 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
       if (Math.abs(extent - (light.getShadowExtent?.() ?? extent)) / extent > 0.1) light.setShadowExtent?.(extent);
       labels.update(camera, dist);
       updateSound(dist, dt);
+      updateIdle(dist, dt);
+      reuseShadow(dist, dt, ctx);
       poolClock += dt;
-      if (poolClock > POOL_SCAN_S) { poolClock = 0; scanPools(); }
+      if (poolClock > POOL_SCAN_S) { poolClock = 0; scanPools(); hiddenSkip.scan(app.scene); }
       proxy?.setNight(nightFactor(time.hour)); // lampu sorot proxy stadion menyala malam
       if (lapse) time.setHour(advanceHour(time.hour, dt));
       controls.setHour(time.hour);
@@ -278,10 +383,10 @@ export function createCityPreview({ app, rig, regions, time, store, hud, city = 
   app.addSystem({
     id: 'cityPreview',
     phase: 'camera',
-    update: (dt) => {
+    update: (dt, ctx) => {
       const on = rig.povId === CITY.id;
       if (on !== active) (on ? enter : exit)();
-      updateProjection(dt);
+      updateProjection(dt, ctx);
     },
   });
 

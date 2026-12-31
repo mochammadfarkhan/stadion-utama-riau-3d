@@ -5,11 +5,13 @@
  *    10 byte/bangunan di berkas; warna dasar per vertex (dinding, atap) x tint per instans (kelas + variasi).
  *  - Pohon: InstancedMesh per sel (tajuk oktahedron 8 segitiga), 5 byte/pohon, dari titik hijau peta tanah.
  *  - Jalan besar (motorway…unclassified): pita datar per sel; jalan kecil hanya ada di peta tanah.
+ *  - Blok 4 km digambar hanya bila ada isinya di layar (sel hunian 500 m vs frustum): bola batas blok saja meloloskan ratusan
+ *    ribu segitiga di luar layar saat zoom dekat (area tile terperinci di tengah blok kosong di lapisan jauh).
  * Dimuat malas saat setActive(true) pertama; setActive(false) menyembunyikan (memori tetap, pemuatan ulang tidak perlu).
  * Format biner: lihat kepala farbake.mjs. Parser (parseBuildings / parseRoads) murni agar bisa diuji.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applyGroundDetail } from './groundDetail.js';
 import { applyFarGround } from './farGround.js';
 import { applyFacade } from './facade.js';
@@ -151,10 +153,35 @@ function crownGeometry(top, bottom) {
   return g;
 }
 
+/** Gabung bagian lalu indeks simpul kembar (posisi+normal+warna sama): gambar identik, shader simpul −30% per bangunan. */
 function mergedBuilding(parts) {
   const g = mergeGeometries(parts, false);
   parts.forEach((p) => p.dispose());
-  return g;
+  const indexed = mergeVertices(g);
+  g.dispose();
+  return indexed;
+}
+
+/** Sisi sel hunian (m) untuk memangkas blok yang tak punya isi di layar. */
+export const CULL_CELL = 500;
+/** Pelebaran frustum pemangkasan: kamera dipakai dari frame sebelumnya, jadi sisakan ruang gerak. */
+const CULL_MARGIN = 1.15;
+
+/**
+ * Kotak isi per sel CULL_CELL yang benar-benar berisi. `each(add)` memanggil add(minX, minZ, maxX, maxZ, tinggi) per benda;
+ * benda dimasukkan ke sel pusatnya dan kotak sel melebar mengikuti benda (tidak ada bagian yang terlewat).
+ * @returns {THREE.Box3[]}
+ */
+export function occupiedBoxes(each, cell = CULL_CELL) {
+  const map = new Map();
+  each((minX, minZ, maxX, maxZ, height) => {
+    const key = `${Math.floor((minX + maxX) / 2 / cell)},${Math.floor((minZ + maxZ) / 2 / cell)}`;
+    let b = map.get(key);
+    if (!b) map.set(key, b = new THREE.Box3());
+    b.min.set(Math.min(b.min.x, minX), Math.min(b.min.y, -1), Math.min(b.min.z, minZ));
+    b.max.set(Math.max(b.max.x, maxX), Math.max(b.max.y, height), Math.max(b.max.z, maxZ));
+  });
+  return [...map.values()];
 }
 
 /**
@@ -290,8 +317,26 @@ export async function createFarCity({
   let disposed = false;
   const counts = { cells: 0, buildings: 0, trees: 0, roadMeshes: 0 };
   const instanced = []; // mesh instans per blok (count dipangkas menurut jarak)
+  const culled = [];    // mesh blok + kotak isinya (userData.boxes): disembunyikan bila tak ada isinya di layar
   let floor = null; // lantai dunia (warna mengikuti kabut)
   let lastDistance = 0;
+
+  const frustum = new THREE.Frustum();
+  const viewProj = new THREE.Matrix4();
+  const lastViewProj = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  let culledCount = -1;
+  /** Sembunyikan blok tanpa isi di layar; dihitung ulang hanya bila kamera berubah atau ada blok baru. */
+  const cull = (camera) => {
+    viewProj.copy(camera.projectionMatrix);
+    viewProj.elements[0] /= CULL_MARGIN;
+    viewProj.elements[5] /= CULL_MARGIN;
+    viewProj.multiply(camera.matrixWorldInverse);
+    if (culledCount === culled.length && viewProj.equals(lastViewProj)) return;
+    lastViewProj.copy(viewProj);
+    culledCount = culled.length;
+    frustum.setFromProjectionMatrix(viewProj);
+    for (const mesh of culled) mesh.visible = mesh.userData.boxes.some((b) => frustum.intersectsBox(b));
+  };
 
   const own = (r) => { if (r) owned.push(r); return r; };
   const buildingMat = own(new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -356,14 +401,21 @@ export async function createFarCity({
     if (disposed) return out;
     if (bb) {
       const seed = c.ix * 977 + c.iz * 131;
+      // hanya landmark di sekitar sel: memeriksa semua landmark untuk 354 rb bangunan memakan ±2 dtk thread utama
+      const near = landmarks.filter((l) => {
+        const reach = (l.clear ?? LANDMARK_CLEAR) + CULL_CELL;
+        return l.x > ox - reach && l.x < ox + manifest.cell + reach && l.z > oz - reach && l.z < oz + manifest.cell + reach;
+      });
       parseBuildings(bb).forEach((bd, i) => {
-        if (overLandmark(ox + bd.x, oz + bd.z, landmarks)) return; // diganti model hero; indeks i tetap (benih warna)
+        bd.x += ox;
+        bd.z += oz;
+        if (near.length && overLandmark(bd.x, bd.z, near)) return; // diganti model hero; indeks i tetap (benih warna)
         const tint = FAR_CLASS_TINT[bd.cls] ?? FAR_CLASS_TINT[0];
         const k = 0.82 + 0.34 * hash(i + seed);
         const wall = FAR_WALL_RATIO[Math.floor(hash(i * 5 + seed) * FAR_WALL_RATIO.length) % FAR_WALL_RATIO.length]; // palet dinding sama dengan tile
         const kk = 0.9 + (0.2 * (k - 0.82)) / 0.34;
-        const color = wall.map((w, ch) => w * kk * (0.75 + 0.25 * tint[ch])); // atap diwarnai shader (facade.js, per instans)
-        (bd.gable ? out.gable : out.flat).push({ ...bd, x: ox + bd.x, z: oz + bd.z, color });
+        bd.color = wall.map((w, ch) => w * kk * (0.75 + 0.25 * tint[ch])); // atap diwarnai shader (facade.js, per instans)
+        (bd.gable ? out.gable : out.flat).push(bd); // tanpa salinan objek: 354 rb salinan = jeda pengumpul sampah
       });
     }
     if (tb) {
@@ -400,18 +452,27 @@ export async function createFarCity({
     mesh.matrixAutoUpdate = false;
     mesh.userData.total = items.length;
     mesh.userData.kind = kind;
+    mesh.userData.boxes = occupiedBoxes((add) => {
+      for (const it of items) {
+        const r = kind === 'pohon' ? it.h : Math.max(2, it.w, it.d) * 0.71; // setengah diagonal jejak (diputar)
+        add(it.x - r, it.z - r, it.x + r, it.z + r, (kind === 'pohon' ? it.h * 1.2 : Math.max(2.4, it.h) * (1 + RIDGE)));
+      }
+    });
     mesh.count = Math.max(1, Math.round(items.length * farDetail(lastDistance, kind)));
     instanced.push(mesh);
+    culled.push(mesh);
     group.add(mesh);
   };
 
+  const _pos = new THREE.Vector3();
+  const _scale = new THREE.Vector3();
   const placeBuilding = (gable) => (bd, m, q) => {
     let { w, d, rot } = bd;
     if (gable && w < d) { [w, d] = [d, w]; rot += Math.PI / 2; } // bubungan sepanjang sisi terpanjang
     q.setFromAxisAngle(UP, -rot);
-    m.compose(new THREE.Vector3(bd.x, 0, bd.z), q, new THREE.Vector3(Math.max(2, w), Math.max(2.4, bd.h), Math.max(2, d)));
+    m.compose(_pos.set(bd.x, 0, bd.z), q, _scale.set(Math.max(2, w), Math.max(2.4, bd.h), Math.max(2, d)));
   };
-  const placeTree = (t, m) => m.compose(new THREE.Vector3(t.x, 0, t.z), IDENTITY_Q, new THREE.Vector3(t.h * 1.15, t.h, t.h * 1.15));
+  const placeTree = (t, m) => m.compose(_pos.set(t.x, 0, t.z), IDENTITY_Q, _scale.set(t.h * 1.15, t.h, t.h * 1.15));
 
   /** Satu blok FAR_BATCH × FAR_BATCH sel → ≤ 4 draw call (datar, pelana, pohon, jalan) alih-alih ≤ 4 per sel. */
   const addBatch = async (key, cells) => {
@@ -439,6 +500,15 @@ export async function createFarCity({
         mesh.name = `jalanJauh:${key}`;
         mesh.renderOrder = -4;
         mesh.matrixAutoUpdate = false;
+        const p = g.attributes.position;
+        mesh.userData.boxes = occupiedBoxes((add) => {
+          for (let i = 0; i + 3 < p.count; i += 4) { // satu quad ruas = 4 simpul berurutan (roadGeometry)
+            const xs = [p.getX(i), p.getX(i + 1), p.getX(i + 2), p.getX(i + 3)];
+            const zs = [p.getZ(i), p.getZ(i + 1), p.getZ(i + 2), p.getZ(i + 3)];
+            add(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), 1);
+          }
+        });
+        culled.push(mesh);
         group.add(mesh);
         counts.roadMeshes += 1;
       }
@@ -478,10 +548,11 @@ export async function createFarCity({
       if (on && !loaded) loaded = loadAll();
       if (on) await loaded;
     },
-    /** Tiap frame saat pratinjau: gerak mobil, lampu malam. `focus` {x,z}, `distance` kamera→fokus (m), `hour` jam permainan. */
+    /** Tiap frame saat pratinjau: gerak mobil, lampu malam, pemangkasan blok. `focus` {x,z}, `distance` kamera→fokus (m), `hour` jam permainan. */
     update(o) {
       if (!group.visible) return;
       life.update(o);
+      if (o?.camera) cull(o.camera);
       if (floor) { // `scene` di sini grup kota: kabut ada di akar adegan
         let root = group;
         while (root.parent) root = root.parent;

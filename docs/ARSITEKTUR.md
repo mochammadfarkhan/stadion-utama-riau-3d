@@ -20,7 +20,7 @@ Aturan dipaksa oleh `eslint.config.js` (`no-restricted-imports`). Urutan kira-ki
 | Lapisan | Isi | Catatan aturan |
 |---|---|---|
 | `config/`, `geo/` | konstanta, data, matematika poligon | murni: tanpa `three`, tanpa lapisan lain |
-| `shared/` | utilitas kecil lintas lapisan | tanpa lapisan lain |
+| `shared/` | utilitas kecil lintas lapisan; `shared/kendaraan/` = model motor (kode) dan mobil (`armada.glb`, CC BY 4.0) untuk pemain & lalu lintas | tanpa lapisan lain |
 | `engine/` | `SystemRunner`, scheduler, frameCap, qualityTier, disposeTree | tanpa lapisan lain |
 | `sim/` | logika permainan murni (kebun, inventory, partikel, dompet, siklus hari) | hanya `engine` |
 | `story/` | data bab/NPC/titik | tanpa `three`, hanya `sim` |
@@ -72,6 +72,8 @@ Aturan praktis untuk sistem baru:
 | UNRI lembaga / rektorat | streaming jarak (mountRadius/unmountRadius, histeresis, 1 mount/500 ms) | proxy siluet > 900 m; hero LOD1/tengah > 300 m |
 | Distrik UNRI (`districts/unri`) | dipasang saat boot | `terrainChunks`, gedung kit 150/900 m |
 | Kota (`city/`) | tile streaming (`ChunkStreamer`) | tile di luar radius dilepas |
+| Lalu lintas & parkir (`city/traffic*.js`, TPP/FPP) | sesudah Mulai; jalan tile di sekitar pemain, lajur kiri; mati saat pratinjau K | instancing; maks +4 draw call, ±111 rb segitiga |
+| Kendaraan pemain (tombol F, `app/garasi.js`, `config/kendaraan.js`) | 15 pilihan; fisika `stepBike` per kendaraan | motor buatan kode, mobil dari `armada.glb` |
 | Pratinjau kota (K, `app/cityPreview.js`) | POV `kota`: kamera isometrik; stadion→proxy, region ditahan, semua 65 tile LOD0 dimuat | `city/farCity.js`: SELURUH Pekanbaru di luar tile (380 rb bangunan instans + jalan + peta tanah 2048² WebP), data `public/far/` dari `tools/citybake/farFetch.mjs` + `farbake.mjs` |
 | Rincian tile (`city/tileDetail.js`, `facade.js`, `groundDetail.js`) | marka jalan + pohon instans dari data.json; shader jendela/genteng/variasi tanah (tanpa tekstur) | hanya LOD0; wilayah region hero dikecualikan |
 | Pohon/humanoid/rumput | instancing | LOD per jenis |
