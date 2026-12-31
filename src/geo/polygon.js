@@ -69,9 +69,9 @@ export function pointInPolygon(x, z, ring) {
   if (!Array.isArray(ring) || ring.length < 3 || !Number.isFinite(x) || !Number.isFinite(z)) return false;
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i];
-    const [xj, zj] = ring[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    const p = ring[i]; // tanpa destrukturisasi: fungsi ini dipanggil jutaan kali, iterator array = sampah memori (GC)
+    const q = ring[j];
+    if ((p[1] > z) !== (q[1] > z) && x < ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]) + p[0]) inside = !inside;
   }
   return inside;
 }

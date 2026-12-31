@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPolygon } from '../geo/polygon.js';
-import { createRoofMesh } from './roofs.js';
+import { roofMeshSteps } from './roofs.js';
 
 export const MARKING = Object.freeze({ y: 0.14, dash: 3.5, gap: 5.5, width: 0.5, edgeInset: 0.9, minRoadWidth: 5.5 }); // lebar dilebihkan (aslinya ±0,12 m) agar terbaca dari udara
 const CENTER_CLASSES = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential']);
@@ -154,7 +154,20 @@ const segDist = (px, pz, { ax, az, bx, bz }) => {
  * ditolak bila di dalam bangunan, air, badan jalan, atau `reserved`. Maksimum TREES.maxPerTile.
  * @returns {Array<{x:number, z:number, h:number, w:number, rot:number, tint:number}>}
  */
-export function treePoints(tile, reserved = () => false, { max = TREES.maxPerTile } = {}) {
+export function treePoints(tile, reserved, opts) {
+  return finish(treePointSteps(tile, reserved, opts));
+}
+
+/** Jalankan generator sampai habis; kembalikan nilai akhirnya. */
+function finish(it) {
+  for (;;) {
+    const { done, value } = it.next();
+    if (done) return value;
+  }
+}
+
+/** treePoints yang bisa dicicil: satu yield per jalan / per kolom grid halaman. */
+function* treePointSteps(tile, reserved = () => false, { max = TREES.maxPerTile } = {}) {
   const near = buildIndex(tile);
   const seed = keyHash(tile.key);
   const { x: cx, z: cz } = tile.center;
@@ -174,6 +187,7 @@ export function treePoints(tile, reserved = () => false, { max = TREES.maxPerTil
   };
   roads: for (const [ri, r] of tile.roads.entries()) {
     if (!TREE_ROAD_CLASSES.has(r.cls)) continue;
+    yield;
     let carry = 0;
     for (let i = 0; i + 1 < r.pts.length; i += 1) {
       const [ax, az] = r.pts[i];
@@ -198,6 +212,7 @@ export function treePoints(tile, reserved = () => false, { max = TREES.maxPerTil
   }
   const grid = TREES.scatter;
   for (let gx = -TREES.half; gx < TREES.half && out.length < max; gx += grid) {
+    yield;
     for (let gz = -TREES.half; gz < TREES.half && out.length < max; gz += grid) {
       const ix = Math.round(gx / grid);
       const iz = Math.round(gz / grid);
@@ -267,10 +282,15 @@ const col = new THREE.Color();
  * @param {{reserved?: (x: number, z: number) => boolean, trees?: boolean, markings?: boolean, lamps?: boolean, roofs?: boolean}} [opts]
  * @returns {{markings: number, trees: number, lamps: number, roofs: number}}
  */
-export function addTileDetail(root, tile, materials, { reserved = () => false, trees = true, markings = true, lamps = true, roofs = true } = {}) {
+export function addTileDetail(root, tile, materials, opts) {
+  return finish(tileDetailSteps(root, tile, materials, opts));
+}
+
+/** addTileDetail yang bisa dicicil per frame (petak penuh = 20–35 ms); dipakai TileLoader. */
+export function* tileDetailSteps(root, tile, materials, { reserved = () => false, trees = true, markings = true, lamps = true, roofs = true } = {}) {
   const result = { markings: 0, trees: 0, lamps: 0, roofs: 0 };
   const roofMat = roofs ? materials.forMesh('buildings_roofs') : null;
-  const roofMesh = roofMat ? createRoofMesh(tile, roofMat) : null; // atap miring tambahan (roofs.js); bukan detail halus: tetap tampil saat zoom jauh
+  const roofMesh = roofMat ? yield* roofMeshSteps(tile, roofMat) : null; // atap miring tambahan (roofs.js); bukan detail halus: tetap tampil saat zoom jauh
   if (roofMesh) {
     root.add(roofMesh);
     result.roofs = roofMesh.geometry.attributes.position.count / 3;
@@ -278,6 +298,7 @@ export function addTileDetail(root, tile, materials, { reserved = () => false, t
   const { x: cx, z: cz } = tile.center;
   const markMat = materials.forMesh('road_markings');
   if (markings && markMat) {
+    yield;
     const quads = markingQuads(tile.roads, reserved);
     const n = quads.length / 8;
     if (n > 0) {
@@ -312,6 +333,7 @@ export function addTileDetail(root, tile, materials, { reserved = () => false, t
   const poleMat = materials.forMesh('lamp_poles');
   const headMat = materials.forMesh('lamp_heads');
   if (lamps && poleMat && headMat) {
+    yield;
     const spots = streetLampPoints(tile.roads, reserved);
     if (spots.length > 0) {
       const mk = (geo, mat, name) => {
@@ -333,8 +355,9 @@ export function addTileDetail(root, tile, materials, { reserved = () => false, t
   }
   const treeMat = materials.forMesh('trees');
   if (trees && treeMat) {
-    const pts = treePoints(tile, reserved);
+    const pts = yield* treePointSteps(tile, reserved);
     if (pts.length > 0) {
+      yield;
       const mesh = new THREE.InstancedMesh(createTreeGeometry(), treeMat, pts.length);
       mesh.name = 'pohon';
       pts.forEach((t, i) => {

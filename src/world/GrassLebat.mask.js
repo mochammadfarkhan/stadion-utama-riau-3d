@@ -7,7 +7,7 @@
  */
 export const LIFT_MIN = 0.004; // lapisan setinggi ini di atas tanah menutup rumput (m)
 export const LIFT_MAX = 1.2;   // di atas ini (atap, tajuk) tidak dianggap menutup
-const YIELD_TRIS = 4000;
+const YIELD_WORK = 6000; // satuan kerja per langkah: 1 per segitiga + texel kotak batasnya
 const YIELD_VERTS = 20000;
 const BAND_TEXELS = 12000; // segitiga raksasa (tanah) dirasterisasi per pita baris sebesar ini
 const ALLOW_STEP = 4;      // saringan `allow` dicek tiap 4 texel; hanya sel di batasnya yang dicek per texel
@@ -19,6 +19,7 @@ export function createMaskGrid(n, size) {
     n, size, x0: 0, z0: 0,
     height: new Float32Array(n * n), grass: new Float32Array(n * n),
     covered: new Uint8Array(n * n), block: new Uint8Array(n * n),
+    verts: new Float32Array(0), // simpul dunia mesh yang sedang dikerjakan (dipakai ulang: tanpa sampah memori tiap bake)
   };
 }
 
@@ -69,10 +70,11 @@ function boxTexels(grid, ax, az, bx, bz, cx, cz) {
   return w * h * k * k;
 }
 
-/** Simpul mesh dalam koordinat dunia. */
-function* worldVerts(mesh) {
+/** Simpul mesh dalam koordinat dunia (buffer milik grid). */
+function* worldVerts(grid, mesh) {
   const pos = mesh.geometry.attributes.position;
-  const scratch = new Float32Array(pos.count * 3);
+  if (grid.verts.length < pos.count * 3) grid.verts = new Float32Array(Math.ceil(pos.count * 3 * 1.5));
+  const scratch = grid.verts;
   const e = mesh.matrixWorld.elements;
   for (let i = 0; i < pos.count; i += 1) {
     if (i % YIELD_VERTS === 0 && i > 0) yield;
@@ -88,13 +90,18 @@ function* worldVerts(mesh) {
 
 /** Rasterisasi semua segitiga mesh; `paint(a, b, c, ay, by, cy)` mengembalikan fungsi texel untuk segitiga itu. */
 function* eachTriangle(grid, mesh, paint) {
-  const v = yield* worldVerts(mesh);
+  const v = yield* worldVerts(grid, mesh);
   const index = mesh.geometry.index;
   const count = index ? index.count : mesh.geometry.attributes.position.count;
   const x1 = grid.x0 + grid.size;
   const z1 = grid.z0 + grid.size;
+  let work = 0;
   for (let t = 0; t + 2 < count; t += 3) {
-    if (t % (YIELD_TRIS * 3) === 0 && t > 0) yield;
+    work += 1;
+    if (work > YIELD_WORK) {
+      work = 0;
+      yield;
+    }
     const a = index ? index.getX(t) : t;
     const b = index ? index.getX(t + 1) : t + 1;
     const c = index ? index.getX(t + 2) : t + 2;
@@ -107,7 +114,9 @@ function* eachTriangle(grid, mesh, paint) {
     const cz = v[c * 3 + 2];
     if ((az < grid.z0 && bz < grid.z0 && cz < grid.z0) || (az > z1 && bz > z1 && cz > z1)) continue;
     const fn = paint(a, b, c, v[a * 3 + 1], v[b * 3 + 1], v[c * 3 + 1]);
-    if (boxTexels(grid, ax, az, bx, bz, cx, cz) < BAND_TEXELS) {
+    const texels = boxTexels(grid, ax, az, bx, bz, cx, cz);
+    if (texels < BAND_TEXELS) {
+      work += texels;
       rasterTriangle(grid, ax, az, bx, bz, cx, cz, fn);
       continue;
     }

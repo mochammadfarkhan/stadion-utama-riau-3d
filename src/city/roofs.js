@@ -295,12 +295,21 @@ export function buildingRoof(building, seed, o = ROOFS) {
 
 /** Satu Mesh `atap` (non-indexed, warna & normal datar per segitiga) untuk semua gedung tile; null bila kosong. */
 export function createRoofMesh(tile, material) {
+  const it = roofMeshSteps(tile, material);
+  for (;;) {
+    const { done, value } = it.next();
+    if (done) return value;
+  }
+}
+
+/** createRoofMesh yang bisa dicicil: satu yield per gedung. @returns {Generator<void, THREE.Mesh|null>} */
+export function* roofMeshSteps(tile, material) {
   const { x: cx, z: cz } = tile.center;
   const kh = keyHash(tile.key);
   const pos = [];
   const col = [];
   const nor = [];
-  tile.buildings.forEach((b, i) => {
+  for (const [i, b] of tile.buildings.entries()) {
     const { tris, colors } = buildingRoof(b, (kh ^ Math.imul(i + 1, 2654435761)) | 0);
     tris.forEach((t, j) => {
       const n = triNormal(t);
@@ -311,7 +320,8 @@ export function createRoofMesh(tile, material) {
         nor.push(n[0] / l, n[1] / l, n[2] / l);
       }
     });
-  });
+    yield;
+  }
   if (!pos.length) return null;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));

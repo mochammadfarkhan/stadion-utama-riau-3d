@@ -126,7 +126,7 @@ export function createGrassLebat({ roots, domain, ground, allow = null, rings = 
   let on = false;
   let res = null;
   const off = onStyleState((s) => {
-    on = Boolean(s.realistis);
+    on = Boolean(s.realistisBerat);
     if (!on) group.visible = false;
     else if (res) group.visible = res.used > 0 && res.inDomain;
   });

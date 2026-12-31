@@ -48,7 +48,15 @@ export async function fetchJson(url) {
   }
 }
 
+/** Frame berikutnya; tab tersembunyi (rAF berhenti) memakai timer, tanpa rAF (Node) langsung lanjut. */
+const nextFrame = () => new Promise((resolve) => {
+  if (!globalThis.requestAnimationFrame) { resolve(); return; }
+  const timer = setTimeout(resolve, 100);
+  requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
+});
+
 /**
+ * decorate boleh mengembalikan generator: dijalankan dicicil `sliceMs()` ms per frame sebelum petak dipasang.
  * @param {{manifest: object, baseUrl?: string, parent: THREE.Object3D, materials: ReturnType<import('./cityMaterials.js').createCityMaterials>,
  *   collider: {addTile(key:string, tile:object):void, removeTile(key:string):boolean},
  *   minimap?: {add(key:string, tile:object):void, drop(key:string):void}|null,
@@ -61,6 +69,7 @@ export function createTileLoader({
   manifest, baseUrl = '/', parent, materials, collider, minimap = null, weather = null,
   loadGltf = createGltfLoader(), fetchJson: getJson = fetchJson, retries = TILE_RETRIES, backoffMs = TILE_BACKOFF_MS,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onFail = () => {}, logger = console, decorate = null,
+  sliceMs = () => 3, // jatah kerja `decorate` per frame
   colliderTile = (tile) => tile, // data tile untuk collider (mis. tanpa gedung yang ditenggelamkan di tapak landmark)
 }) {
   const info = new Map(manifest.tiles.map((t) => [t.key, t]));
@@ -110,12 +119,30 @@ export function createTileLoader({
   };
 
   /** Rincian tambahan (marka, pohon) dari data tile; galat tidak boleh menggagalkan tile. */
-  const decorateRoot = (root, tile, lod) => {
+  const decorateRoot = async (root, tile, lod) => {
     if (!decorate || !tile) return;
     try {
-      decorate(root, tile, lod);
+      const steps = decorate(root, tile, lod);
+      if (typeof steps?.next === 'function') await inTurn(() => runSliced(steps));
     } catch (err) {
       logger.error(`Rincian tile ${tile.key} gagal (dilewati):`, err);
+    }
+  };
+
+  let queue = Promise.resolve();
+  /** Satu petak pada satu waktu: anggaran per frame berlaku untuk semua petak bersama-sama. */
+  const inTurn = (fn) => {
+    const run = queue.then(fn);
+    queue = run.catch(() => {});
+    return run;
+  };
+
+  const runSliced = async (steps) => {
+    let end = performance.now() + sliceMs();
+    while (!disposed && !steps.next().done) {
+      if (performance.now() < end) continue;
+      await nextFrame();
+      end = performance.now() + sliceMs();
     }
   };
 
@@ -155,11 +182,11 @@ export function createTileLoader({
       fail(streamer, action, err);
       return;
     }
+    await decorateRoot(built.root, tile, action.lod);
     if (disposed || !streamer.loaded(action.key, action.lod, action.req)) {
       discard(built.root); // dibongkar/dibatalkan sementara dimuat
       return;
     }
-    decorateRoot(built.root, tile, action.lod);
     attach(action.key, built, action.lod);
     collider.addTile(action.key, colliderTile(tile));
     minimap?.add(action.key, tile);
@@ -174,12 +201,12 @@ export function createTileLoader({
       fail(streamer, action, err);
       return;
     }
+    await decorateRoot(built.root, decoded.get(action.key), action.lod);
     if (disposed || !streamer.loaded(action.key, action.lod, action.req)) {
       discard(built.root);
       return;
     }
     detach(action.key); // LOD lama dilepas setelah yang baru siap (tanpa lubang)
-    decorateRoot(built.root, decoded.get(action.key), action.lod);
     attach(action.key, built, action.lod);
   }
 

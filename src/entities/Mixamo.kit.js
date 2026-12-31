@@ -4,7 +4,7 @@
  * guards.js tidak berubah. NPC yang bukan Mixamo (cadangan Orang/Humanoid) diteruskan ke `fallback`.
  * Satu orang = SATU SkinnedMesh badan (+1 mesh hijab untuk wanita berhijab): ±1–2 draw call.
  */
-import { MIXAMO_SPEED, resolvePoseRole } from './Mixamo.js';
+import { MIXAMO_SPEED, resolvePoseRole, siapkanKlip } from './Mixamo.js';
 import { makeRng } from './util.js';
 
 /** Ambang LOD (m): klip tiap frame ≤ near, tiap 3 frame di antaranya, disembunyikan di luar far. */
@@ -63,6 +63,14 @@ export function createMixamoKit({ factory, fallback, enabled = () => true }) {
       if (!h) return fallback.createStudent(seed);
       h.variant = rng() < 0.25 ? 'telepon' : '';
       return h;
+    },
+    /** Generator: ikat klip yang umum dipakai mahasiswa, satu klip per langkah. */
+    * siapkan(h) {
+      if (!h.mixamo) return;
+      for (const role of ['walk', 'idle', 'sitChair']) {
+        siapkanKlip(h, role);
+        yield;
+      }
     },
     createGuard(seed) {
       if (!use()) return fallback.createGuard(seed);

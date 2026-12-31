@@ -134,6 +134,9 @@ function actionOf(h, role) {
   return a;
 }
 
+/** Ikat klip `role` ke rangka sebelum dipakai (ikatan pertama ±2–5 ms per klip; sekaligus untuk banyak orang = sentakan). */
+export const siapkanKlip = (h, role) => { actionOf(h, role); };
+
 /** Mainkan klip `role` pada fase t (detik klip), crossfade dari klip sebelumnya; peran tak ada → idle. */
 export function playMixamo(h, role, t, dt = 1 / 60) {
   const a = actionOf(h, role) ?? actionOf(h, 'idle');

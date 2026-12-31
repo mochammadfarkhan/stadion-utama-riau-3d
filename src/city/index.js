@@ -14,7 +14,7 @@ import { validateManifest } from './tileData.js';
 import { mountParkedVehicles } from './parkedVehicles.js';
 import { applyGroundHole } from './groundHole.js';
 import { FACADE_UNIFORMS, nightFactor, loadFacadeTextures } from './facade.js';
-import { addTileDetail } from './tileDetail.js';
+import { tileDetailSteps } from './tileDetail.js';
 import { createFarCity } from './farCity.js';
 import { createLandmarks, LANDMARKS } from './landmarks.js';
 import { siteReserved } from './parts.js';
@@ -97,9 +97,10 @@ export async function createCity({
   const loader = createTileLoader({
     manifest, baseUrl, parent: group, materials, collider, minimap, weather, fetchJson, logger,
     loadGltf: gltf,
+    sliceMs: () => (app.holdRender ? 40 : previewOn ? 12 : 3), // layar muat: secepatnya; mode peta: 157 petak sedang ditunggu pemain
     decorate: (root, tile, lod) => {
       clearSiteBuildings(root, tile, siteHit); // gedung tile di tapak landmark ditenggelamkan (semua LOD)
-      if (lod === 0) addTileDetail(root, withoutSiteBuildings(tile, siteHit), materials, { reserved: reservedAll }); // marka jalan + pohon instans
+      return lod === 0 ? tileDetailSteps(root, withoutSiteBuildings(tile, siteHit), materials, { reserved: reservedAll }) : null; // marka jalan + pohon instans
     },
     colliderTile: (tile) => withoutSiteBuildings(tile, siteHit),
     onFail: () => {

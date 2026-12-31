@@ -87,8 +87,9 @@ export function createStudents({ npc, terrain, scheduler, scope, hour, camera, g
       h.group.visible = false;
       group.add(h.group);
       lod.addFrom(h.group);
-      pool.push({ h, used: false });
       yield;
+      if (npc.siapkan) yield* npc.siapkan(h);
+      pool.push({ h, used: false });
     }
   }, { owner: 'unri:mahasiswa' });
 

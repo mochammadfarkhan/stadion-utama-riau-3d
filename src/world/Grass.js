@@ -260,7 +260,7 @@ export function createGrass({ count = GRASS.count, keep = () => true } = {}) {
   const local = new THREE.Vector3();
   const lebat = createStadiumLebat(group, keep);
   group.add(lebat.group);
-  const off = onStyleState((s) => { mesh.visible = !s.realistis; }); // versi lama hanya di luar mode realistis
+  const off = onStyleState((s) => { mesh.visible = !s.realistisBerat; }); // versi lama hanya saat rumput lebat mati
   group.userData.dispose = () => { off(); lebat.dispose(); };
   group.userData.update = (dt, t, focus) => {
     if (!focus) return;

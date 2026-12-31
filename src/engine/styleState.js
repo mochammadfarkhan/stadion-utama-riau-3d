@@ -1,8 +1,10 @@
 /**
  * Keadaan gaya grafis bersama (pub/sub kecil, tanpa three): gaya, faktor LOD, faktor tile, pengali kepadatan, batas pixel ratio.
+ * `realistis` = tampilan (langit, cahaya, material); `realistisBerat` = efek mahal di atasnya (rumput lebat, pohon daun, pasca-proses).
+ * Auto-turun hanya melepas yang berat: mengganti material berarti kompilasi ulang shader (terukur beku 4,3 dtk).
  * Konsumen LOD membaca `styleState.lod` tiap evaluasi; styleManager menulis saat gaya/kamera berubah.
  */
-const state = { style: 'asli', angled: false, lod: 1, tileLoad: 1, tileLod0: 1, density: 1, pixelCap: Infinity, terrainQuality: 'tinggi', leafCards: false, realistis: false };
+const state = { style: 'asli', angled: false, lod: 1, tileLoad: 1, tileLod0: 1, density: 1, pixelCap: Infinity, terrainQuality: 'tinggi', leafCards: false, realistis: false, realistisBerat: false };
 const listeners = new Set();
 
 export const styleState = state;

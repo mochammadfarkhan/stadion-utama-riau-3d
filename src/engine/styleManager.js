@@ -92,6 +92,7 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
   let realDrops = 0; // berapa kali auto-turun melepas mode realistis (lihat REAL_MAX_DROPS)
   let scanTimer = 0;
   let needScan = true;
+  let lookChanged = false; // mode realistis baru dinyalakan/dimatikan: siapkan shader sebelum render berikutnya
 
   const scan = () => {
     const swapKey = `${style}:${styleState.terrainQuality}`;
@@ -142,14 +143,18 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
   const applyEffects = () => {
     const lowpoly = style !== 'asli';
     const fx = effectsAtLevel(quality.level, { bloom: store.get('graphics.bloom'), tiltShift: store.get('graphics.tiltShift') });
-    // Mode realistis (preset Tinggi, gaya kartun): konsumen membaca styleState.realistis / onStyleState. Dilepas paling akhir oleh auto-turun.
-    const realistis = style === 'kartun' && store.get('graphics.realistis') === true && leafCardsAtLevel(quality.level) && realDrops < REAL_MAX_DROPS;
-    if (setStyleState({ realistis })) {
+    // Mode realistis (preset Tinggi, gaya kartun): konsumen membaca styleState / onStyleState. Auto-turun hanya melepas efek beratnya.
+    const realistis = style === 'kartun' && store.get('graphics.realistis') === true;
+    const realistisBerat = realistis && leafCardsAtLevel(quality.level) && realDrops < REAL_MAX_DROPS;
+    const switched = realistis !== styleState.realistis;
+    setStyleState({ realistis, realistisBerat });
+    if (switched) {
       needScan = true;
+      lookChanged = true;
       applySun();
       applyGrade(true);
     }
-    app.setRealistis?.(realistis);
+    app.setRealistis?.(realistisBerat);
     app.setOutline?.(store.get('graphics.outline') && !realistis); // garis tepi = ciri kartun
     app.setBloom?.(lowpoly && fx.bloom);
     app.setTiltShift?.(lowpoly && fx.tiltShift);
@@ -300,6 +305,12 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
       qualityTimer -= dt;
       if (qualityTimer <= 0) { qualityTimer = 1; if (style !== 'asli') updateTerrainQuality(); }
       scanTimer -= dt;
+      if (lookChanged) {
+        lookChanged = false;
+        scanTimer = SCAN_INTERVAL;
+        scan();
+        app.recompile?.();
+      }
       if ((needScan || style !== 'asli') && scanTimer <= 0) { scanTimer = SCAN_INTERVAL; scan(); }
       if (style === 'asli') return;
       for (const hook of frameHooks) hook(dt, { hour: time?.hour ?? 12, sun }); // uniform bergaya (mis. air kartun) dari lapisan atas
@@ -310,7 +321,7 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
       applyGrade();
       const nextQuality = stepAutoQuality(quality, ctx?.rawDt ?? dt, AUTO_QUALITY);
       if (nextQuality.level !== quality.level) {
-        if (styleState.realistis && !leafCardsAtLevel(nextQuality.level)) realDrops += 1;
+        if (styleState.realistisBerat && !leafCardsAtLevel(nextQuality.level)) realDrops += 1;
         quality = nextQuality;
         applyEffects();
       } else quality = nextQuality;

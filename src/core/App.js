@@ -101,6 +101,7 @@ export class App {
   #lookSaved = null; // potret pasca-proses eksterior selama tampilan interior aktif (setInteriorLook)
   #gate = null; // (id) => boolean; null = semua sistem jalan (lihat setSystemGate)
   #shadowLights = { scene: null, list: [], frame: -Infinity }; // lampu ber-shadow view aktif (lihat #shadowMapMissing)
+  #compiling = 0; // recompile() yang belum selesai: render ditahan
   #realistisWanted = false;
   #realistisLoading = false;
 
@@ -501,6 +502,16 @@ export class App {
     return this.#whenLinked([...r.info.programs]).finally(() => proxies.children.forEach((o) => o.isBatchedMesh && o.dispose()));
   }
 
+  /**
+   * Banyak material baru saja berubah (mode realistis nyala/mati): kompilasi paralel dengan gambar terakhir tetap di layar,
+   * bukan satu per satu di frame berikutnya (terukur beku 4,7 dtk).
+   */
+  recompile() {
+    this.#compiling += 1;
+    const done = () => { this.#compiling -= 1; };
+    this.precompile().then(done, (err) => { done(); console.error('Kompilasi ulang shader gagal:', err); });
+  }
+
   /** Selesai saat semua program selesai di-link, tanpa memblokir thread (KHR_parallel_shader_compile). */
   #whenLinked(programs) {
     return new Promise((resolve) => {
@@ -686,13 +697,13 @@ export class App {
       this.elapsed += dt;
       const ctx = makeContext(dt, this.elapsed, rawDt);
       ctx.shadowFrame = this.frame % SHADOW_INTERVAL === 0;
-      if (this.adaptiveOn && !this.holdRender) { // frame tanpa render terlalu cepat: jangan dijadikan sampel resolusi
+      if (this.adaptiveOn && !this.holdRender && !this.#compiling) { // frame tanpa render terlalu cepat: jangan dijadikan sampel resolusi
         const next = this.adaptive?.sample(rawDt);
         if (next != null) this.#applyPixelRatio(next);
       }
       this.lastCtx = ctx;
       this.systems.update(dt, ctx);
-      if (!this.holdRender) this.render(ctx);
+      if (!this.holdRender && !this.#compiling) this.render(ctx);
       this.cpuMs = performance.now() - t0;
       this.frame += 1;
     };

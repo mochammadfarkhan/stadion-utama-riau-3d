@@ -58,7 +58,12 @@ export function waterPlaneGeometry(rings, level, { maxEdge = 0, rect = null, hei
 export function* buildWaterMeshes(data, surface, { lod, materials, rect, key }) {
   const out = new Group();
   out.name = `unri:air:${key}`;
-  const planes = data.areas.filter((a) => a.kind === 'water').map((a) => waterPlaneGeometry(a.rings, a.level, { maxEdge: WATER_MAX_EDGE, rect, heightAt: surface?.heightAt }));
+  const planes = [];
+  for (const a of data.areas) {
+    if (a.kind !== 'water') continue;
+    planes.push(waterPlaneGeometry(a.rings, a.level, { maxEdge: WATER_MAX_EDGE, rect, heightAt: surface?.heightAt }));
+    yield;
+  }
   const air = mergedMesh(planes, materials.water, `air+${key}`);
   if (air) {
     if (typeof materials.waterToon === 'function') { // kartun/facet: air bergradasi + busa tepi + kilau matahari
@@ -69,7 +74,11 @@ export function* buildWaterMeshes(data, surface, { lod, materials, rect, key }) 
   }
   yield;
   if (lod === 0) {
-    const ribbons = data.ditches.map((d) => drapePolyline(d.pts, d.w, surface, { lift: DRAPE.lift.ditch, clipRect: rect }));
+    const ribbons = [];
+    for (const d of data.ditches) {
+      ribbons.push(drapePolyline(d.pts, d.w, surface, { lift: DRAPE.lift.ditch, clipRect: rect }));
+      yield;
+    }
     const parit = mergedMesh(ribbons, materials.ditch, `parit+${key}`);
     if (parit) out.add(parit);
   }

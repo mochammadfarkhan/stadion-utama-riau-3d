@@ -307,7 +307,7 @@ export function createPohonDaun(anchor, { atlasUrl = `${import.meta.env?.BASE_UR
   };
 
   const update = () => {
-    if (!styleState.realistis) {
+    if (!styleState.realistisBerat) {
       if (layer || atlas) release();
       return;
     }
@@ -316,7 +316,7 @@ export function createPohonDaun(anchor, { atlasUrl = `${import.meta.env?.BASE_UR
         loading = true;
         loadLeafAtlas(atlasUrl).then((tex) => {
           loading = false;
-          if (dead || !styleState.realistis) tex.dispose();
+          if (dead || !styleState.realistisBerat) tex.dispose();
           else atlas = tex;
         }, () => { dead = true; });
       }

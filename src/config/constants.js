@@ -221,7 +221,7 @@ export const GRASS = Object.freeze({
     rebakeDistance: 8,
     checkInterval: 1.5,    // dtk: periksa isi dunia berubah (chunk/region masuk)
     budgetMs: 2,
-    firstBudgetMs: 10,
+    firstBudgetMs: 5,
     groundStadion: 0x6f9440, // albedo dasar bilah (disetel terhadap tanah yang tampak)
     groundKampus: 0x6f9440,
   }),

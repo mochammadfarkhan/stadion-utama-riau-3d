@@ -60,13 +60,16 @@ export function* buildGroundMeshes(data, surface, { lod, materials, rect, key })
     if (lod === 0 && MARKED_CLASSES.includes(r.cls) && r.w >= DASH.minRoadWidth) {
       for (const [s0, s1] of dashIntervals(polylineLength(r.pts))) {
         geos.marka.push(drapePolyline(slicePolyline(r.pts, s0, s1), DASH.width, surface, opts(DRAPE.lift.marking)));
+        yield;
       }
     }
     yield;
   }
   if (lod === 0) {
-    for (const w of data.walks) geos.trotoar.push(drapePolyline(w.pts, w.w, surface, opts(DRAPE.lift.walk)));
-    yield;
+    for (const w of data.walks) {
+      geos.trotoar.push(drapePolyline(w.pts, w.w, surface, opts(DRAPE.lift.walk)));
+      yield;
+    }
   }
   for (const a of data.areas) {
     if (a.kind === 'water') continue;
@@ -81,6 +84,7 @@ export function* buildGroundMeshes(data, surface, { lod, materials, rect, key })
   for (const [name, list] of Object.entries(geos)) {
     const mesh = mergedMesh(list, mats[name], `${name}+${key}`);
     if (!mesh) continue;
+    yield;
     if (pbrKeys[name] && typeof materials.pbr === 'function') { // kartun/facet: aspal/beton/paving/lapangan PBR (jalan UV meter)
       mesh.userData.pbrSwap = { asli: mats[name], pbr: (q) => materials.pbr(q)[pbrKeys[name]] };
       applyStyleSwap(mesh, styleState.style, styleState.terrainQuality);
