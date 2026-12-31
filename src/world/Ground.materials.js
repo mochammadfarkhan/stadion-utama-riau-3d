@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COLORS } from '../config/constants.js';
 import { surfaceMaps } from './textures/surfaces.js';
+import { realistisTanah } from './textures/tanahRealistis.js';
 import { currentScope } from '../engine/ResourceScope.js';
 
 /**
@@ -55,6 +56,12 @@ export function uvToMeters(geometry, w, h) {
   return geometry;
 }
 
+/** Jenis tampilan mode realistis per material (lihat textures/tanahRealistis.js). */
+const REALISTIS = Object.freeze({
+  grass: 'rumput', paving: 'paving', asphalt: 'aspal', concrete: 'beton', kerb: 'kerb', sidewalk: 'trotoar',
+  lineWhite: 'marka', joggingTrack: 'bataMerah',
+});
+
 /** Set material tanah bersama, satu per ResourceScope aktif. */
 export function groundMaterials() {
   return currentScope().get('ground:materials', createGroundMaterials);
@@ -62,7 +69,7 @@ export function groundMaterials() {
 
 function createGroundMaterials() {
   const asphalt = surfaceMaterial('asphalt');
-  return {
+  const set = {
     grass: surfaceMaterial('grass'),
     paving: surfaceMaterial('paving', { color: COLORS.concrete }),
     asphalt,
@@ -73,4 +80,6 @@ function createGroundMaterials() {
     joggingTrack: new THREE.MeshLambertMaterial({ color: GROUND_COLORS.joggingTrack }),
     dirt: new THREE.MeshLambertMaterial({ color: GROUND_COLORS.dirt }),
   };
+  for (const [key, jenis] of Object.entries(REALISTIS)) realistisTanah(set[key], jenis);
+  return set;
 }

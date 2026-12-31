@@ -1,8 +1,12 @@
 import * as THREE from 'three';
-import { GRASS } from '../config/constants.js';
+import { GRASS, STADIUM } from '../config/constants.js';
 import { createRandom } from './siteutil/rng.js';
 import { createGrassMaterial, updateGrassLight } from './Grass.shader.js';
 import { isGrassSpot } from './Grass.placement.js';
+import { createGrassLebat } from './GrassLebat.js';
+import { onStyleState } from '../engine/styleState.js';
+import { ZONES } from './Landscape.zones.js';
+import { insideEllipse } from './siteutil/ellipseGeo.js';
 
 /**
  * Rumput bilah instanced mengikuti pemain: satu InstancedMesh (1 draw call),
@@ -199,6 +203,33 @@ function attachLightSync(mesh, material) {
   };
 }
 
+/** Rumput lebat kawasan stadion: koordinat mask/keep = lokal grup, geometri dibaca dari induk grup (dunia stadion). */
+function createStadiumLebat(group, keep) {
+  const v = new THREE.Vector3();
+  const inverse = new THREE.Matrix4(); // dunia → lokal, diperbarui tiap update (allow dipanggil puluhan ribu kali per bake)
+  const toLocal = (x, z) => v.set(x, 0, z).applyMatrix4(inverse);
+  const lebat = createGrassLebat({
+    roots: () => (group.parent ? [group.parent] : []),
+    domain: (x, z) => {
+      const l = toLocal(x, z);
+      return Math.abs(l.x) < ZONES.groundHalf && Math.abs(l.z) < ZONES.groundHalf;
+    },
+    allow: (x, z) => {
+      const l = toLocal(x, z);
+      // paving/jalan/parkir sudah tertutup oleh geometrinya sendiri (tanpa jalur gundul); hanya lantai stadion di sini
+      return !insideEllipse(l.x, l.z, STADIUM.outerSemiX + 1, STADIUM.outerSemiZ + 1) && keep(l.x, l.z);
+    },
+    ground: GRASS.lebat.groundStadion,
+  });
+  return {
+    ...lebat,
+    update(dt, focus) {
+      inverse.copy(group.matrixWorld).invert();
+      lebat.update(dt, focus);
+    },
+  };
+}
+
 /**
  * @param {{count?: number, keep?: (x:number, z:number) => boolean}} opts jumlah bilah dalam pool;
  *   keep = titik boleh berumput (mask region; di luar mask = tanah kota)
@@ -227,8 +258,14 @@ export function createGrass({ count = GRASS.count, keep = () => true } = {}) {
   group.name = 'rumput';
   group.add(mesh);
   const local = new THREE.Vector3();
+  const lebat = createStadiumLebat(group, keep);
+  group.add(lebat.group);
+  const off = onStyleState((s) => { mesh.visible = !s.realistis; }); // versi lama hanya di luar mode realistis
+  group.userData.dispose = () => { off(); lebat.dispose(); };
   group.userData.update = (dt, t, focus) => {
     if (!focus) return;
+    lebat.update(dt, focus);
+    if (!mesh.visible) return;
     focusU.copy(focus); // fade shader: jarak di frame dunia
     // Sel rumput diisi di koordinat lokal grup (di bawah region.group ber-placement): focus dunia → lokal.
     const l = group.worldToLocal(local.set(focus.x, 0, focus.z));

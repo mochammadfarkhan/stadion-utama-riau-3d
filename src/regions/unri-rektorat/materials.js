@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { currentScope } from '../../engine/ResourceScope.js';
 import { surfaceMaps } from '../../world/textures/surfaces.js';
+import { realistisTanah } from '../../world/textures/tanahRealistis.js';
 import { hasDocument } from '../../world/siteutil/textCanvas.js';
 import { createRng } from '../../world/util/random.js';
 import { disposeMaterialDeep } from '../../world/kit/hero/heroFrame.js';
@@ -92,7 +93,7 @@ export const MATS = Object.freeze({
   beton: () => cached('beton', () => named(new THREE.MeshStandardMaterial({ color: WARNA.beton, roughness: 0.92, ...surfaceMaps('concrete', 2) }), 'beton')),
   betonDS: () => cached('betonDS', () => named(new THREE.MeshStandardMaterial({ color: WARNA.beton, roughness: 0.92, side: THREE.DoubleSide }), 'betonDS')),
   batu: () => cached('batu', () => named(new THREE.MeshStandardMaterial({ color: WARNA.batu, roughness: 0.95, ...surfaceMaps('concrete', 1.5) }), 'batu')),
-  paving: () => cached('paving', () => named(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, ...OVERLAY, ...surfaceMaps('paving') }), 'paving')),
+  paving: () => cached('paving', () => realistisTanah(named(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, ...OVERLAY, ...surfaceMaps('paving') }), 'paving'), 'paving')),
   trotoar: () => cached('trotoar', () => named(new THREE.MeshStandardMaterial({ color: WARNA.beton, roughness: 0.9, ...OVERLAY, ...surfaceMaps('concrete', 2) }), 'trotoar')),
   rumput: () => cached('rumput', () => named(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, ...OVERLAY, ...surfaceMaps('grass') }), 'rumput')),
   /** Material bendera (dibuat pemanggil karena butuh shader angin). */

@@ -101,6 +101,8 @@ export class App {
   #lookSaved = null; // potret pasca-proses eksterior selama tampilan interior aktif (setInteriorLook)
   #gate = null; // (id) => boolean; null = semua sistem jalan (lihat setSystemGate)
   #shadowLights = { scene: null, list: [], frame: -Infinity }; // lampu ber-shadow view aktif (lihat #shadowMapMissing)
+  #realistisWanted = false;
+  #realistisLoading = false;
 
   constructor(container) {
     this.container = container;
@@ -232,7 +234,8 @@ export class App {
       const { GTAOPass } = await import('three/addons/postprocessing/GTAOPass.js');
       const pass = createGtaoPass(GTAOPass, this.view.scene, this.view.camera);
       pass.enabled = this.#aoWanted;
-      this.post.composer.insertPass(pass, 1); // tepat setelah render scene, sebelum outline
+      // sebelum AO kota & outline, sesudah pass realistis (yang harus tetap tepat di belakang render scene)
+      this.post.composer.insertPass(pass, this.post.composer.passes.indexOf(this.post.cityAoPass));
       this.post.gtaoPass = pass;
       this.#bindViewToPasses();
       this.resize(); // ukuran AO (RENDER.aoScale)
@@ -300,6 +303,47 @@ export class App {
     if (look) pass.setLook(look);
     pass.enabled = Boolean(look);
     return pass.enabled;
+  }
+
+  /**
+   * Pasca-proses mode realistis (preset Tinggi): AO jalan kaki, bayangan kontak, pantulan basah, berkas matahari.
+   * Kode & pass dibuat malas saat pertama menyala. Mati = pass dinonaktifkan saja (dilepas di App.dispose): membuang
+   * material selagi pemanasan shader menunggunya memicu GL_INVALID_VALUE di glGetProgramiv.
+   */
+  setRealistis(on) {
+    this.#realistisWanted = Boolean(on);
+    if (this.#realistisWanted && !this.post.realistisPass) this.#loadRealistis();
+    this.#gateRealistis();
+    return this.#realistisWanted;
+  }
+
+  /** Keadaan cuaca & matahari tiap frame (rain 0..1, sun = DirectionalLight). */
+  updateRealistis(dt, state) {
+    this.post.realistisPass?.perbarui(dt, state);
+  }
+
+  async #loadRealistis() {
+    if (this.#realistisLoading) return;
+    this.#realistisLoading = true;
+    try {
+      const { RealistisPass } = await import('./postprocessing/RealistisPass.js');
+      if (!this.#realistisWanted || this.#disposed || this.post.realistisPass) return;
+      const { composer, scenePass } = this.post;
+      this.post.realistisPass = new RealistisPass(this.camera, scenePass, this.scene);
+      composer.insertPass(this.post.realistisPass, composer.passes.indexOf(scenePass) + 1);
+      this.#gateRealistis();
+    } catch (err) {
+      console.error('Pasca-proses realistis gagal dimuat:', err);
+      this.#realistisWanted = false;
+    } finally {
+      this.#realistisLoading = false;
+    }
+  }
+
+  /** Hanya view eksterior utama: interior (setInteriorLook) dan mode Kota (setCityAo) memakai pasca-prosesnya sendiri. */
+  #gateRealistis() {
+    const pass = this.post.realistisPass;
+    if (pass) pass.enabled = this.#realistisWanted && this.view.scene === this.scene && this.#lookSaved === null && !this.post.cityAoPass.enabled;
   }
 
   /**
@@ -553,7 +597,7 @@ export class App {
       const mats = [...r.compile(root, camera, scene)];
       mats.push(...this.#compileShadow(proxies));
       // SEMUA program material (satu material bisa punya varian biasa/instanced/batched; currentProgram = varian terakhir)
-      return mats.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => p?.isReady);
+      return mats.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => p?.isReady && p.usedTimes > 0); // usedTimes 0 = sudah dibuang
     } finally {
       r.setRenderTarget(prev);
       for (const o of proxies.children) if (o.isBatchedMesh) o.dispose();
@@ -688,6 +732,7 @@ export class App {
     r.shadowMap.needsUpdate = this.#shadowMapMissing(scene) || ctx?.shadowFrame !== false;
     r.setViewport(0, 0, w, h);
     scene.updateMatrixWorld();
+    this.#gateRealistis();
     this.post.composer.render(); // pass pertama membersihkan buffer; OutputPass menulis ke layar
     this.labelRoot.children = this.labels.refresh(scene); // anak semu: induk asli label tidak berubah
     this.labelRenderer.render(this.labelRoot, camera);
@@ -782,7 +827,7 @@ export class App {
     let programs = [];
     this.#withMinimapScene(target, () => {
       const mats = [...r.compile(root, cam, this.scene)];
-      programs = mats.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => p?.isReady);
+      programs = mats.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => p?.isReady && p.usedTimes > 0); // usedTimes 0 = sudah dibuang
     });
     target.dispose();
     for (const o of root.children) if (o.isBatchedMesh || o.isInstancedMesh) o.dispose();

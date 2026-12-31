@@ -64,6 +64,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
               kustom: 'Kustom (setelan sendiri)',
             },
           }),
+          realistis: toggle('Mode realistis (langit, rumput lebat, pantulan basah; perlu kartu grafis)', false),
           shadowQuality: select('Kualitas bayangan', 'sedang', ['mati', 'rendah', 'sedang', 'tinggi']),
           pixelRatio: range('Resolusi render', 1.25, 0.5, 2, 0.05, { unit: '×' }),
           adaptiveResolution: toggle('Resolusi adaptif (jaga FPS)', true),

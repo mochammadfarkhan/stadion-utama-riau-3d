@@ -10,6 +10,7 @@ import { COLORS } from '../../config/constants.js';
 import { GROUND_COLORS, surfaceMaterial } from '../../world/Ground.materials.js';
 import { createTerrainSplatMaterial, GRASS_TINT } from '../../world/terrain/terrainSplat.js';
 import { pbrSurfaceMaterial } from '../../world/textures/pbrMaterials.js';
+import { realistisTanah } from '../../world/textures/tanahRealistis.js';
 import { installAsphaltWear } from '../../world/textures/pbrWorld.js';
 import { createWaterToonMaterial } from '../../world/shaders/waterToon.js';
 
@@ -49,13 +50,18 @@ const offset = (m, f) => {
 function createPbrMaterials(quality) {
   const q = { quality };
   const terrain = createTerrainSplatMaterial({ quality, moistBias: 0.35, name: 'unri:tanahSplat' });
-  return {
+  const set = {
     terrain,
     asphalt: installAsphaltWear(offset(brighten(pbrSurfaceMaterial('asphalt', { ...q, color: ASPHALT_PBR_COLOR }), ASPHALT_BRIGHTNESS), -1)),
     paving: offset(pbrSurfaceMaterial('paving', { ...q, color: 0xe8e4da }), -2),
     walk: offset(pbrSurfaceMaterial('concrete', { ...q, color: GROUND_COLORS.sidewalk }), -3),
     pitch: offset(tintGrass(pbrSurfaceMaterial('grass', { ...q, color: 0xf2ffe0 })), -1),
   };
+  realistisTanah(set.asphalt, 'aspal');
+  realistisTanah(set.paving, 'paving');
+  realistisTanah(set.walk, 'trotoar');
+  realistisTanah(set.pitch, 'rumput');
+  return set;
 }
 
 function createSet() {

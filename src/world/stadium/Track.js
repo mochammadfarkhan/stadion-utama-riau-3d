@@ -9,6 +9,7 @@ import {
   stadiumShape, stadiumPath, ellipseShape, flatShapeGeometry, mergeFlat, createCanvasTexture,
 } from './ovalMath.js';
 import { surfaceMaterial, uvToMeters } from '../Ground.materials.js';
+import { realistisTanah } from '../textures/tanahRealistis.js';
 
 const HALF_STRAIGHT = TRACK.straightLength / 2;
 const KERB_R = TRACK.innerRadius - TRACK.kerbOffset; // tepi dalam lane 1
@@ -146,6 +147,7 @@ function createApron() {
   g.translate(0, APRON_Y, 0);
   const apronMat = surfaceMaterial('concrete', { color: COLOR_APRON });
   apronMat.name = 'apron';
+  realistisTanah(apronMat, 'beton');
   const mesh = new THREE.Mesh(g, apronMat);
   mesh.name = 'apron';
   mesh.receiveShadow = true;
@@ -173,7 +175,7 @@ function createDrain() {
  */
 export function createTrack(opts = {}) {
   void opts;
-  const tartanMat = surfaceMaterial('tartan'); // warna salmon sudah di tekstur (UV ShapeGeometry = meter)
+  const tartanMat = realistisTanah(surfaceMaterial('tartan'), 'tartan'); // warna salmon sudah di tekstur (UV = meter)
   const lineMat = new THREE.MeshBasicMaterial({ color: TRACK.lineColor, polygonOffset: true, polygonOffsetFactor: -1 });
   const kerbMat = new THREE.MeshLambertMaterial({ color: TRACK.lineColor });
   const group = new THREE.Group();

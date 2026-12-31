@@ -346,7 +346,8 @@ async function main() {
   // Gaya grafis (L) + penghematan 3/4: SETELAH bindAll (menimpa AO/vignette/kepadatan) dan sistem timeOfDay/weather (atmosfer ditumpuk).
   const styleMgr = createStyleManager({
     store, app, scene: app.scene, lighting, rig, time, crowd: ents.crowd, bike: ents.bike, terrain, streamLoadRadius: STREAM.loadRadius,
-    frameHooks: [(dt, st) => updateWaterToon(dt, { ...st, rain: weather.intensity })], // air kartun: waktu, matahari, jam, hujan
+    frameHooks: [(dt, st) => updateWaterToon(dt, { ...st, rain: weather.intensity }), // air kartun: waktu, matahari, jam, hujan
+      (dt, st) => app.updateRealistis?.(dt, { ...st, rain: weather.intensity })], // pasca-proses realistis: arah matahari + basah
   });
   app.addSystem(styleMgr.system);
   lifecycle.add(() => styleMgr.dispose());

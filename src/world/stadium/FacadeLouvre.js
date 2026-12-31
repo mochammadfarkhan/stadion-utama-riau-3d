@@ -6,6 +6,7 @@
 import { BoxGeometry, Euler, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { STADIUM } from '../../config/constants.js';
 import { Materials } from '../materials.js';
+import { detailBangunan } from '../textures/permukaanDetail.js';
 import { instancedFromMatrices } from '../util/instancing.js';
 import { framePoint, perimeterAtK, uDelta, uSpan } from './ovalFrame.js';
 import { louvreKAt } from './profiles.js';
@@ -66,7 +67,7 @@ export function createLouvres({ levels = STADIUM.louvreLevels, rowsPerBand = STA
   const byColor = [[], []];
   planRows(levels, rowsPerBand).forEach((row) => collectRow(row.y, tilt, masks, byColor[row.band % 2]));
   const geom = new BoxGeometry(1, BLADE_THICK, BLADE_DEPTH);
-  group.add(instancedFromMatrices(geom, Materials.louvre(), byColor[0], 'louvre-brown'));
-  group.add(instancedFromMatrices(geom, Materials.louvreGold(), byColor[1], 'louvre-gold'));
+  group.add(instancedFromMatrices(geom, detailBangunan(Materials.louvre(), 'bilah'), byColor[0], 'louvre-brown'));
+  group.add(instancedFromMatrices(geom, detailBangunan(Materials.louvreGold(), 'bilah'), byColor[1], 'louvre-gold'));
   return group;
 }

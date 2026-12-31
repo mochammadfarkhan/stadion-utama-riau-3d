@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { WEATHER } from '../config/constants.js';
+import { styleState } from '../engine/styleState.js';
 
 const DROP_COLOR = 0xcfe0ff;
 const DROP_OPACITY = 0.55;
@@ -12,6 +13,13 @@ const SPLASH_COLOR = 0xdfeaff;
 const SPLASH_OPACITY = 0.45;
 const SPLASH_Y = 0.12;            // di atas marka/kerb (LAYER_Y.kerb = 0.08)
 const SPLASH_MAX_RADIUS = 0.28;
+// Mode realistis: kotak lebih rapat, goresan sepanjang kecepatan × waktu rana, percikan kecil & samar
+const REAL_BOX = Object.freeze({ x: 26, y: 20, z: 26 });
+const REAL_SHUTTER = 0.055;       // detik: panjang goresan = kecepatan jatuh × ini
+const REAL_DROP_OPACITY = 0.34;
+const REAL_DROP_COLOR = 0xaab8c8;
+const REAL_SPLASH_RADIUS = 0.09;
+const REAL_SPLASH_OPACITY = 0.22;
 
 const _m = new THREE.Matrix4();
 const _p = new THREE.Vector3();
@@ -27,6 +35,7 @@ const RAIN_VERT = /* glsl */ `
   uniform vec2 uWind;
   uniform float uLen;
   uniform float uIntensity;
+  uniform float uShutter; // > 0: mode realistis
   varying float vAlpha;
   void main() {
     vec3 origin = uCenter - uBox * 0.5;
@@ -35,11 +44,15 @@ const RAIN_VERT = /* glsl */ `
     p.xz += uTime * uWind;
     p = mod(p - origin, uBox) + origin;
     // ekor goresan searah kecepatan jatuh (+angin)
-    p.y += aTail * uLen;
-    p.xz -= aTail * uWind * (uLen / aSpeed);
+    float len = uShutter > 0.0 ? aSpeed * uShutter : uLen;
+    p.y += aTail * len;
+    p.xz -= aTail * uWind * (len / aSpeed);
     // tetes dengan indeks > intensitas disembunyikan (alpha 0) agar transisi halus
     vAlpha = step(fract(aSpeed * 17.31), uIntensity);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    // realistis: ekor memudar; tetes di muka lensa dan di tepi kotak disamarkan
+    if (uShutter > 0.0) vAlpha *= (1.0 - 0.85 * aTail) * smoothstep(1.0, 3.5, -mv.z) * (1.0 - smoothstep(8.0, 20.0, -mv.z));
+    gl_Position = projectionMatrix * mv;
   }
 `;
 const RAIN_FRAG = /* glsl */ `
@@ -84,6 +97,7 @@ function createDrops() {
       uWind: { value: new THREE.Vector2(WEATHER.wind.x, WEATHER.wind.z) },
       uLen: { value: WEATHER.streakLength },
       uIntensity: { value: 0 },
+      uShutter: { value: 0 },
       uColor: { value: new THREE.Color(DROP_COLOR) },
       uOpacity: { value: DROP_OPACITY },
     },
@@ -124,21 +138,23 @@ function respawnSplash(sp, i, center) {
 }
 
 const FLAT = () => 0;
+const KARTUN_SPLASH = Object.freeze({ radius: SPLASH_MAX_RADIUS, opacity: SPLASH_OPACITY });
+const REAL_SPLASH = Object.freeze({ radius: REAL_SPLASH_RADIUS, opacity: REAL_SPLASH_OPACITY });
 
 /** Perbarui umur, skala (membesar), dan posisi cipratan; bagian di luar intensitas disembunyikan. */
-function updateSplashes(sp, dt, intensity, center, brightness = 1, heightAt = FLAT) {
+function updateSplashes(sp, dt, intensity, center, brightness = 1, heightAt = FLAT, look = KARTUN_SPLASH) {
   const active = Math.floor(WEATHER.splashCount * intensity);
   for (let i = 0; i < WEATHER.splashCount; i += 1) {
     sp.ages[i] += dt;
     if (sp.ages[i] >= WEATHER.splashLife) respawnSplash(sp, i, center);
     const t = sp.ages[i] / WEATHER.splashLife;
-    const scale = i < active ? SPLASH_MAX_RADIUS * (0.2 + 0.8 * t) : 0;
+    const scale = i < active ? look.radius * (0.2 + 0.8 * t) : 0;
     _p.set(sp.xs[i], heightAt(sp.xs[i], sp.zs[i]) + SPLASH_Y, sp.zs[i]); // cipratan di atas tanah (M1)
     _s.set(scale, 1, scale);
     sp.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
   }
   sp.mesh.instanceMatrix.needsUpdate = true;
-  sp.mesh.material.opacity = SPLASH_OPACITY * intensity * brightness;
+  sp.mesh.material.opacity = look.opacity * intensity * brightness;
 }
 
 /**
@@ -153,6 +169,22 @@ export function createRain(parent) {
   group.add(drops, splashes.mesh);
   parent.add(group);
   let time = 0;
+  let real = false;
+  const kartunRing = splashes.mesh.geometry;
+  let thinRing = null; // cincin tipis, dibuat saat mode realistis pertama kali
+
+  /** Ganti tampilan tetes & percikan mengikuti mode realistis. */
+  const setLook = (on) => {
+    real = on;
+    const m = drops.material;
+    const box = on ? REAL_BOX : WEATHER.rainBox;
+    m.uniforms.uBox.value.set(box.x, box.y, box.z);
+    m.uniforms.uShutter.value = on ? REAL_SHUTTER : 0;
+    m.uniforms.uColor.value.setHex(on ? REAL_DROP_COLOR : DROP_COLOR);
+    m.blending = on ? THREE.NormalBlending : THREE.AdditiveBlending;
+    if (on) thinRing ??= new THREE.RingGeometry(0.78, 1, 12).rotateX(-Math.PI / 2);
+    splashes.mesh.geometry = on ? thinRing : kartunRing;
+  };
 
   return {
     group,
@@ -166,13 +198,14 @@ export function createRain(parent) {
       drops.visible = on;
       splashes.mesh.visible = on;
       if (!on) return;
+      if (styleState.realistis !== real) setLook(styleState.realistis);
       time += dt;
       const u = drops.material.uniforms;
       u.uTime.value = time;
       u.uIntensity.value = intensity;
-      u.uOpacity.value = DROP_OPACITY * brightness;
+      u.uOpacity.value = (real ? REAL_DROP_OPACITY : DROP_OPACITY) * brightness;
       u.uCenter.value.copy(camera.position);
-      updateSplashes(splashes, dt, intensity, bikePos, brightness, heightAt);
+      updateSplashes(splashes, dt, intensity, bikePos, brightness, heightAt, real ? REAL_SPLASH : KARTUN_SPLASH);
     },
   };
 }

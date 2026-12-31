@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createStylizedClouds } from './StylizedClouds.js';
 import { COLORS } from '../config/constants.js';
+import { createSkyRealistis } from './SkyRealistis.js';
+import { onStyleState } from '../engine/styleState.js';
 
 const SUN_ELEVATION_DEG = 28; // sore ±16.30 WIB
 const SUN_AZIMUTH_DEG = 250;  // matahari di barat-barat daya
@@ -72,6 +74,7 @@ export function createLighting(scene, renderer) {
   scene.fog = new THREE.Fog(COLORS.fog, FOG_NEAR, FOG_FAR);
   scene.background = new THREE.Color(COLORS.sky);
   env.rebuild();
+  const real = createRealisticMode(scene, group, { sky, clouds, sun, env });
 
   Object.assign(group.userData, {
     sun, hemi, sky, clouds, skyUniforms: sky.material.uniforms, envSky: env.envSky,
@@ -82,6 +85,7 @@ export function createLighting(scene, renderer) {
       const su = sky.material.uniforms;
       clouds.userData.update(t, su.cloudCoverage ? su.cloudCoverage.value : CLOUD_COVERAGE, su.sunPosition.value);
       if (focus && shadowFrame) follower.follow(focus);
+      real.update(dt, t);
     },
     /** Setengah lebar frustum bayangan (m): 200 default; mode kamera 3/4 memakai area kecil agar bayangan tajam & murah. */
     setShadowExtent: (extent) => {
@@ -98,7 +102,8 @@ export function createLighting(scene, renderer) {
       sky.material.uniforms.sunPosition.value.copy(dir);
     },
     setSkyDirection: (dir) => sky.material.uniforms.sunPosition.value.copy(dir),
-    rebuildEnvironment: env.rebuild,
+    rebuildEnvironment: real.rebuildEnvironment,
+    dispose: real.dispose,
   });
   return group;
 }
@@ -115,6 +120,74 @@ function createSky(sunDir) {
   if (u.cloudCoverage) u.cloudCoverage.value = CLOUD_COVERAGE;
   if (u.cloudDensity) u.cloudDensity.value = 0; // awan digambar StylizedClouds; cloudCoverage tetap jadi penggerak
   return sky;
+}
+
+const ENV_MIN_GAP = 1; // detik minimum antar pembuatan ulang env map realistis
+
+/**
+ * Mode realistis: kubah langit realistis menggantikan Sky + awan kartun (disembunyikan, tidak dibuang) dan env map dibangun
+ * dari langit itu. Dibuat malas saat pertama menyala; `userData.look` ditulis styleManager tiap frame.
+ */
+function createRealisticMode(scene, group, { sky, clouds, sun, env }) {
+  let skyReal = null;
+  let envScene = null;
+  let on = false;
+  let time = 0;
+  let envKey = '';
+  let envGap = 0;
+  const cover = () => sky.material.uniforms.cloudCoverage?.value ?? CLOUD_COVERAGE;
+  const apply = () => {
+    const data = group.userData;
+    skyReal.apply({
+      look: data.look, fog: scene.fog, sun, sunDir: sky.material.uniforms.sunPosition.value,
+      cover: cover(), rain: data.rainIntensity ?? 0, time,
+    });
+  };
+  const rebuildEnvironment = () => {
+    if (!on || !group.userData.look) {
+      env.rebuild();
+      return;
+    }
+    apply();
+    env.rebuild(envScene);
+  };
+  const unsubscribe = onStyleState((s) => {
+    if (s.realistis === on) return;
+    on = s.realistis;
+    if (on && !skyReal) {
+      skyReal = createSkyRealistis();
+      skyReal.mesh.onBeforeRender = apply; // saat render: kabut & matahari sudah nilai final frame ini
+      envScene = new THREE.Scene();
+      envScene.add(skyReal.envMesh);
+      group.add(skyReal.mesh);
+    }
+    if (skyReal) skyReal.mesh.visible = on;
+    sky.visible = !on;
+    clouds.visible = !on;
+    envKey = '';
+    if (!on) env.rebuild();
+  });
+  return {
+    rebuildEnvironment,
+    update(dt, t) {
+      if (!on) return;
+      time = t;
+      envGap += dt;
+      const data = group.userData;
+      if (!data.look || (envKey && envGap < ENV_MIN_GAP)) return;
+      const key = `${Math.round(data.lookHour * 2)}|${Math.round((data.rainIntensity ?? 0) * 4)}|${Math.round(cover() * 8)}`;
+      if (key === envKey) return;
+      envKey = key;
+      envGap = 0;
+      rebuildEnvironment();
+    },
+    dispose() {
+      unsubscribe();
+      skyReal?.mesh.removeFromParent();
+      skyReal?.dispose();
+      skyReal = null;
+    },
+  };
 }
 
 /** Matahari dengan frustum bayangan ketat (±SHADOW_EXTENT, near/far pas) dan blur VSM. */
@@ -180,10 +253,10 @@ function createEnvironment(scene, renderer, sunDir) {
   // Satu generator seumur hidup: membuat ulang tiap rebuild ±13x lebih lambat (27 ms vs 2 ms).
   let pmrem = null;
   let envTarget = null;
-  const rebuild = () => {
+  const rebuild = (source = envScene) => {
     try {
       pmrem ??= new THREE.PMREMGenerator(renderer);
-      const next = pmrem.fromScene(envScene, ENV_SIGMA);
+      const next = pmrem.fromScene(source, ENV_SIGMA);
       envTarget?.dispose(); // render target lama (bukan hanya texture) dilepas
       envTarget = next;
       scene.environment = next.texture;

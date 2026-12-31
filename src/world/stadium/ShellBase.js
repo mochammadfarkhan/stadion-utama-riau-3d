@@ -6,6 +6,7 @@ import { BoxGeometry, CylinderGeometry, Group, Matrix4, Mesh, Quaternion, Vector
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STADIUM } from '../../config/constants.js';
 import { Materials } from '../materials.js';
+import { detailBangunan } from '../textures/permukaanDetail.js';
 import { instancedFromMatrices } from '../util/instancing.js';
 import { GATES, STAIR_U, STAIR_WIDTH, gateHalfSpan, isInsideGate } from './gateLayout.js';
 import { frameAt, framePoint, outerEllipse } from './ovalFrame.js';
@@ -42,7 +43,7 @@ function buildWallGeometry() {
 }
 
 function createWall() {
-  const mesh = new Mesh(buildWallGeometry(), Materials.concrete());
+  const mesh = new Mesh(buildWallGeometry(), detailBangunan(Materials.concrete()));
   mesh.name = 'concourse-wall';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -61,7 +62,7 @@ function createColumns() {
     mats.push(new Matrix4().compose(framePoint(u, COLUMN_K, WALL_H / 2), q, s));
   }
   const geom = new CylinderGeometry(COLUMN_RADIUS, COLUMN_RADIUS, 1, 10);
-  const mesh = instancedFromMatrices(geom, Materials.concreteDark(), mats, 'concourse-columns');
+  const mesh = instancedFromMatrices(geom, detailBangunan(Materials.concreteDark()), mats, 'concourse-columns');
   mesh.castShadow = true;
   return mesh;
 }

@@ -11,6 +11,7 @@ import {
 import { createMarkings, createGoals, createCornerFlags } from './Pitch.markings.js';
 import { fillCanvas } from '../textures/noise.js';
 import { groundMaterials } from '../Ground.materials.js';
+import { realistisTanah } from '../textures/tanahRealistis.js';
 
 const STRIPE_COUNT = 14;
 const TEX_W = 512;
@@ -90,6 +91,7 @@ function createGrass(seed) {
   const mat = new THREE.MeshStandardMaterial({ map: createGrassTexture(seed), roughness: GRASS_ROUGHNESS, metalness: 0 });
   mat.name = 'grass';
   mat.userData.baseRoughness = GRASS_ROUGHNESS;
+  realistisTanah(mat, 'lapangan');
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'rumput';
   mesh.receiveShadow = true;

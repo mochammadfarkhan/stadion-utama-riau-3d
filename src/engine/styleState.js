@@ -2,10 +2,21 @@
  * Keadaan gaya grafis bersama (pub/sub kecil, tanpa three): gaya, faktor LOD, faktor tile, pengali kepadatan, batas pixel ratio.
  * Konsumen LOD membaca `styleState.lod` tiap evaluasi; styleManager menulis saat gaya/kamera berubah.
  */
-const state = { style: 'asli', angled: false, lod: 1, tileLoad: 1, tileLod0: 1, density: 1, pixelCap: Infinity, terrainQuality: 'tinggi', leafCards: false };
+const state = { style: 'asli', angled: false, lod: 1, tileLoad: 1, tileLod0: 1, density: 1, pixelCap: Infinity, terrainQuality: 'tinggi', leafCards: false, realistis: false };
 const listeners = new Set();
 
 export const styleState = state;
+
+/**
+ * Dengar perubahan keadaan gaya (mis. `s.realistis` menyala/mati); `fn` langsung dipanggil sekali dengan keadaan sekarang.
+ * @param {(s: typeof state) => void} fn
+ * @returns {() => void} pencabut
+ */
+export function onStyleState(fn) {
+  listeners.add(fn);
+  fn(state);
+  return () => listeners.delete(fn);
+}
 
 /** Terapkan perubahan (objek sebagian); mengembalikan true bila ada yang berubah. */
 export function setStyleState(patch) {

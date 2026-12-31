@@ -6,6 +6,7 @@
 
 export const QUALITY_PRESETS = Object.freeze({
   rendah: Object.freeze({
+    'graphics.realistis': false,
     'graphics.pixelRatio': 0.85,
     'graphics.shadowQuality': 'rendah',
     'graphics.outline': false,
@@ -18,6 +19,7 @@ export const QUALITY_PRESETS = Object.freeze({
     'performance.fpsCap': '30',
   }),
   sedang: Object.freeze({
+    'graphics.realistis': false,
     'graphics.pixelRatio': 1,
     'graphics.shadowQuality': 'sedang',
     'graphics.outline': true,
@@ -30,6 +32,7 @@ export const QUALITY_PRESETS = Object.freeze({
     'performance.fpsCap': '60',
   }),
   tinggi: Object.freeze({
+    'graphics.realistis': true, // langit atmosfer + awan, rumput lebat, pohon berdaun, tanah PBR, AO, pantulan basah (hanya Tinggi)
     'graphics.pixelRatio': 1.25,
     'graphics.shadowQuality': 'tinggi',
     'graphics.outline': true,

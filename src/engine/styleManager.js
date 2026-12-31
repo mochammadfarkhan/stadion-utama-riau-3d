@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   ANGLED_SHADOW_EXTENT, ATMOSPHERE, AUTO_QUALITY, GRADING, KARTUN_SHADOW_EXTENT, LOWPOLY_EXCLUDE, LOWPOLY_SAVINGS, NIGHT_DESAT, STYLES,
 } from '../config/lowpoly.js';
+import { GRADING_REALISTIS, LIGHT_REALISTIS, REALISTIS } from '../config/realistis.js';
 import { createAutoQuality, effectsAtLevel, leafCardsAtLevel, stepAutoQuality } from './autoQuality.js';
 import { createContactShadows } from './contactShadows.js';
 import { updateOcclusionFade } from './occlusionFade.js';
@@ -15,6 +16,8 @@ import { effectiveTerrainQuality, resolveTerrainQuality } from './terrainQuality
 installFogScatter(ATMOSPHERE.scatterPower); // sebelum material pertama dikompilasi (tidak berefek selama fogFar positif)
 
 const SCAN_INTERVAL = 1.5; // detik antar penelusuran material baru (region/distrik/model yang dimuat kemudian)
+/** Mode realistis dilepas auto-turun sebanyak ini = tetap mati sampai setelan diubah (dunia tidak berganti rupa berulang). */
+const REAL_MAX_DROPS = 2;
 const SHADOW_SIZES = Object.freeze({ mati: 0, rendah: 1024, sedang: 2048, tinggi: 4096 });
 
 /**
@@ -45,7 +48,7 @@ export function isStylable(mat) {
  * facet: flatShading (kecuali nama di daftar kecuali). kartun/facet: anisotropi 1 dan tanpa normal map kecil.
  * @returns {boolean} true bila ada perubahan yang butuh recompile
  */
-export function styleMaterial(mat, style, stash, exclude = LOWPOLY_EXCLUDE) {
+export function styleMaterial(mat, style, stash, exclude = LOWPOLY_EXCLUDE, realistis = false) {
   if (!isStylable(mat)) return false;
   if (mat.userData?.pbr) return false; // material PBR (tanah splat, jalan) menangani gayanya sendiri lewat pbrSwap
   let orig = stash.get(mat);
@@ -53,13 +56,13 @@ export function styleMaterial(mat, style, stash, exclude = LOWPOLY_EXCLUDE) {
     orig = { flat: Boolean(mat.flatShading), normalMap: mat.normalMap ?? null, aniso: mat.map?.anisotropy ?? null };
     stash.set(mat, orig);
   }
-  const lowpoly = style !== 'asli';
+  const lowpoly = style !== 'asli' && !realistis; // mode realistis: normal map kecil & anisotropi tetap dipakai
   const wantFlat = style === 'facet' && !isExcludedName(mat.name, exclude) ? true : orig.flat;
   const wantNormal = lowpoly ? null : orig.normalMap;
   let changed = false;
   if (Boolean(mat.flatShading) !== wantFlat) { mat.flatShading = wantFlat; changed = true; }
   if ((mat.normalMap ?? null) !== wantNormal) { mat.normalMap = wantNormal; changed = true; }
-  if (mat.map && orig.aniso !== null) mat.map.anisotropy = lowpoly ? 1 : orig.aniso;
+  if (mat.map && orig.aniso !== null) mat.map.anisotropy = lowpoly ? 1 : realistis ? Math.max(8, orig.aniso) : orig.aniso;
   if (changed) mat.needsUpdate = true;
   return changed;
 }
@@ -81,15 +84,18 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
   const tint = new THREE.Color();
   const asliShadowRadius = sun?.shadow?.radius ?? 1.5;
   const asliNormalBias = sun?.shadow?.normalBias ?? 0.05;
+  const asliBias = sun?.shadow?.bias ?? -0.0004;
   const skyMieAsli = lighting?.userData?.skyUniforms?.mieCoefficient?.value ?? 0.006;
   let style = 'asli';
   let quality = createAutoQuality(AUTO_QUALITY);
   let gradeKey = '';
+  let realDrops = 0; // berapa kali auto-turun melepas mode realistis (lihat REAL_MAX_DROPS)
   let scanTimer = 0;
   let needScan = true;
 
   const scan = () => {
     const swapKey = `${style}:${styleState.terrainQuality}`;
+    const matKey = styleState.realistis ? `${style}+realistis` : style;
     scene.traverse((o) => {
       if (o.userData?.pbrSwap && appliedSwap.get(o) !== swapKey) { // material per gaya/kualitas tanah (kartun/facet = PBR)
         // Tunda penukaran sampai shader material tujuan siap (kompilasi dimulai di latar); objek tetap memakai
@@ -109,9 +115,9 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
           mat.userData.styleHook(style, styleState.terrainQuality);
           appliedHook.set(mat, swapKey);
         }
-        if (applied.get(mat) === style) continue;
-        styleMaterial(mat, style, stash);
-        applied.set(mat, style);
+        if (applied.get(mat) === matKey) continue;
+        styleMaterial(mat, style, stash, LOWPOLY_EXCLUDE, styleState.realistis);
+        applied.set(mat, matKey);
       }
     });
     needScan = false;
@@ -119,12 +125,12 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
 
   /** Grading per jam (split-toning) x kekuatan pengguna; hanya menulis uniform saat jam/kekuatan berubah. */
   const applyGrade = (force = false) => {
-    const cfg = GRADING[style];
+    const cfg = styleState.realistis ? GRADING_REALISTIS : GRADING[style];
     if (!cfg) { app.setGrading?.(null); return; }
     const k = Number(store.get('graphics.gradingStrength') ?? 1);
-    const L = lightByHour(time?.hour ?? 12);
+    const L = lightByHour(time?.hour ?? 12, styleState.realistis ? LIGHT_REALISTIS : undefined);
     const ns = nightSaturation(L);
-    const key = `${style}|${k}|${Math.round(L.split * 200)}|${Math.round(ns * 100)}`;
+    const key = `${style}|${styleState.realistis}|${k}|${Math.round(L.split * 200)}|${Math.round(ns * 100)}`;
     if (!force && key === gradeKey) return;
     gradeKey = key;
     const g = gradingParams(cfg, L.split, k);
@@ -136,10 +142,92 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
   const applyEffects = () => {
     const lowpoly = style !== 'asli';
     const fx = effectsAtLevel(quality.level, { bloom: store.get('graphics.bloom'), tiltShift: store.get('graphics.tiltShift') });
+    // Mode realistis (preset Tinggi, gaya kartun): konsumen membaca styleState.realistis / onStyleState. Dilepas paling akhir oleh auto-turun.
+    const realistis = style === 'kartun' && store.get('graphics.realistis') === true && leafCardsAtLevel(quality.level) && realDrops < REAL_MAX_DROPS;
+    if (setStyleState({ realistis })) {
+      needScan = true;
+      applySun();
+      applyGrade(true);
+    }
+    app.setRealistis?.(realistis);
+    app.setOutline?.(store.get('graphics.outline') && !realistis); // garis tepi = ciri kartun
     app.setBloom?.(lowpoly && fx.bloom);
     app.setTiltShift?.(lowpoly && fx.tiltShift);
     // kartu daun pohon (hanya kartun): dipangkas paling akhir oleh auto-turun kualitas, atau dimatikan pengguna
     setStyleState({ leafCards: style === 'kartun' && leafCardsAtLevel(quality.level, store.get('graphics.kartuDaun') !== false) });
+  };
+
+  /** Matahari & bayangan yang bergantung gaya/mode realistis. */
+  const applySun = () => {
+    const real = styleState.realistis;
+    const asli = style === 'asli';
+    time?.setElevationScale?.(asli ? 1 : real ? REALISTIS.sunElevationScale : ATMOSPHERE.sunElevationScale);
+    if (sun?.shadow) {
+      sun.shadow.radius = asli ? asliShadowRadius : real ? REALISTIS.shadowRadius : ATMOSPHERE.shadowRadius;
+      // sore hari: tanpa normalBias jalan bergaris (acne)
+      sun.shadow.normalBias = asli ? asliNormalBias : real ? REALISTIS.shadowNormalBias : ATMOSPHERE.shadowNormalBias;
+      sun.shadow.bias = real ? REALISTIS.shadowBias : asliBias;
+    }
+    const whole = asli ? lighting?.userData?.shadowExtentDefault : real ? REALISTIS.shadowExtent : KARTUN_SHADOW_EXTENT;
+    lighting?.userData?.setShadowExtent?.(rig.mode === 'angled' ? ANGLED_SHADOW_EXTENT : whole);
+  };
+
+  /** Atmosfer realistis: nilai absolut di atas TimeOfDay/Weather; hujan = mendung (matahari & bayangan hilang, kabut abu-abu). */
+  const applyRealistic = (hour) => {
+    const L = lightByHour(hour, LIGHT_REALISTIS);
+    const data = lighting?.userData;
+    const rain = data?.rainIntensity ?? 0;
+    const wet = Math.min(1, rain / REALISTIS.stormFull);
+    const f = scene.fog;
+    if (f) {
+      f.near = Math.min(f.near, REALISTIS.fogNear);
+      f.color.setHex(L.fogColor);
+      const lum = 0.2126 * f.color.r + 0.7152 * f.color.g + 0.0722 * f.color.b;
+      f.color.lerp(tint.setRGB(...REALISTIS.rainFog).multiplyScalar(lum), wet);
+      if (scene.background?.isColor) scene.background.copy(f.color);
+      f.far = encodeFogFar(f.far, L.haze * (1 - wet));
+    }
+    const hemi = data?.hemi;
+    if (hemi) {
+      hemi.intensity *= L.hemiMul * (1 + (REALISTIS.rainHemiMul - 1) * wet);
+      hemi.color.setHex(L.hemiSky).lerp(tint.setHex(REALISTIS.rainHemiSky), wet);
+      hemi.groundColor.setHex(L.hemiGround).lerp(tint.setHex(REALISTIS.rainHemiGround), wet);
+    }
+    if (sun) {
+      sun.intensity *= L.sunMul * (1 - REALISTIS.rainSunCut * wet);
+      sun.color.setHex(L.sunColor);
+      sun.shadow.intensity *= 1 - REALISTIS.rainShadowCut * wet;
+    }
+    if (data?.defaults) scene.environmentIntensity = data.defaults.envIntensity * L.envMul;
+    app.renderer.toneMappingExposure *= L.expMul;
+    if (data) Object.assign(data, { look: L, lookHour: hour }); // dibaca langit realistis (world/Lighting)
+  };
+
+  /** Atmosfer gaya kartun/facet: tabel LIGHT_BY_HOUR ditumpuk di atas preset dasar. */
+  const applyCartoon = (hour) => {
+    const L = lightByHour(hour);
+    if (scene.fog) {
+      const f = scene.fog;
+      f.near *= ATMOSPHERE.fogScale;
+      f.color.lerp(tint.setHex(L.fogColor), ATMOSPHERE.fogColorMix);
+      if (scene.background?.isColor) scene.background.copy(f.color);
+      f.far = encodeFogFar(f.far * ATMOSPHERE.fogScale, L.haze); // negatif = hamburan kabut ke matahari (fogScatter)
+    }
+    const hemi = lighting?.userData?.hemi;
+    if (hemi) {
+      hemi.intensity *= L.hemiMul;
+      if (L.hemiMul < 1) scene.environmentIntensity *= L.hemiMul; // env map ikut turun: sisi teduh benar-benar teduh
+      hemi.color.lerp(tint.setHex(L.hemiSky), 0.85);
+      hemi.groundColor.lerp(tint.setHex(L.hemiGround), 0.85);
+    }
+    if (sun) {
+      sun.intensity *= L.sunMul;
+      sun.color.lerp(tint.setHex(L.sunColor), 0.85);
+    }
+    app.renderer.toneMappingExposure *= L.expMul;
+    time?.setAura?.(ATMOSPHERE.auraBoost, L.sunColor, L.haze);
+    const mie = lighting?.userData?.skyUniforms?.mieCoefficient;
+    if (mie) mie.value = skyMieAsli + (ATMOSPHERE.skyMie - skyMieAsli) * L.haze;
   };
 
   const applyEnvironment = () => {
@@ -150,10 +238,8 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
     gradeKey = '';
     applyGrade(true);
     applyEffects();
-    time?.setElevationScale?.(style === 'asli' ? 1 : ATMOSPHERE.sunElevationScale);
     time?.setAura?.(style === 'asli' ? 1 : ATMOSPHERE.auraBoost);
-    if (sun?.shadow) sun.shadow.radius = style === 'asli' ? asliShadowRadius : ATMOSPHERE.shadowRadius;
-    if (sun?.shadow) sun.shadow.normalBias = style === 'asli' ? asliNormalBias : ATMOSPHERE.shadowNormalBias; // sore hari: tanpa ini jalan bergaris (acne)
+    applySun();
     const mie = lighting?.userData?.skyUniforms?.mieCoefficient;
     if (mie && style === 'asli') mie.value = skyMieAsli;
     app.setPixelCap?.(f.pixelCap);
@@ -162,7 +248,6 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
     crowd?.setDensity?.(store.get('graphics.crowdDensity') * f.density);
     time?.setFogLimit?.(streamLoadRadius * f.tileLoad);
     contact.setEnabled(style !== 'asli');
-    lighting?.userData?.setShadowExtent?.(angled ? ANGLED_SHADOW_EXTENT : style === 'asli' ? lighting.userData.shadowExtentDefault : KARTUN_SHADOW_EXTENT);
     if (sun?.shadow) { // ukuran peta bayangan: 1024 saat hemat, selain itu pengaturan kualitas
       const size = saving ? LOWPOLY_SAVINGS.shadowMapSize : SHADOW_SIZES[store.get('graphics.shadowQuality')];
       if (size > 0 && sun.shadow.mapSize.x !== size) {
@@ -200,6 +285,7 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
     store.bind('graphics.bloom', onFx),
     store.bind('graphics.tiltShift', onFx),
     store.bind('graphics.kartuDaun', onFx),
+    store.bind('graphics.realistis', () => { realDrops = 0; applyEnvironment(); }),
     store.bind('graphics.gradingStrength', () => applyGrade()),
   ];
   let lastAngled = rig.mode === 'angled';
@@ -219,32 +305,15 @@ export function createStyleManager({ store, app, scene, lighting, rig, time = nu
       for (const hook of frameHooks) hook(dt, { hour: time?.hour ?? 12, sun }); // uniform bergaya (mis. air kartun) dari lapisan atas
       // Sesudah TimeOfDay & Weather (urutan pendaftaran): atmosfer gaya ditumpuk tiap frame.
       if (scene.fog && scene.fog.far < 0) return; // sudah ditumpuk (TimeOfDay digerbang): jangan menumpuk dua kali
-      const L = lightByHour(time?.hour ?? 12);
-      if (scene.fog) {
-        const f = scene.fog;
-        f.near *= ATMOSPHERE.fogScale;
-        f.color.lerp(tint.setHex(L.fogColor), ATMOSPHERE.fogColorMix);
-        if (scene.background?.isColor) scene.background.copy(f.color);
-        f.far = encodeFogFar(f.far * ATMOSPHERE.fogScale, L.haze); // negatif = hamburan kabut ke matahari (fogScatter)
-      }
-      const hemi = lighting?.userData?.hemi;
-      if (hemi) {
-        hemi.intensity *= L.hemiMul;
-        if (L.hemiMul < 1) scene.environmentIntensity *= L.hemiMul; // env map ikut turun: sisi teduh benar-benar teduh
-        hemi.color.lerp(tint.setHex(L.hemiSky), 0.85);
-        hemi.groundColor.lerp(tint.setHex(L.hemiGround), 0.85);
-      }
-      if (sun) {
-        sun.intensity *= L.sunMul;
-        sun.color.lerp(tint.setHex(L.sunColor), 0.85);
-      }
-      app.renderer.toneMappingExposure *= L.expMul;
-      time?.setAura?.(ATMOSPHERE.auraBoost, L.sunColor, L.haze);
-      const mie = lighting?.userData?.skyUniforms?.mieCoefficient;
-      if (mie) mie.value = skyMieAsli + (ATMOSPHERE.skyMie - skyMieAsli) * L.haze;
+      if (styleState.realistis) applyRealistic(time?.hour ?? 12);
+      else applyCartoon(time?.hour ?? 12);
       applyGrade();
       const nextQuality = stepAutoQuality(quality, ctx?.rawDt ?? dt, AUTO_QUALITY);
-      if (nextQuality.level !== quality.level) { quality = nextQuality; applyEffects(); } else quality = nextQuality;
+      if (nextQuality.level !== quality.level) {
+        if (styleState.realistis && !leafCardsAtLevel(nextQuality.level)) realDrops += 1;
+        quality = nextQuality;
+        applyEffects();
+      } else quality = nextQuality;
       contact.update(ctx.focus, bike?.state);
       const st = bike?.state;
       const fadeOn = style !== 'asli' && !rig?.firstPersonView && st;

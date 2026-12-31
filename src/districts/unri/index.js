@@ -14,6 +14,7 @@ import { createUnriGroundLayer } from './groundLayer.js';
 import { createUnriCollider } from './collider.js';
 import { mountBuildings } from './buildings.js';
 import { createCampusLife } from './life.js';
+import { createRumputKampus } from './rumputLebat.js';
 
 export const UNRI_DIR = 'districts/unri/';
 export const DISTRICT_FORMAT = 'unri-district';
@@ -112,6 +113,8 @@ async function buildUnri(ctx) {
     logger: ctx.logger,
   });
   group.add(life.group);
+  const rumput = createRumputKampus({ parent: group, skip: [life.group], buildings: gedung?.data.buildings });
+  ground.group.add(rumput.group); // di bawah lapisan tanah (bukan anak langsung distrik)
   const chunks = createTerrainChunks({
     header, baseUrl: `${ctx.baseUrl}${UNRI_DIR}`, field: ctx.terrain.field, parent: group, materials: { terrain: material },
     cellGrid, cellMask, hole, onHoleChange: ctx.groundHoleChanged, scheduler: ctx.scheduler, owner: ctx.owner,
@@ -137,7 +140,7 @@ async function buildUnri(ctx) {
   };
   return {
     group,
-    systems: [system, ground.system, ...(gedung ? [gedung.system] : []), ...life.systems],
+    systems: [system, ground.system, rumput.system, ...(gedung ? [gedung.system] : []), ...life.systems],
     life,
     colliders: collider,
     minimapLayer(ctx2d, view) {
@@ -160,6 +163,7 @@ async function buildUnri(ctx) {
       if (disposed) return;
       disposed = true;
       for (const w of [...waiters]) settle(w, false);
+      rumput.dispose();
       life.dispose(); // pertama: NPC/props memakai material scope & collider
       gedung?.dispose(); // sebelum ground (collider & registri emisif masih hidup)
       ground.dispose(); // sebelum terrain: material terrain asli dipulihkan sebelum mesh dilepas

@@ -10,6 +10,7 @@
  */
 import { MeshStandardMaterial, Vector3 } from 'three';
 import { loadPbr } from '../textures/pbr.js';
+import { pasangRealistis } from '../textures/permukaanDetail.js';
 import { TERRAIN_LAYERS, TILE_M, tierForQuality } from '../textures/pbrCore.js';
 
 const DRY_TINT = Object.freeze([1.0, 0.86, 0.6]); // geser pasir -> tanah laterit Pekanbaru [INFERENSI visual]
@@ -17,6 +18,22 @@ const MOIST_TINT = Object.freeze([2.9, 2.5, 1.6]);    // serasah gelap -> cokela
 const GRAVEL_TINT = Object.freeze([0.66, 0.62, 0.55]); // kerikil putih bersih -> abu-krem
 /** Pengali linear albedo rumput (dan lumut): Grass004 mentah #616d31 zaitun kusam -> hijau cerah ±#5fae45 (rujukan city-builder). */
 export const GRASS_TINT = Object.freeze([1.0, 2.6, 1.8]);
+/** Mode realistis: hijau diredam, bercak kekuningan & tanah, butir dekat, basah. Variabel ts* dari MAP_BLOCK. */
+const REAL_BLOCK = /* glsl */ `
+{
+  float kering = smoothstep(0.42, 0.75, rVN(tsXZ / 13.0 + 8.0) * 0.6 + rVN(tsXZ / 3.1) * 0.4) * tsGrassy;
+  // GRASS_TINT (hijau cerah gaya kartun) digeser ke hijau alami yang setara jenis 'rumput' stadion
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.58, 0.82), tsGrassy);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.55, 1.08, 0.95), kering);
+  float botak = smoothstep(0.7, 0.86, rVN(tsXZ / 4.6 + 29.0) * 0.6 + rVN(tsXZ / 1.2 + 4.0) * 0.4) * tsGrassy;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.122, 0.07), botak * 0.7);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.12 * tsGrassy);
+  float dekat = 1.0 - smoothstep(8.0, 35.0, vDistCam);
+  diffuseColor.rgb *= 0.86 * (1.0 + (rVN(tsXZ * 9.0) - 0.5) * 0.35 * dekat + (rVN(tsXZ / 0.8) - 0.5) * 0.2);
+  diffuseColor.rgb *= 1.0 - uBasah * 0.22;
+  tsRough = mix(tsRough, 0.55, uBasah);
+}
+`;
 const KOTA_COLOR = 0x7fb858;                          // = CITY_GROUND_COLOR (sambungan ke tile kota)
 
 /**
@@ -260,5 +277,5 @@ export function createTerrainSplatMaterial({ quality = 'tinggi', moistBias = 0.3
       .replace('#include <normal_fragment_maps>', NORMAL_BLOCK);
   };
   mat.customProgramCacheKey = () => `terrainSplat:${quality}`;
-  return mat;
+  return pasangRealistis(mat, 'splat', { ubah: (frag) => frag.replace('diffuseColor.rgb *= tsCol;', `diffuseColor.rgb *= tsCol;\n${REAL_BLOCK}`) });
 }

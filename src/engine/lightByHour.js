@@ -5,6 +5,9 @@
 import { LIGHT_BY_HOUR } from '../config/lowpoly.js';
 
 const HOURS = 24;
+// kunci tambahan tabel realistis (config/realistis.js); hanya ditulis bila ada di tabel
+const EXTRA_COLOR_KEYS = Object.freeze(['zenith', 'sunGlow', 'cloudLit', 'cloudAmb']);
+const EXTRA_NUMBER_KEYS = Object.freeze(['envMul', 'cloudGain']);
 const COLOR_KEYS = Object.freeze(['sunColor', 'hemiSky', 'hemiGround', 'fogColor']);
 const NUMBER_KEYS = Object.freeze(['sunMul', 'hemiMul', 'expMul', 'split', 'haze']);
 
@@ -45,5 +48,7 @@ export function lightByHour(hour, table = LIGHT_BY_HOUR) {
   const out = {};
   for (const k of NUMBER_KEYS) out[k] = lerp(a[k], b[k], t);
   for (const k of COLOR_KEYS) out[k] = lerpHex(a[k], b[k], t);
+  for (const k of EXTRA_NUMBER_KEYS) if (k in a) out[k] = lerp(a[k], b[k], t);
+  for (const k of EXTRA_COLOR_KEYS) if (k in a) out[k] = lerpHex(a[k], b[k], t);
   return Object.freeze(out);
 }

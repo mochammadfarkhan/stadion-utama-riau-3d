@@ -1,3 +1,4 @@
+import { detailBangunan } from '../textures/permukaanDetail.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -114,6 +115,7 @@ export async function placeModels(group, items, { world = null, isCancelled = ()
     }
     const obj = items[i].mergeColors ? mergeVertexColors(r.value, { pbr: true }) : r.value;
     obj.name = items[i].path.split('/').pop().replace('.glb', '');
+    if (items[i].path.includes('monumen/')) obj.traverse((o) => { if (o.material?.vertexColors) detailBangunan(o.material, 'batu'); });
     group.add(obj);
     const target = items[i].replaces && world?.getObjectByName(items[i].replaces);
     if (target) {

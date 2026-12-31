@@ -6,12 +6,16 @@
 import * as THREE from 'three';
 import { WEATHER, SITE, STADIUM } from '../config/constants.js';
 import { createMaterialRegistry } from '../engine/materialRegistry.js';
+import { styleState } from '../engine/styleState.js';
+import { uBasah } from './textures/permukaanDetail.js';
 
 // Nama mesh dasar (sebelum "+N" hasil merge) yang dianggap permukaan basah.
 const WET_MESH_NAMES = new Set([
   'rumput', 'plazaPaving', 'aspal', 'trotoar', 'trotoarLuar', 'trotoarDalam', 'kerb', 'kerbLuar', 'kerbDalam',
   'joggingTrack', 'tartan', 'apron', 'roads', // 'roads' = mesh jalan tile kota
 ]);
+const REAL_DARKEN = 0.65;   // mode realistis, permukaan tanpa tambalan shader (mis. jalan kota)
+const REAL_ROUGHNESS = 0.3;
 const PUDDLE_Y = 0.1;
 const PUDDLE_COLOR = 0x202c3a;
 const PUDDLE_OPACITY = 0.7;
@@ -41,9 +45,12 @@ function selectWet(mat, o) {
 
 function applyWet(entry, k) {
   const { mat } = entry;
-  mat.color.copy(entry.color).multiplyScalar(1 - (1 - WEATHER.wetDarken) * k);
-  if (entry.roughness !== null) mat.roughness = THREE.MathUtils.lerp(entry.roughness, WEATHER.wetRoughness, k);
-  if (entry.envMapIntensity !== null) mat.envMapIntensity = THREE.MathUtils.lerp(entry.envMapIntensity, WEATHER.wetEnvIntensity, k);
+  // material bertambal realistis mengurus gelap & licinnya sendiri (uBasah): biarkan kering di sini
+  const s = mat.userData.realistisAktif ? 0 : k;
+  const darken = styleState.realistis ? REAL_DARKEN : WEATHER.wetDarken;
+  mat.color.copy(entry.color).multiplyScalar(1 - (1 - darken) * s);
+  if (entry.roughness !== null) mat.roughness = THREE.MathUtils.lerp(entry.roughness, styleState.realistis ? REAL_ROUGHNESS : WEATHER.wetRoughness, s);
+  if (entry.envMapIntensity !== null) mat.envMapIntensity = THREE.MathUtils.lerp(entry.envMapIntensity, WEATHER.wetEnvIntensity, s);
 }
 
 /** Normal map riak prosedural (jumlah beberapa gelombang sinus), tileable. */
@@ -150,6 +157,7 @@ export function createWetSurfaces(parent, { placement = null } = {}) {
   parent.add(puddles.group);
   let last = -1;
   let groundVersion = -1;
+  let lastReal = styleState.realistis;
 
   return {
     group: puddles.group,
@@ -167,7 +175,9 @@ export function createWetSurfaces(parent, { placement = null } = {}) {
         placePuddles(puddles, placement, ground.heightAt);
       }
       const on = intensity > 0.001;
-      puddles.group.visible = on;
+      puddles.group.visible = on && !styleState.realistis; // realistis: genangan dari noise di permukaan itu sendiri
+      uBasah.value = intensity;
+      if (styleState.realistis !== lastReal) { lastReal = styleState.realistis; last = -1; }
       if (on) normalMap.offset.x = (normalMap.offset.x + dt * RIPPLE_SPEED) % 1;
       if (intensity === last) return;
       last = intensity;
@@ -175,6 +185,6 @@ export function createWetSurfaces(parent, { placement = null } = {}) {
       puddles.mat.opacity = PUDDLE_OPACITY * intensity;
     },
     /** Lepas semua registrasi (material kering dipulihkan). */
-    dispose() { registry.clear(); },
+    dispose() { registry.clear(); uBasah.value = 0; },
   };
 }

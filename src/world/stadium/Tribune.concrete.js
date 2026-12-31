@@ -9,6 +9,7 @@ import { COLORS } from '../../config/constants.js';
 import { ellipseRingExtrude, ellipseRingExtrudeGapped, mergeFlat } from './ovalMath.js';
 import { corridorGapsOnRing, isRowCut } from './tunnelLayout.js';
 import { BASE_A, BASE_B, ROW_DEPTH, CONCOURSE_W, UPPER_LIFT, CURVE_SEG } from './Tribune.layout.js';
+import { detailBangunan } from '../textures/permukaanDetail.js';
 
 const SLAB_T = 0.4;        // tebal pelat concourse
 const PARAPET_W = 0.35;    // tebal parapet balkon
@@ -66,9 +67,9 @@ function upperGeometry(layout) {
 export function createTribuneConcrete(layout) {
   const group = new THREE.Group();
   group.name = 'beton';
-  const lowerMesh = new THREE.Mesh(lowerGeometry(layout), new THREE.MeshLambertMaterial({ color: COLORS.concrete }));
+  const lowerMesh = new THREE.Mesh(lowerGeometry(layout), detailBangunan(new THREE.MeshLambertMaterial({ color: COLORS.concrete })));
   lowerMesh.name = 'betonBawah';
-  const upperMesh = new THREE.Mesh(upperGeometry(layout), new THREE.MeshLambertMaterial({ color: COLOR_UPPER }));
+  const upperMesh = new THREE.Mesh(upperGeometry(layout), detailBangunan(new THREE.MeshLambertMaterial({ color: COLOR_UPPER })));
   upperMesh.name = 'betonAtas';
   for (const m of [lowerMesh, upperMesh]) {
     m.receiveShadow = true;

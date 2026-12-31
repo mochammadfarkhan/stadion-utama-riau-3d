@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createBigTrees, createYoungTrees, createShrubs } from './Landscape.trees.js';
+import { createPohonDaun } from './vegetation/pohonDaun.js';
+import { currentScope } from '../engine/ResourceScope.js';
 
 /**
  * Lanskap kawasan: vegetasi (pohon besar, pohon muda, semak). Danau, sungai + jembatan, jalan setapak
@@ -15,5 +17,8 @@ export function createLandscape(opts = {}) {
   g.add(createBigTrees(seed, keep));
   g.add(createYoungTrees(seed + 12, keep));
   g.add(createShrubs(seed + 20, keep));
+  // Mode realistis: pohon berdaun menggantikan pohon dekat di seluruh scene (stadion, kampus, kota); lihat pohonDaun.js.
+  const anchor = g.getObjectByProperty('isInstancedMesh', true) ?? g; // mesh: dipindah mergeByMaterial ke pohon scene
+  currentScope().get('Landscape:pohonDaun', () => createPohonDaun(anchor), { dispose: (d) => d.dispose() });
   return g;
 }

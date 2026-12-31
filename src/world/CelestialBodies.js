@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { sunMoonWeight } from '../sim/dayCycle.js';
+import { styleState } from '../engine/styleState.js';
 
 const DISTANCE = 1700;        // m dari kamera (di dalam far plane 2500)
 const SUN_DISC = 120;         // diameter cakram (≈ 4°)
@@ -124,6 +125,7 @@ export function createCelestialBodies() {
       sunGlow.visible = sunDisc.visible = visibleSun;
       if (!visibleSun) sunAura.visible = false;
       moonGlow.visible = moonDisc.visible = visibleMoon;
+      if (styleState.realistis) sunGlow.visible = sunDisc.visible = sunAura.visible = false; // digambar langit realistis (tertutup awan)
     },
   };
 }

@@ -5,6 +5,7 @@
 import { CatmullRomCurve3, ExtrudeGeometry, Group, Mesh, Shape, Vector3 } from 'three';
 import { STADIUM } from '../../config/constants.js';
 import { Materials } from '../materials.js';
+import { detailBangunan } from '../textures/permukaanDetail.js';
 import { frameAt, framePoint } from './ovalFrame.js';
 import { RIB_PROFILE, SELEMBAYUNG_PROFILE } from './profiles.js';
 
@@ -63,7 +64,7 @@ function createSelembayung(u, material) {
 export function createRibs({ count = STADIUM.ribCount } = {}) {
   const group = new Group();
   group.name = 'ribs';
-  const material = Materials.acp();
+  const material = detailBangunan(Materials.acp());
   const shape = ribShape();
   const half = count / 2;
   for (let i = 0; i < count; i++) {

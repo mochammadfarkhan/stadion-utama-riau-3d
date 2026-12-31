@@ -14,7 +14,7 @@ const STORAGE_KEY = SAVE_KEYS.quality;
 const WARMUP_SEC = 3;
 const SAMPLE_SEC = 5;
 const MAX_ROUNDS = 2;
-const PRESET_VERSION = 2; // naikkan bila isi preset jadi lebih berat: simpanan lama diuji ulang sekali (v2 = F1 2026-11-20)
+const PRESET_VERSION = 3; // naikkan bila isi preset jadi lebih berat: simpanan lama diuji ulang sekali (v3 = mode realistis 2026-12-31)
 const LABEL = Object.freeze({ rendah: 'Rendah', sedang: 'Sedang', tinggi: 'Tinggi' });
 
 /** Nama GPU dari konteks WebGL (null bila disembunyikan browser). */

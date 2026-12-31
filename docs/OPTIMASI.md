@@ -1,7 +1,7 @@
 # Optimasi: istilah, hasil ukur, dan langkah berikutnya
 
 Tiga tujuan yang berbeda dan alat yang berbeda: **ringan** (FPS stabil), **enak dipandang** (gambar tajam dan terbaca), **kecil** (unduhan pemain).
-Ukur dulu, baru ubah. Diperbarui 2026-12-28.
+Ukur dulu, baru ubah. Diperbarui 2026-12-31.
 
 ## Hasil putaran 2026-12-28
 
@@ -30,6 +30,23 @@ Akar masalah yang ditemukan:
 - **Benda kecil beda warna = satu draw call per warna.** Digabung dengan `mergeVertexColors` (gerobak, sepeda, properti, terowongan, monumen dengan `mergeColors`); 12 papan gate jadi satu atlas (`world/props/signAtlas.js`).
 - **Satu orang = satu draw call (atau lebih).** Peserta senam, pejalan plaza, dan pelari kini satu mesh per kelompok dengan atlas palet (`entities/Orang.kerumunan.js`); aksesori pack orang menyatu ke badan (mahasiswa kampus memakai model Mixamo, belum tersentuh); pedagang, pemain badminton, dan skater dipanggang jadi satu mesh ber-tulang (dulu ±17 saat dekat). Kaca dan tulisan gerobak dilewati > 70 m, pedagang > 260 m.
 - **Orang di belakang kamera tetap digambar.** Frustum culling karakter ber-skin dulu dimatikan (`entities/skinnedCull.js`).
+
+## Mode realistis (hanya preset Tinggi, 2026-12-31)
+
+Saklar `graphics.realistis` → `styleState.realistis` (`engine/styleState.js`, dengar lewat `onStyleState`). Mati = tampilan kartun lama persis. Auto-turun kualitas melepasnya paling akhir (< 45 FPS terus-menerus); dilepas dua kali = tetap mati sampai setelan diubah.
+
+| Teknik (istilah) | Di game ini | Berkas |
+|---|---|---|
+| Atmospheric scattering, awan raymarch, IBL (PMREM) | langit, awan bervolume, mendung saat hujan, pantulan langit di benda | `world/SkyRealistis.js`, `config/realistis.js` |
+| SSR (screen-space reflection) + genangan dari noise | lantai basah memantul saat hujan | `core/postprocessing/pantulanShader.js` |
+| SSAO, contact shadow, god rays | gelap di sudut, bayangan tipis di kaki benda, berkas matahari | `core/postprocessing/RealistisPass.js`, `config/pascaRealistis.js` |
+| Rumput instanced + masker | ±170 ribu bilah mengikuti kamera, 2 draw call; masker dihitung dicicil per frame | `world/GrassLebat*.js` |
+| Leaf card, LOD, inti buram (kurangi overdraw), bayangan khusus | pohon stadion, kampus, kota | `world/vegetation/pohonDaun*.js` |
+| PBR, variasi makro (anti-tiling) | aspal, paving, beton, tanah, lapangan, dinding | `world/textures/tanahRealistis.js`, `permukaanDetail.js`, `city/groundDetail.js` |
+
+Biaya di RTX 3050 Laptop (1600×900 × 1,25; GPU sedang panas dan berjalan ±1 GHz dari maks 2,1): waktu GPU mati → nyala: kampus 6,6 → 9–13 ms, depan sekre 14,3 → 18–19 ms, tugu 10 → 14 ms, parkiran hujan 11,3 → 18 ms (timer GPU membesar saat dibatasi vsync); median frame tetap 16,7 ms di keempatnya. Bersepeda: sama lancarnya dengan mode mati setelah pemuatan awal. HP belum diuji.
+
+Pelajaran: `tools`/headless yang sibuk memicu auto-turun, jadi kunci `timer.getDelta` ≤ 1/60 saat membidik; bidikan diam tidak memperlihatkan sentakan (masker rumput sempat membekukan game 1–2 detik tiap 8 m), jadi selalu ukur sambil bersepeda.
 
 ## Istilah
 

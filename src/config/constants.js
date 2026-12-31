@@ -212,6 +212,19 @@ export const GRASS = Object.freeze({
   tintVariance: 0.12,      // variasi warna per rumpun (±)
   envAmbient: 0.9,         // perkiraan kontribusi env map pada rumput (setara LDR)
   lightPad: 0.03,          // radiansi minimum agar tidak hitam pekat saat malam (B2: dulu 0.08 = helai lebih terang dari tanah, seperti plastik)
+  // Rumput lebat mode realistis (world/GrassLebat.js). band = muncul a→b, hilang c→d (m dari kamera); blade = tinggi min, maks, lebar.
+  lebat: Object.freeze({
+    near: Object.freeze({ patch: 32, spacing: 0.2, blades: 4, segments: 3, spread: 0.11, ahead: 9, band: [-1, 0, 11, 17], blade: [0.07, 0.19, 0.019] }),
+    mid: Object.freeze({ patch: 100, spacing: 0.65, blades: 3, segments: 2, spread: 0.32, ahead: 36, band: [11, 17, 36, 56], blade: [0.09, 0.2, 0.05] }),
+    maskSize: 512,
+    windowSize: 144,       // sisi jendela masker (m)
+    rebakeDistance: 8,
+    checkInterval: 1.5,    // dtk: periksa isi dunia berubah (chunk/region masuk)
+    budgetMs: 2,
+    firstBudgetMs: 10,
+    groundStadion: 0x6f9440, // albedo dasar bilah (disetel terhadap tanah yang tampak)
+    groundKampus: 0x6f9440,
+  }),
 });
 
 /**
