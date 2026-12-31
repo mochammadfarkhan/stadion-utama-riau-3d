@@ -1,4 +1,5 @@
 import { SAVE_KEYS } from '../config/saveKeys.js';
+import { PLAYER_MODES } from '../config/kendaraan.js';
 /**
  * Simpan/muat progres cerita di localStorage (kunci tetap; versi di dalam data). Data dari storage
  * tidak dipercaya: dibersihkan terhadap batas chapter/langkah, id yang dikenal, dompet yang sah, dan
@@ -41,8 +42,8 @@ export function sanitizeWallet(raw, itemIds) {
  * pemakai me-resolve lewat frameOf (region tak dikenal → null di sana).
  * @returns {{region:string, x:number, z:number, yaw:number}|null}
  */
-/** Mode pemain yang boleh disimpan bersama tempat (sama dengan PLAYER_MODES; story/ tidak mengimpor config kebun). */
-export const PLACE_MODES = Object.freeze(['sepeda', 'jalan', 'traktor']);
+/** Mode pemain yang boleh disimpan bersama tempat. */
+export const PLACE_MODES = PLAYER_MODES;
 
 export function sanitizePlace(raw) {
   if (!raw || typeof raw !== 'object') return null;

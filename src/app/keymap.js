@@ -7,7 +7,6 @@ import { routeEscape } from '../core/escapeRoute.js';
 import { nextPresetAfter, PRESET_HOURS } from '../sim/dayCycle.js';
 import { handleShopKey } from './shop.js';
 import { ANGLED } from '../core/cameraAngled.js';
-import { MODE_LABEL } from '../config/kebun.js';
 
 const HOURS = 24;
 
@@ -25,11 +24,6 @@ export function handleKeys(input, { rig, hud, ents, shop, time, store, story, tr
   if (input.consumePress('KeyO')) toggle('graphics.ao'); // matikan AO bila FPS rendah
   handleTimeWeatherKeys(input, hud, time, store);
   if (input.consumePress('KeyJ')) story.toggleJournal();
-  if (input.consumePress('KeyF') && !rig.freezesBike) { // jalan → sepeda → traktor; hanya saat hampir berhenti
-    const before = ents.bike.mode;
-    const after = ents.bike.cycleMode();
-    hud.toast(after === before ? 'Berhenti dulu untuk ganti kendaraan' : `Mode: ${MODE_LABEL[after]}`, after !== before);
-  }
   if (travelMenu) handleTravelKeys(input, travelMenu); // perjalanan cepat (Stadion / Masjid Raya An-Nur)
   const escTarget = input.consumePress('Escape')
     ? routeEscape({ journalOpen: story.journal.open, shopOpen: hud.shopOpen, travelOpen: Boolean(travelMenu?.open) })

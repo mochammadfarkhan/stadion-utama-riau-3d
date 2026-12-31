@@ -10,7 +10,8 @@
  * - 'kebun.prompt' (ui, SESUDAH hud). Status kebun disimpan di localStorage (data dicek ulang saat dimuat).
  */
 import * as THREE from 'three';
-import { KEBUN, CROPS, CROP_ORDER, tileIndexAt, tileCenter, MODE_LABEL } from '../config/kebun.js';
+import { KEBUN, CROPS, CROP_ORDER, tileIndexAt, tileCenter } from '../config/kebun.js';
+import { MODE_LABEL } from '../config/kendaraan.js';
 import { ITEMS } from '../config/items.js';
 import { loadJsonWithBackup } from '../settings/jsonBackup.js';
 import { safeLocalStorage } from '../settings/safeStorage.js';
@@ -270,7 +271,7 @@ export function setupFarm({
         if (!can.ok) return `Rumah kebun · ${can.reason === 'Sudah tidur malam ini.' ? 'sudah tidur malam ini' : `tidur mulai ${String(KEBUN.sleepFrom).padStart(2, '0')}.00`}`;
         return `Tekan E — Tidur sampai pagi${inventory.boxValue ? ` (kiriman ${rp(inventory.boxValue)} dibayar)` : ''}`;
       }
-      case 'turun': return 'Tekan E — Turun & jalan kaki (F ganti kendaraan)';
+      case 'turun': return 'Tekan E — Turun & jalan kaki (F garasi)';
       case 'beli': {
         const c = CROPS[buyType];
         return `Tekan E — Beli benih ${lower(buyType)} ${rp(c.seed)} (panen ${rp(c.price)}${c.regrow ? ', tumbuh lagi' : ''}) · B ganti jenis`;

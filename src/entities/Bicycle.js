@@ -1,9 +1,9 @@
 /**
- * Kendaraan pemain: mesh prosedural sepeda + pengendara Humanoid + binding ke sim/bikePhysics. Punya MODE (tombol F):
- * 'sepeda' (bawaan), 'jalan' (sepeda disembunyikan, pemain berdiri & berjalan, sim/farm stepOnFoot), 'traktor'
- * (model GLB dari setTractorModel, sim sepeda dengan konfigurasi TRACTOR). State {x,z,yaw,v} sama untuk semua mode,
- * jadi kamera, cerita, collider, dan perjalanan cepat tetap membaca `ents.bike.state`. Saat jalan kaki, item hotbar
- * tampil di tangan kanan (setHeldItem) dan useItem(style) memutar animasi pakai (pemain diam selama animasi).
+ * Kendaraan pemain: mesh prosedural sepeda + pengendara Humanoid + binding ke sim/bikePhysics. Punya MODE (panel Garasi,
+ * config/kendaraan.js): 'sepeda' (bawaan), 'jalan' (pemain berdiri & berjalan, stepWalk), motor & mobil (entities/
+ * Kendaraan.js; mobil perlu setArmada), 'traktor' (model GLB dari setTractorModel). State {x,z,yaw,v} sama untuk semua
+ * mode, jadi kamera, cerita, collider, dan perjalanan cepat tetap membaca `ents.bike.state`. Saat jalan kaki, item
+ * hotbar tampil di tangan kanan (setHeldItem) dan useItem(style) memutar animasi pakai (pemain diam selama animasi).
  *
  * Kontrol (ctx.input: core/Input.js): W/ArrowUp kayuh, S/ArrowDown rem/mundur,
  * A/ArrowLeft & D/ArrowRight belok, ShiftLeft/Right sprint, Space bel.
@@ -16,10 +16,13 @@
  */
 import * as THREE from 'three';
 import { BIKE } from '../config/constants.js';
-import { createBikeState, stepBike, slideResponse, canSwitchMode } from '../sim/bikePhysics.js';
+import { createBikeState, stepBike, slideResponse } from '../sim/bikePhysics.js';
 import { createHumanoid, animateCycling, animateWalk, animateIdle, animateUseItem, useItemTilt } from './Humanoid.js';
 import { stepWalk } from '../sim/walkPhysics.js';
-import { PLAYER_MODES, FOOT, TRACTOR } from '../config/kebun.js';
+import { FOOT } from '../config/kebun.js';
+import { KENDARAAN_BY_ID } from '../config/kendaraan.js';
+import { findFit, resolveFootprint } from '../sim/footprint.js';
+import { createVehicleModels } from './Kendaraan.js';
 import { BIKE_GEO, createBicycleMesh } from './Bicycle.mesh.js';
 import { createBell } from './Bicycle.bell.js';
 import { clamp } from './util.js';
@@ -72,13 +75,19 @@ export class Bicycle {
   #terrain = null;
   #groundY = 0;
   #pitch = 0;
-  #audioBus = null; // bunyi ganti kendaraan (sfx)
   #mode = 'sepeda';
   #tractor = null; // {group, seat:THREE.Vector3, spin(angle)}
+  #models = createVehicleModels(); // motor & mobil
+  #model = null;                   // model motor/mobil yang sedang dipakai
+  #probe = null;                   // collider titik {isWalkable, penetration} untuk badan panjang
+  #riderShown = true;              // false = kamera orang pertama
+  #eye = { x: 0, y: 0, z: 0 };     // mata motor (ikut condong), dipakai ulang
+  #braking = false;
   #held = null; // {object, carry, work, shoulder} item di tangan kanan (hanya tampil saat jalan kaki)
   #use = null;  // {style, t, dur, onHit} animasi pakai item yang sedang berjalan; onHit dipanggil saat "kena"
   #walkPhase = 0; // detik-langkah (animateWalk: 1 siklus/detik pada ±1,4 m/s)
   #idleT = 0;
+  #dt = 0; // detik frame terakhir (animasi model motor/mobil)
 
   /**
    * @param {{x?:number, z?:number, yaw?:number, frameColor?:number, withBasket?:boolean,
@@ -103,12 +112,65 @@ export class Bicycle {
   }
 
   get mode() { return this.#mode; }
+  /** Definisi kendaraan aktif (config/kendaraan.js). */
+  get def() { return KENDARAAN_BY_ID[this.#mode]; }
   /** Pitch rangka mengikuti lereng (rad). */
   get pitch() { return this.#pitch; }
+  get hasTractor() { return this.#tractor !== null; }
+  get hasArmada() { return this.#models.armada !== null; }
   /** Tinggi mata orang pertama (m di atas tanah): traktor dari titik duduk modelnya. */
   get eyeHeight() {
     if (this.#mode === 'traktor') return Number.isFinite(this.#tractor?.seat?.y) ? this.#tractor.seat.y + 0.75 : 1.9;
-    return 1.55;
+    return this.#model?.eyeHeight ?? 1.55;
+  }
+
+  /** Titik mata orang pertama di ruang kendaraan (+Z maju, +X kiri); null = bawaan kamera + eyeHeight. */
+  get eye() {
+    const def = this.def;
+    if (def.jenis === 'mobil') return def.mata;
+    if (def.jenis !== 'motor' || !this.#model) return null;
+    const lean = this.state.lean ?? 0; // mata ikut rangka yang condong (poros di tanah)
+    const h = this.#model.eyeHeight;
+    this.#eye.x = -Math.sin(lean) * h * 0.9;
+    this.#eye.y = Math.cos(lean) * h;
+    return this.#eye;
+  }
+
+  /** Data armada mobil (shared/kendaraan/armada.js, dimuat malas oleh app/garasi.js). */
+  setArmada(armada) { this.#models.setArmada(armada); }
+
+  /** Siapkan model motor/mobil (tersembunyi) untuk pemanasan shader & lampu malam; null bila mode tanpa model. */
+  prepare(mode) {
+    const m = this.#models.get(mode);
+    if (m && !m.root.parent) {
+      m.root.visible = false;
+      this.group.add(m.root);
+    }
+    return m?.root ?? null;
+  }
+
+  /** Collider titik dunia untuk badan panjang: {isWalkable, penetration}. */
+  setProbe(world) { this.#probe = world ?? null; }
+
+  /** Tempat terdekat yang muat untuk `mode` (posisi sekarang bila muat); null = tidak cukup ruang. */
+  fitSpot(mode) {
+    const probes = this.#models.get(mode)?.probes;
+    const { x, z, yaw } = this.state;
+    return probes && this.#probe ? findFit({ x, z, yaw }, probes, this.#probe) : { x, z, yaw };
+  }
+
+  /** Pindahkan (berhenti) ke titik pilihan fitSpot. */
+  place({ x, z, yaw }) {
+    this.state = { ...this.state, x, z, yaw, v: 0 };
+    this.#collider?.(x, z); // collider stateful mencatat posisi baru
+    this.#groundY = this.#terrain ? this.#terrain.heightAt(x, z) : 0;
+    this.#applyVisual();
+  }
+
+  /** Sesudah teleport: geser kendaraan panjang keluar dari dinding (tidak ada tempat: biarkan). */
+  fit() {
+    const spot = this.fitSpot(this.#mode);
+    if (spot) this.place(spot);
   }
 
   /** Model traktor (GLB): {group, seat:Vector3 (titik duduk lokal), spin(angle)}. Dipasang tersembunyi. */
@@ -119,22 +181,15 @@ export class Bicycle {
     this.#applyMode();
   }
 
-  /** Ganti mode (berhenti dulu). Traktor hanya bila modelnya sudah dimuat. Kembalikan mode aktif. */
+  /** Ganti mode (berhenti dulu). Traktor/mobil hanya bila modelnya sudah dimuat. Kembalikan mode aktif. */
   setMode(mode) {
-    if (!PLAYER_MODES.includes(mode) || (mode === 'traktor' && !this.#tractor)) return this.#mode;
+    const def = KENDARAAN_BY_ID[mode];
+    if (!def || (mode === 'traktor' && !this.#tractor) || (def.jenis === 'mobil' && !this.hasArmada)) return this.#mode;
     this.#mode = mode;
     this.state = { ...this.state, v: 0, vx: 0, vz: 0, steer: 0, lean: 0 };
+    this.#braking = false;
     this.#applyMode();
     this.#applyVisual();
-    return mode;
-  }
-
-  /** Mode berikutnya dalam urutan PLAYER_MODES (lewati traktor bila belum dimuat). Masih melaju (> 1,5 m/s): mode tetap. */
-  cycleMode() {
-    if (!canSwitchMode(this.state.v)) return this.#mode;
-    const order = PLAYER_MODES.filter((m) => m !== 'traktor' || this.#tractor);
-    const mode = this.setMode(order[(order.indexOf(this.#mode) + 1) % order.length]);
-    this.#audioBus?.sfx?.('tick'); // umpan balik ganti kendaraan
     return mode;
   }
 
@@ -190,6 +245,11 @@ export class Bicycle {
       this.#use = null;
     }
     if (this.#tractor) this.#tractor.group.visible = this.#mode === 'traktor';
+    this.prepare(this.#mode);
+    if (this.#model) this.#model.root.visible = false;
+    this.#model = this.#models.get(this.#mode);
+    if (this.#model) this.#model.root.visible = true;
+    this.#showRider();
     if (this.#mode === 'sepeda') {
       this.#parts.saddleMount.add(r.group);
       r.group.position.set(0, RIDER_SEAT_LIFT - hip, 0);
@@ -233,19 +293,25 @@ export class Bicycle {
   get groundY() { return this.#groundY; }
 
   /** Tampilkan/sembunyikan pengendara (disembunyikan di kamera orang pertama: kamera berada di kepalanya). */
-  setRiderVisible(visible) { this.#rider.group.visible = Boolean(visible); }
+  setRiderVisible(visible) {
+    this.#riderShown = Boolean(visible);
+    this.#showRider();
+  }
 
-  /** Bunyikan bel (Space). */
+  /** Motor punya pengendara sendiri, mobil tertutup: karakter pemain hanya tampil di mode lain. */
+  #showRider() {
+    this.#rider.group.visible = this.#riderShown && !this.#model;
+    this.#model?.setFirstPerson(!this.#riderShown);
+  }
+
+  /** Bunyikan bel / klakson (Space). */
   ring() {
     this.onRing?.();
-    return this.#bell.ring();
+    return this.#bell.ring(this.def.jenis);
   }
 
   /** Arahkan bel ke AudioBus bersama (kanal 'bell'); null = konteks sendiri. */
-  setAudioBus(bus) {
-    this.#audioBus = bus;
-    this.#bell.setAudioBus(bus);
-  }
+  setAudioBus(bus) { this.#bell.setAudioBus(bus); }
 
   get position() { return this.#posVec.set(this.state.x, this.#groundY, this.state.z); }
   get yaw() { return this.state.yaw; }
@@ -262,12 +328,14 @@ export class Bicycle {
     const step = Math.min(total, MAX_DT); // animasi & tanah: sekali per frame
     const cmd = this.#use ? { pedal: 0, steer: 0, sprint: false } : readCommand(ctx.input); // diam saat pakai item
     if (ctx.input?.consumePress?.('Space')) this.ring();
+    this.#braking = cmd.pedal < 0 && this.state.v > 0.5;
+    this.#dt = step;
     const t = this.#terrain;
     for (let i = 0; i < n && sub > 0; i += 1) { // sub-langkah: laju dunia benar walau fps < 20
       const grade = t ? t.gradeAlong(this.state.x, this.state.z, this.state.yaw) : 0;
       const next = this.#mode === 'jalan'
         ? this.#stepFoot(cmd, sub, ctx.cameraYaw)
-        : stepBike(this.state, cmd, sub, { grade, cfg: this.#mode === 'traktor' ? TRACTOR : this.#cfg });
+        : stepBike(this.state, cmd, sub, { grade, cfg: this.#mode === 'sepeda' ? this.#cfg : this.def.fisika });
       const prev = this.state;
       this.state = isStateFinite(next) ? this.#resolveCollision(next, prev, sub) : this.state;
     }
@@ -297,8 +365,19 @@ export class Bicycle {
     return { ...s, x: w.x, z: w.z, vx: w.vx, vz: w.vz, v, yaw, steer: 0, lean: 0 };
   }
 
+  /** Badan panjang: hidung/sisi/buntut tidak boleh menembus. Mentok total = berhenti, serempet = melambat. */
+  #resolveBody(s, prev, dt) {
+    const probes = this.#model?.probes;
+    if (!probes || !this.#probe) return s;
+    const r = resolveFootprint(prev, s, probes, this.#probe);
+    if (!r.hit) return s;
+    const stuck = r.x === prev.x && r.z === prev.z;
+    return { ...s, x: r.x, z: r.z, yaw: r.yaw, v: stuck ? 0 : s.v * (1 - Math.min(1, 4 * dt)) };
+  }
+
   /** Terapkan collider eksternal; bila posisi digeser: menyusur dinding (slideResponse), bukan berhenti. */
-  #resolveCollision(s, prev, dt) {
+  #resolveCollision(next, prev, dt) {
+    const s = this.#resolveBody(next, prev, dt);
     if (!this.#collider) return s;
     const c = this.#collider(s.x, s.z);
     if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.z)) return s;
@@ -340,8 +419,12 @@ export class Bicycle {
     else animateCycling(this.#rider, pedal, this.#riderGeo);
   }
 
-  /** Pose jalan/diam atau duduk di traktor + putaran roda traktor. */
+  /** Motor/mobil, pose jalan/diam, atau duduk di traktor + putaran roda traktor. */
   #applyOtherMode(s) {
+    if (this.#model) {
+      this.#model.update(this.#dt, { v: s.v, lean: s.lean ?? 0, braking: this.#braking, steer: s.steer ?? 0 });
+      return;
+    }
     if (this.#mode === 'traktor') {
       this.#tractor?.spin(s.wheelSpin ?? 0);
       this.#cycle(0);
@@ -366,5 +449,8 @@ export class Bicycle {
     held.object.rotation.x = held.carry + (held.work - held.carry) * k + (use ? useItemTilt(ph, use.style) : 0);
   }
 
-  dispose() { this.#bell.dispose(); }
+  dispose() {
+    this.#bell.dispose();
+    this.#models.dispose();
+  }
 }

@@ -32,7 +32,7 @@ try {
   await settleAt(page, { x: -150, z: 973, yaw: WEST, hour: 9, waitMs: 12000 });
   await page.evaluate(async () => { (await import('/src/app/session.js')).session.started = true; }); // = klik Mulai
   await page.waitForTimeout(3000);
-  for (let i = 0; i < 3 && (await info()).mode !== 'jalan'; i += 1) await key('KeyF');
+  await page.evaluate(() => window.__sim.ents.bike.setMode('jalan'));
   await log('mode');
   await tp(...TILE);
   await log('petak + cangkul');
@@ -59,7 +59,7 @@ try {
   await tp(...DOOR); await log('pintu'); await key('KeyE'); await page.waitForTimeout(500); await log('sesudah tidur');
   console.log('tas', await page.evaluate(() => localStorage.getItem('stadion.inventory.v1')));
   await tp(-150, 973);
-  await key('KeyF'); await key('KeyF'); await log('F x2');
+  await page.evaluate(() => window.__sim.ents.bike.setMode('traktor')); await log('traktor');
   await page.waitForTimeout(1200);
   await shot('3-traktor');
   console.log('errors', sim.errors);

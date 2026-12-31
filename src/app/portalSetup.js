@@ -20,6 +20,7 @@ export function setupPortal({
   const teleport = (x, z, yaw) => {
     ents.bike.state = { ...ents.bike.state, x, z, yaw, v: 0 };
     ents.bike.setCollider(createCollider({ x, z }, colliders.isWalkable, colliders.penetration));
+    ents.bike.fit(); // mobil di depan pintu tidak boleh menembus dinding
   };
   const portal = createInteriorPortal({
     app, input, hud, interiors, regionManager: regions, time, weather, store, audioBus, fader,

@@ -1,0 +1,59 @@
+/* Panel Garasi (ui/GarasiMenu.js). Warna mengikuti variabel HUD; perkamen saat gaya kartun. */
+#garasi {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7;
+  width: min(620px, calc(100vw - 16px)); max-height: calc(100vh - 16px); box-sizing: border-box;
+  overflow: auto; overscroll-behavior: contain; padding: 14px 16px; border-radius: 14px;
+  background: rgba(10, 14, 20, 0.93); color: var(--hud-fg); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  font-family: var(--font); pointer-events: auto;
+}
+#garasi.hidden { display: none; }
+#garasi h2 { margin: 0; font-size: 18px; color: var(--hud-accent); }
+#garasi p { margin: 4px 0 8px; }
+.garasi-hint { font-size: calc(12px * var(--ui-text-scale, 1)); color: var(--hud-muted); }
+.garasi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.garasi-group {
+  grid-column: 1 / -1; margin-top: 4px; font-size: calc(11px * var(--ui-text-scale, 1));
+  text-transform: uppercase; letter-spacing: 1.2px; color: var(--hud-muted);
+}
+.garasi-item {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 48px;
+  padding: 7px 8px 6px 30px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.garasi-no {
+  position: absolute; left: 7px; top: 8px; min-width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.14); font: 700 calc(11px * var(--ui-text-scale, 1)) / 1 var(--font);
+}
+.garasi-name { font-weight: 600; font-size: calc(14px * var(--ui-text-scale, 1)); line-height: 1.2; }
+.garasi-item small { font-size: calc(11px * var(--ui-text-scale, 1)); color: var(--hud-muted); }
+.garasi-item.selected, .garasi-item:focus-visible { border-color: var(--hud-accent); background: rgba(242, 183, 5, 0.2); outline: none; }
+.garasi-item[aria-current='true'] .garasi-no { background: var(--hud-accent); color: #1a1a1a; }
+#garasi .garasi-credit { margin: 10px 0 8px; font-size: calc(10px * var(--ui-text-scale, 1)); color: var(--hud-muted); line-height: 1.4; }
+.garasi-close {
+  width: 100%; min-height: 36px; border: 0; border-radius: 8px; background: var(--hud-accent); color: #1a1a1a;
+  font: 700 14px var(--font); cursor: pointer;
+}
+.garasi-close:focus-visible { outline: 3px solid var(--hud-fg); outline-offset: 2px; }
+
+/* Ponsel landscape (tinggi pendek): panel lebih lebar & kartu tanpa keterangan agar muat tanpa menggulir. */
+@media (max-height: 480px) {
+  #garasi { padding: 8px 10px; width: min(820px, calc(100vw - 16px)); }
+  #garasi h2 { font-size: 15px; }
+  #garasi .garasi-hint { display: none; }
+  .garasi-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+  .garasi-item { min-height: 40px; padding: 4px 4px 4px 24px; justify-content: center; }
+  .garasi-item small { display: none; }
+  .garasi-no { left: 4px; top: 50%; transform: translateY(-50%); }
+  .garasi-name { font-size: calc(12px * var(--ui-text-scale, 1)); }
+  #garasi .garasi-credit { margin: 6px 0; }
+  .garasi-close { min-height: 30px; }
+}
+
+html[data-gaya='kartun'] #garasi {
+  background: var(--hud-bg); color: var(--hud-fg); border: 2px solid #8b6b3d;
+  box-shadow: 0 3px 0 rgba(90, 60, 25, 0.4), 0 8px 18px rgba(60, 40, 15, 0.3);
+}
+html[data-gaya='kartun'] .garasi-item { background: #efe0bd; border-color: #b39463; color: #3b2a1a; }
+html[data-gaya='kartun'] .garasi-item.selected, html[data-gaya='kartun'] .garasi-item:focus-visible { border-color: var(--hud-accent); background: #e6d2a6; box-shadow: 0 0 0 2px var(--hud-accent); }
+html[data-gaya='kartun'] .garasi-no { background: rgba(90, 60, 25, 0.16); }
+html[data-gaya='kartun'] .garasi-item[aria-current='true'] .garasi-no, html[data-gaya='kartun'] .garasi-close { background: var(--hud-accent); color: #fff7e6; }

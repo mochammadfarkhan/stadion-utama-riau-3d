@@ -197,6 +197,7 @@ body.is-menu #minimap2d,
 body.is-menu #touch-ui,
 body.is-menu #hotbar-wrap,
 body.is-menu #hud-travel { visibility: hidden !important; }
+body.is-photo #garasi { display: none; }
 
 /* Ajakan memutar ponsel ke landscape */
 #rotate-prompt {
@@ -282,13 +283,13 @@ html[data-kurangi-gerak] { --ui-dur: 1ms; --ui-dur-slow: 1ms; }
 #story-card .story-arrow { display: inline-block; color: var(--hud-accent); }
 
 /* --- Kebijakan modal (satu aturan untuk semua) ---
-   Panel modal (tas, toko, jurnal, perjalanan cepat) terbuka -> HUD permainan lain DISEMBUNYIKAN (kolom kiri, dompet,
+   Panel modal (tas, toko, jurnal, perjalanan cepat, garasi) terbuka -> HUD permainan lain DISEMBUNYIKAN (kolom kiri, dompet,
    skor, tumpukan bawah, dock, minimap, tombol sentuh). Yang tetap tampil hanya modal, toast (naik ke pita atas,
    modal dibatasi --hud-modal-inset), dan rail pengaturan. Jadi tidak ada HUD tampil yang tertutup modal. */
-body:has(:is(#inventory-panel, #hud-shop, #story-journal, #fast-travel):not(.hidden))
+body:has(:is(#inventory-panel, #hud-shop, #story-journal, #fast-travel, #garasi):not(.hidden))
   :is(#hud-left, #hud-score, #hud-bottom, #action-dock, #minimap2d, #touch-ui, #hud-travel) { visibility: hidden !important; }
 /* Dompet tetap tampil di toko (saldo dibutuhkan saat membeli); modal lain menyembunyikannya. */
-body:has(:is(#inventory-panel, #story-journal, #fast-travel):not(.hidden)) #hud-top-right { visibility: hidden !important; }
+body:has(:is(#inventory-panel, #story-journal, #fast-travel, #garasi):not(.hidden)) #hud-top-right { visibility: hidden !important; }
 
 /* Mode Kota: hotbar & tombol aksi tidak dipakai (bilah jam kota di bawah tengah); bilah kota naik di atas pita atribusi.
    Spesifisitas body #… menimpa cityPreview.css (dimuat sesudah hud.css). */

@@ -60,10 +60,6 @@ export function houseRing(k = KEBUN) {
   return Object.freeze(local.map(([lx, lz]) => Object.freeze([x + lx * c + lz * s, z - lx * s + lz * c])));
 }
 
-/** Mode pemain: urutan tombol F. */
-export const PLAYER_MODES = Object.freeze(['jalan', 'sepeda', 'traktor']);
-export const MODE_LABEL = Object.freeze({ jalan: 'Jalan kaki', sepeda: 'Sepeda', traktor: 'Traktor' });
-
 /** Jalan kaki luar ruang (stepWalk, relatif kamera): W maju searah kamera, A/D menyamping, Shift lari. Lebih cepat dari dalam ruang. */
 export const FOOT = Object.freeze({ walkSpeed: 1.6, runSpeed: 4.2, accel: 8, maxStep: 0.05, maxDt: 0.1 });
 

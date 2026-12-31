@@ -1,7 +1,7 @@
 /**
  * Dukungan gamepad (layout "standard" W3C): stick kiri / D-pad = kayuh & belok, stick kanan = lihat,
  * RT/RB = sprint, LT = rem, A = bel, X = interaksi (E), Y = siklus kamera (orang ketiga → pertama → 3/4), B = Esc, Start = jurnal, Back = panel (PanelToggle),
- * LB = perjalanan cepat (G), stik kanan ditekan = ganti mode (F), stik kiri ditekan = tas (I).
+ * LB = perjalanan cepat (G), stik kanan ditekan = garasi (F), stik kiri ditekan = tas (I).
  * Pemeta murni (`padToIntents`) dipisah dari poller agar mudah dites tanpa navigator.
  */
 export const DEADZONE = 0.25;

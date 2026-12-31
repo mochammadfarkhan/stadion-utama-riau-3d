@@ -75,6 +75,7 @@ import { setupStory } from './app/storySetup.js';
 import { setupMinimap } from './app/minimapSetup.js';
 import { setupStadiumInterior } from './app/stadiumInterior.js';
 import { setupActionDock } from './app/actionDock.js';
+import { setupGarasi } from './app/garasi.js';
 
 const MINIMAP_DELAY_MS = 800;
 const START_SETTLE_TIMEOUT_MS = 6000; // batas tunggu streaming latar menu
@@ -240,6 +241,11 @@ async function main() {
   });
   ents.bike.setCollider(createCollider(start, colliders.isWalkable, colliders.penetration));
   ents.bike.setTerrain(terrain); // y, pitch, grade fisika (M1)
+  ents.bike.setProbe(colliders); // mobil/truk/bus: hidung, sisi, buntut ikut diuji
+  // Lalu lintas kota: ikut tinggi tanah dan memberi jalan sepanjang badan kendaraan pemain (bukan cuma titik pusat).
+  city?.traffic?.setLoadGate(() => session.started); // model kendaraan tidak ikut unduhan sampai menu
+  city?.traffic?.setHeightAt(terrain.heightAt);
+  city?.traffic?.setPlayerBody(() => ({ yaw: ents.bike.yaw, id: ents.bike.mode }));
   rig.attachSource(createPovSource(ents, frame, { regions }));
   regions.on('unmount', () => { if (rig.povId === 'region') rig.exitPov(); }); // POV region yang dilepas tidak boleh membeku
   ents.bike.setAudioBus(audioBus);
@@ -301,6 +307,13 @@ async function main() {
   /** Tas pemain (setupInventory): dibaca sistem frame & portal untuk membekukan input saat panel tas terbuka. */
   let inventory = null;
   const isInventoryOpen = () => Boolean(inventory?.open);
+  // Garasi (F): sistem 'garasi' didaftarkan sebelum portal/tas/kebun/keymap agar menelan tombol selama terbuka.
+  const garasi = setupGarasi({
+    app, input, hud, rig, ents, time, audioBus, baseUrl: import.meta.env.BASE_URL, touch,
+    isBlocked: () => travel.blocksInput || portalKit.portal.state !== 'outside' || hud.shopOpen || isInventoryOpen()
+      || story.journal.open || Boolean(panelRef.current?.isOpen),
+  });
+  lifecycle.add(() => garasi.dispose());
   const portalKit = setupPortal({
     app, input, hud, rig, ents, regions, colliders, time, weather, store, audioBus, travel, story, minimap, look, panelRef, lifecycle, isInventoryOpen,
   }); // sebelum addFrameSystems: 'portal.trigger' lebih dulu dari 'keymap'
@@ -366,7 +379,7 @@ async function main() {
     // heightAt/terrain (M1): tanah dunia untuk entitas, lampu, cuaca (ctx region-lokal membungkus heightAt).
     return {
       dt, rawDt, time: t, bikePos, focus: rig.focus, heightAt: terrain.heightAt, terrain, cameraYaw: rig.cameraYaw,
-      input: hud.shopOpen || inventory?.open || rig.freezesBike || travel.blocksInput || portalKit.portal.busy || portalKit.portal.inside ? null : input,
+      input: hud.shopOpen || inventory?.open || garasi.open || rig.freezesBike || travel.blocksInput || portalKit.portal.busy || portalKit.portal.inside ? null : input,
     };
   });
   // LIFO: loop berhenti lebih dulu, sebelum sistem kehilangan sumber dayanya (App.dispose mengulanginya, idempoten).
@@ -387,7 +400,7 @@ async function main() {
   const unpinStart = () => { if (startRegion) regions.pin(startRegion.id, false); };
   setupMenu({
     app, rig, hud, store, touchUi, touch, menu, story, input, resetGame,
-    restore: () => restorePlace({ story, regions, travel, ents })
+    restore: () => restorePlace({ story, regions, travel, ents, pilih: garasi.pilih })
       .catch((err) => { console.error('Tempat terakhir gagal dipulihkan:', err); return true; })
       .then((moved) => { if (moved) unpinStart(); return moved; }),
     // Permainan baru mulai di depan sekre ERC (D1); distrik UNRI gagal → tetap di titik stadion lama.

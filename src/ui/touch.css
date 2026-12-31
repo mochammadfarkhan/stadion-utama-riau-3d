@@ -20,7 +20,7 @@ body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
 .touch-actions {
   position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom));
-  /* 2 baris × 4 (urutan BUTTONS: Kamera, Jurnal, Mode, Tas / Bel, E, Lari, Ganti) */
+  /* 2 baris × 4 (urutan BUTTONS: Kamera, Jurnal, Garasi, Tas / Bel, E, Lari, Ganti) */
   display: grid; grid-auto-flow: row; grid-template-columns: repeat(4, 60px); gap: 8px; pointer-events: none;
 }
 .touch-btn {

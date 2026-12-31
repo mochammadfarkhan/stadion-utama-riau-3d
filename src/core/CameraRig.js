@@ -47,8 +47,9 @@ export class CameraRig {
     this.sensitivity = 1;                    // pengali MOUSE_SENSITIVITY (settings camera.sensitivity)
     this.followSmoothing = FOLLOW_SMOOTHING; // 1/s (settings camera.followSmoothing)
     this.distanceScale = 1; // pengali jarak orang ketiga (mis. traktor lebih besar dari sepeda)
-    this._thirdCfg = THIRD;  // THIRD dengan radius × distanceScale (dibuat ulang hanya saat skala berubah)
-    this._thirdCfgScale = 1;
+    this.lookHeight = THIRD.lookHeight;    // tinggi titik pandang (truk/bus: lebih tinggi)
+    this.elevation = THIRD.baseElevation;  // elevasi dasar orang ketiga (truk/bus: melihat melewati atap)
+    this._thirdCfg = THIRD;  // THIRD menurut tiga nilai di atas (dibuat ulang hanya saat berubah)
     this._followYaw = null;  // arah kamera orang ketiga: menyusul arah sepeda (followYaw), tidak dikunci
     this._fovShown = null;   // FOV kecepatan yang sedang tampil
     /** Kurangi gerakan (aksesibilitas): FOV kecepatan & titik pandang ke depan mati. */
@@ -251,12 +252,12 @@ export class CameraRig {
    * atau string kosong bila keluar; null bila tombol bukan milik POV.
    */
   handlePovKey(code) {
-    if (code === EXIT_KEY) return this.exitPov() ? 'Kembali ke sepeda' : null;
+    if (code === EXIT_KEY) return this.exitPov() ? 'Kembali ke pemain' : null;
     const def = POV_BY_KEY[code];
     if (!def || !this._source) return null;
     const d = this.director;
     if (d.povId === def.id) {
-      if (!def.cycle) return this.exitPov() ? 'Kembali ke sepeda' : null;
+      if (!def.cycle) return this.exitPov() ? 'Kembali ke pemain' : null;
       const count = this.#subjectCount(def.id);
       d.setSubject((d.subject + 1) % Math.max(1, count));
       return `${d.label} ${(d.subject % Math.max(1, count)) + 1}/${count}`; // POV region: label POV subjek
@@ -336,8 +337,11 @@ export class CameraRig {
   }
 
   #poseFirst(bike, outPos, outTarget) {
-    const eye = this._eye.copy(FIRST_PERSON_EYE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bike.yaw);
-    if (Number.isFinite(bike.eyeHeight)) eye.y = bike.eyeHeight; // traktor: mata lebih tinggi
+    const own = bike.eye; // titik mata kendaraan (kursi sopir / motor); tanpa itu mata bawaan
+    const eye = this._eye.copy(own ?? FIRST_PERSON_EYE);
+    if (!own && Number.isFinite(bike.eyeHeight)) eye.y = bike.eyeHeight; // traktor: mata lebih tinggi
+    else if (own) eye.y += own.z * -Math.sin(bike.pitch ?? 0); // hidung naik di tanjakan: mata ikut
+    eye.applyAxisAngle(THREE.Object3D.DEFAULT_UP, bike.yaw);
     outPos.set(bike.x + eye.x, this._heightAt(bike.x, bike.z) + eye.y, bike.z + eye.z);
     const d = firstPersonDirection(this.freeYaw ?? bike.yaw + this.yawOffset, this.pitch);
     outTarget.set(outPos.x + d.x, outPos.y + d.y, outPos.z + d.z);
@@ -346,7 +350,7 @@ export class CameraRig {
   /** Pose orang ketiga ideal: orbit konstan di sekitar titik pandang, sudah ditarik dari dinding. */
   #poseThird(bike, outPos, outTarget) {
     const ahead = this.reduceMotion ? 0 : lookAhead(bike.v ?? 0); // titik pandang sedikit di depan saat melaju
-    outTarget.set(bike.x + Math.sin(bike.yaw) * ahead, this._heightAt(bike.x, bike.z) + THIRD.lookHeight, bike.z + Math.cos(bike.yaw) * ahead);
+    outTarget.set(bike.x + Math.sin(bike.yaw) * ahead, this._heightAt(bike.x, bike.z) + this.lookHeight, bike.z + Math.cos(bike.yaw) * ahead);
     const yaw = this.freeYaw ?? (this._followYaw ?? bike.yaw) + this.yawOffset;
     const cfg = this.#thirdCfg(); // jarak traktor dihitung SEBELUM uji dinding (dulu dikalikan sesudahnya → masuk dinding)
     // Terhalang dinding: geser sudut orbit ke posisi bebas terdekat; bila semua terhalang, tarik mendekat.
@@ -389,11 +393,11 @@ export class CameraRig {
     this.camera.lookAt(this._angledTarget);
   }
 
-  /** THIRD dengan radius × distanceScale; objek baru hanya saat skala berubah. */
+  /** THIRD dengan radius × distanceScale dan elevasi kendaraan; objek baru hanya saat berubah. */
   #thirdCfg() {
-    if (this._thirdCfgScale !== this.distanceScale) {
-      this._thirdCfgScale = this.distanceScale;
-      this._thirdCfg = this.distanceScale === 1 ? THIRD : Object.freeze({ ...THIRD, radius: THIRD.radius * this.distanceScale });
+    const radius = THIRD.radius * this.distanceScale;
+    if (this._thirdCfg.radius !== radius || this._thirdCfg.baseElevation !== this.elevation) {
+      this._thirdCfg = Object.freeze({ ...THIRD, radius, baseElevation: this.elevation });
     }
     return this._thirdCfg;
   }
@@ -440,7 +444,9 @@ export class CameraRig {
       cam.copy(this._desired); // awal / ganti mode / teleport: loncat, jangan terbang menembus bangunan
       this._snap = false;
     } else {
-      cam.lerp(this._desired, 1 - Math.exp(-this.followSmoothing * dt));
+      // kendaraan kencang: penghalusan dipercepat agar kamera tidak tertinggal lebih dari ±2 m
+      const rate = Math.max(this.followSmoothing, Math.abs(bike.v ?? 0) * 0.45);
+      cam.lerp(this._desired, 1 - Math.exp(-rate * dt));
     }
     // Posisi hasil smoothing bisa menyilang sudut dinding: periksa ulang terhadap titik pandang.
     const offset = this._offset.set(cam.x - this._target.x, cam.y - this._target.y, cam.z - this._target.z);

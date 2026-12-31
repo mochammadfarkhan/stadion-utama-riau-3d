@@ -4,6 +4,7 @@ import { UNRI_BOUNDARY } from '../districts/unri/boundary.js';
 import { session } from './session.js';
 import { handleKeys } from './keymap.js';
 import { updatePrompt } from './shop.js';
+import { THIRD } from '../core/cameraMath.js';
 
 /**
  * Sistem per frame milik composition root (dulu satu updatable raksasa). Hotkey kini di fase input
@@ -32,10 +33,14 @@ export function addFrameSystems({
     id: 'cameraRig',
     phase: 'camera',
     update: (dt, ctx) => {
-      rig.distanceScale = ents.bike.mode === 'traktor' ? 1.4 : 1; // traktor lebih besar: kamera mundur
+      const view = ents.bike.def.kamera; // kendaraan besar: kamera mundur & naik
+      rig.distanceScale = view.skala;
+      rig.lookHeight = view.tinggi;
+      rig.elevation = view.elevasi ?? THIRD.baseElevation;
       Object.assign(rigBike, ents.bike.state); // satu objek scratch (tanpa alokasi per frame)
       rigBike.pitch = ents.bike.pitch;
       rigBike.eyeHeight = ents.bike.eyeHeight;
+      rigBike.eye = ents.bike.eye;
       rig.update(rigBike, dt, ctx.time);
       ents.bike.setRiderVisible(!rig.firstPersonView);
       // POV beku: sepeda berhenti seketika (bukan meluncur karena momentum)

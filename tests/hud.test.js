@@ -30,7 +30,7 @@ describe('HUD: baris kamera', () => {
   it('POV aktif: baris kamera tampil dengan petunjuk keluar', () => {
     k.hud.setCameraView('third', 'Kota', true);
     expect(k.byId('hud-cam').classList.contains('hidden')).toBe(false);
-    expect(k.byId('hud-cam').textContent).toBe('POV: Kota (sepeda dibekukan · V/0 kembali)');
+    expect(k.byId('hud-cam').textContent).toBe('POV: Kota (kendaraan dibekukan · V/0 kembali)');
   });
 });
 

@@ -40,10 +40,10 @@ export function setupAutosave({ app, story, ents, travel, signal }) {
 
 /**
  * Pulihkan tempat + kendaraan tersimpan lewat perjalanan cepat (menunggu tile/region tujuan). Tanpa simpanan atau
- * region tak dikenal: tidak berbuat apa-apa (pemain tetap di titik awal).
+ * region tak dikenal: tidak berbuat apa-apa (pemain tetap di titik awal). `pilih` (app/garasi.js) memuat model mobil dulu.
  * @returns {Promise<boolean>} true bila dipindahkan
  */
-export async function restorePlace({ story, regions, travel, ents }) {
+export async function restorePlace({ story, regions, travel, ents, pilih = null }) {
   const p = story.savedPlace;
   if (!p) return false;
   const frame = regions.frameOf(p.region);
@@ -51,6 +51,8 @@ export async function restorePlace({ story, regions, travel, ents }) {
   if (!w) return false;
   const yaw = frame && !frame.identity && frame.yawToWorld ? frame.yawToWorld(p.yaw) : p.yaw;
   await travel.goTo({ x: w.x, z: w.z, yaw, label: 'tempat terakhir' });
-  ents.bike.setMode(p.mode ?? 'sepeda'); // traktor yang modelnya belum termuat ditolak setMode: tetap sepeda
+  const mode = p.mode ?? 'sepeda';
+  if (pilih) await pilih(mode);
+  else ents.bike.setMode(mode); // traktor yang modelnya belum termuat ditolak setMode: tetap sepeda
   return true;
 }

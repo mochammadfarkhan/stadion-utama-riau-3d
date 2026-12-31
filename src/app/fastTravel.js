@@ -169,6 +169,7 @@ export function createFastTravel({
       mark('tujuan:settle');
       const spot = findSpawnNear(x, z, { isWalkable: colliders.isWalkable, isCameraClear, fallbackYaw: yaw }) ?? { x, z, yaw };
       place(spot.x, spot.z, spot.yaw); // collider tile sudah ada: titik walkable dengan ruang kamera
+      bike.fit?.(); // truk/bus: badan tidak boleh muncul di dalam dinding
       return cityOk && extraOk ? 'ok' : 'timeout';
     } finally {
       await holdRender?.(false);

@@ -58,7 +58,7 @@ function addPovFolder(tabs, rig, hud) {
   for (const def of POVS) {
     folder.addButton({ label: `${def.key.replace(/^(Digit|Key)/, '')} · ${def.label}`, icon: 'viewfinder', onClick: () => go(def.key) });
   }
-  folder.addButton({ label: '0 · Kembali ke sepeda', icon: 'reset', onClick: () => go(EXIT_KEY) });
+  folder.addButton({ label: '0 · Kembali ke pemain', icon: 'reset', onClick: () => go(EXIT_KEY) });
 }
 
 function addPerfFolder(tabs, infos) {

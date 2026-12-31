@@ -84,8 +84,9 @@ try {
   });
   await step('diam stadion', async () => {}, 5000);
   await step('teleport kebun', () => tp(-150, 973, -Math.PI / 2), 10000);
-  await step('traktor pertama (F)', () => key('KeyF'), 3000);
-  await step('jalan kaki (F)', () => key('KeyF'), 3000);
+  const mode = (m) => page.evaluate((id) => window.__sim.ents.bike.setMode(id), m); // F kini membuka panel Garasi
+  await step('traktor pertama', () => mode('traktor'), 3000);
+  await step('jalan kaki', () => mode('jalan'), 3000);
   await step('buka tas (I)', async () => { await key('KeyI', 800); await key('Escape'); }, 1500);
   await step('cangkul pertama (E)', async () => { await tp(-153.5, 969, -Math.PI / 2); await page.waitForTimeout(400); await key('KeyE'); }, 2500);
   await step('teleport rektorat', () => tp(-905, 805), 10000);

@@ -99,7 +99,7 @@ export class HUD {
       this.el.cam.classList.remove('hidden');
       this._camHidden = false;
     }
-    const hint = freezesBike ? 'sepeda dibekukan · V/0 kembali' : 'sepeda aktif · V/0 kembali';
+    const hint = freezesBike ? 'kendaraan dibekukan · V/0 kembali' : 'kendaraan aktif · V/0 kembali';
     return this.#set('cam', `POV: ${povLabel} (${hint})`);
   }
 

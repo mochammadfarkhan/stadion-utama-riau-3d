@@ -16,7 +16,7 @@ const LOOK_SCALE = 1.8; // jari lebih sulit presisi daripada mouse: sedikit lebi
 const BUTTONS = Object.freeze([
   ['kamera', 'Kamera', 'CameraCycle', 'tap'], // siklus third → first → angled
   ['jurnal', 'Jurnal', 'KeyJ', 'tap'],
-  ['mode', 'Mode', 'KeyF', 'tap', 'Ganti mode: jalan / sepeda / traktor'],
+  ['mode', 'Garasi', 'KeyF', 'tap', 'Garasi: pilih kendaraan'],
   ['tas', 'Tas', 'KeyI', 'tap', 'Buka tas'],
   ['bel', 'Bel', 'Space', 'tap'],
   ['aksi', 'E', 'KeyE', 'tap', 'Interaksi'],

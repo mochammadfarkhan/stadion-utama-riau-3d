@@ -88,7 +88,7 @@ async function prepare(page, gaya = o.gaya) {
   await settleAt(page, { x: -96.65, z: 1005.5, yaw: Math.PI / 2, hour: 11, waitMs: 2500 });
   await page.evaluate((g) => {
     const s = window.__sim;
-    for (let i = 0; i < 3 && s.ents.bike.mode !== 'jalan'; i += 1) s.ents.bike.cycleMode();
+    s.ents.bike.setMode('jalan');
     s.store.set('graphics.gayaGrafis', g); // kartun = tema perkamen (default pemain)
   }, gaya);
 }

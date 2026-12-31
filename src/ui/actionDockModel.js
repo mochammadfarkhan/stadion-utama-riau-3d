@@ -8,7 +8,7 @@
 export const DOCK_BUTTONS = Object.freeze([
   Object.freeze({ id: 'tas', label: 'Tas', key: 'I', code: 'KeyI', title: 'Buka tas' }),
   Object.freeze({ id: 'jurnal', label: 'Jurnal', key: 'J', code: 'KeyJ', title: 'Jurnal perjalanan' }),
-  Object.freeze({ id: 'kendaraan', label: 'Kendaraan', key: 'F', code: 'KeyF', title: 'Ganti kendaraan: jalan / sepeda / traktor' }),
+  Object.freeze({ id: 'kendaraan', label: 'Kendaraan', key: 'F', code: 'KeyF', title: 'Garasi: pilih kendaraan' }),
   Object.freeze({ id: 'kamera', label: 'Kamera', key: 'V', code: 'KeyV', title: 'Ganti kamera' }),
   Object.freeze({ id: 'pindah', label: 'Pindah', key: 'G', code: 'KeyG', title: 'Perjalanan cepat' }),
   Object.freeze({ id: 'kota', label: 'Kota', key: 'K', code: 'KeyK', title: 'Pratinjau kota (tekan lagi untuk kembali)' }),
