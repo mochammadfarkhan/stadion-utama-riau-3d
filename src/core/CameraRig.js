@@ -172,6 +172,13 @@ export class CameraRig {
   /** Pasang uji ruang bebas kamera `(x, z) => boolean` (lihat Collider.isCameraClear); null = tanpa tabrakan. */
   setObstacleTest(fn) { this.obstacleTest = typeof fn === 'function' ? fn : null; }
 
+  /** Sesudah pemain dipindahkan (perjalanan cepat): kamera di belakang arah hadap baru, bukan arah lama. */
+  recenter(yaw) {
+    this.yawOffset = 0;
+    if (this.freeYaw !== null && Number.isFinite(yaw)) this.freeYaw = wrapAngle(yaw);
+    this._snap = true;
+  }
+
   /** True saat kamera orang pertama sedang dipakai (bukan POV): rider disembunyikan agar kamera tidak di dalam kepala. */
   get firstPersonView() { return this.mode === 'first' && !this.director.active; }
 

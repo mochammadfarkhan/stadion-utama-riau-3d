@@ -255,7 +255,8 @@ body:has(#action-dock:not(.hidden)) #hud-travel { display: none; }
   min-width: 260px; padding: 14px 16px; border-radius: 12px; background: rgba(10, 14, 20, 0.92); color: var(--hud-fg);
 }
 #fast-travel h2 { margin: 0 0 10px; font-size: 16px; }
-#fast-travel .travel-list { display: grid; gap: 8px; margin-bottom: 10px; }
+#fast-travel .travel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 10px; width: min(680px, calc(100vw - 48px)); }
+#fast-travel .travel-list h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; opacity: 0.75; }
 #fast-travel button { padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: inherit; cursor: pointer; }
 #fast-travel button.selected, #fast-travel button:focus-visible { border-color: var(--hud-accent); background: rgba(242, 183, 5, 0.18); outline: none; }
 #fast-travel.hidden, #travel-screen.hidden { display: none; }

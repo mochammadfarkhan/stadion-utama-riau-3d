@@ -40,7 +40,7 @@ export function travelDestinations({ manifest = null, frame, spawn, extra = [], 
     out.push({ id: 'annur', label: 'Masjid Raya An-Nur', x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, yaw: 0 });
   }
   if (campus) out.push(...CAMPUS_DESTINATIONS.map((d) => ({ ...d })));
-  return [...out, ...extra.map((d) => ({ id: d.id, label: d.label, x: d.x, z: d.z, yaw: d.yaw }))];
+  return [...out, ...extra.map((d) => ({ ...d }))];
 }
 
 /**
@@ -68,9 +68,9 @@ export async function waitForRegion(regions, defs, x, z, {
 }
 
 /** Kandidat titik di sekitar (x, z): pusat dulu, lalu cincin `directions` arah berjarak `step` m sampai `maxRadius`. */
-function* ringCandidates(x, z, { step = 4, maxRadius = 200, directions = 16 } = {}) {
-  yield { x, z };
-  for (let r = step; r <= maxRadius; r += step) {
+function* ringCandidates(x, z, { step = 4, minRadius = 0, maxRadius = 200, directions = 16 } = {}) {
+  if (!minRadius) yield { x, z };
+  for (let r = minRadius || step; r <= maxRadius; r += step) {
     for (let i = 0; i < directions; i += 1) {
       const a = (i / directions) * Math.PI * 2;
       yield { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r };
@@ -136,7 +136,8 @@ export function findSpawnNear(x, z, { isWalkable, isCameraClear = null, fallback
  *   colliders: {isWalkable(x:number, z:number): boolean, penetration?(x:number, z:number): number}, city?: {whenSettled(x:number, z:number, r?:number): Promise<boolean>}|null,
  *   screen: {show(text:string): void, hide(): void}, settleRadius?: number,
  *   settle?: ((x:number, z:number) => Promise<boolean>)|null,
- *   isCameraClear?: ((x:number, z:number) => boolean)|null, rig?: {povId: string|null, exitPov(opts?: {instant?: boolean}): boolean}|null}} opts
+ *   isCameraClear?: ((x:number, z:number) => boolean)|null,
+ *   rig?: {povId: string|null, exitPov(opts?: {instant?: boolean}): boolean, recenter?(yaw:number): void}|null}} opts
  *   `isCameraClear`: titik muncul dipilih yang kamera orang ketiganya bebas; `rig`: POV aktif ditutup lebih dulu
  *   (fokus streamer = titik pandang POV, bukan sepeda). `settle(x, z) → Promise<boolean>`: tunggu tambahan, mis. distrik + region hero.
  */
@@ -150,10 +151,10 @@ export function createFastTravel({
   };
   /**
    * Perjalanan ke titik bebas (tempat terakhir, titik mulai): jalur sama dengan go(id).
-   * @param {{x:number, z:number, yaw?:number, label:string}} d
+   * @param {{x:number, z:number, yaw?:number, label:string, jauh?:boolean}} d `jauh`: muncul di luar jejak landmark.
    * @returns {Promise<TravelStatus>}
    */
-  async function goTo({ x, z, yaw = 0, label }) {
+  async function goTo({ x, z, yaw = 0, label, jauh = false }) {
     if (busy) return 'busy';
     busy = true;
     screen.show(`Menuju ${label}…`);
@@ -167,9 +168,13 @@ export function createFastTravel({
       const extraOk = settle ? await settle(x, z, cityP) : true; // M7: distrik + region hero
       const cityOk = await cityP;
       mark('tujuan:settle');
-      const spot = findSpawnNear(x, z, { isWalkable: colliders.isWalkable, isCameraClear, fallbackYaw: yaw }) ?? { x, z, yaw };
+      // Landmark: tunggu modelnya (collider-nya ikut) lalu muncul di luar jejaknya, menghadap ke sana.
+      const radius = jauh && city?.landmarksReady ? await city.landmarksReady(x, z) : 0;
+      const minRadius = radius ? Math.min(150, Math.round(radius + 12)) : 0;
+      const spot = findSpawnNear(x, z, { isWalkable: colliders.isWalkable, isCameraClear, fallbackYaw: yaw, minRadius }) ?? { x, z, yaw };
       place(spot.x, spot.z, spot.yaw); // collider tile sudah ada: titik walkable dengan ruang kamera
       bike.fit?.(); // truk/bus: badan tidak boleh muncul di dalam dinding
+      rig?.recenter?.(spot.yaw); // kamera langsung di belakang pemain, menghadap tujuan
       return cityOk && extraOk ? 'ok' : 'timeout';
     } finally {
       await holdRender?.(false);

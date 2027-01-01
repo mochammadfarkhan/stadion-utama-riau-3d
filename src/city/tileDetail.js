@@ -287,7 +287,7 @@ export function addTileDetail(root, tile, materials, opts) {
 }
 
 /** addTileDetail yang bisa dicicil per frame (petak penuh = 20–35 ms); dipakai TileLoader. */
-export function* tileDetailSteps(root, tile, materials, { reserved = () => false, trees = true, markings = true, lamps = true, roofs = true } = {}) {
+export function* tileDetailSteps(root, tile, materials, { reserved = () => false, noTree = () => false, trees = true, markings = true, lamps = true, roofs = true } = {}) {
   const result = { markings: 0, trees: 0, lamps: 0, roofs: 0 };
   const roofMat = roofs ? materials.forMesh('buildings_roofs') : null;
   const roofMesh = roofMat ? yield* roofMeshSteps(tile, roofMat) : null; // atap miring tambahan (roofs.js); bukan detail halus: tetap tampil saat zoom jauh
@@ -355,7 +355,7 @@ export function* tileDetailSteps(root, tile, materials, { reserved = () => false
   }
   const treeMat = materials.forMesh('trees');
   if (trees && treeMat) {
-    const pts = yield* treePointSteps(tile, reserved);
+    const pts = yield* treePointSteps(tile, (x, z) => reserved(x, z) || noTree(x, z));
     if (pts.length > 0) {
       yield;
       const mesh = new THREE.InstancedMesh(createTreeGeometry(), treeMat, pts.length);

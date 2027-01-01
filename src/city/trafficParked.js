@@ -115,7 +115,7 @@ export function parkedSlots(tile, { blocked = () => false, avoid = parkedTargets
             for (let m = 0; m < n; m += 1) {
               const model = MOTORS[Math.floor(hash01(seed, id, 10 + m) * MOTORS.length)];
               // tegak lurus tepi jalan, moncong menghadap ke jalan
-              const slot = { ...at(road.width / 2 + 0.6, (m - (n - 1) / 2) * 0.85), yaw: Math.atan2(-hz, hx) + (hash01(seed, id, 20 + m) - 0.5) * 0.18, model, motor: true, tint: hash01(seed, id, 30 + m) };
+              const slot = { ...at(road.width / 2 + (wide ? -0.5 : 0.6), (m - (n - 1) / 2) * 0.85), yaw: Math.atan2(-hz, hx) + (hash01(seed, id, 20 + m) - 0.5) * 0.18, model, motor: true, tint: hash01(seed, id, 30 + m) };
               if (free(slot, road)) out.push(slot);
             }
             continue;

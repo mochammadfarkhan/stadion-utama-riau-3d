@@ -27,7 +27,15 @@ export class FastTravelMenu {
       });
       return b;
     });
-    this.list = el(doc, 'div', { className: 'travel-list' }, ...this.items);
+    const grouped = destinations.some((d) => d.group);
+    let group = null;
+    const rows = destinations.flatMap((d, i) => {
+      const name = grouped ? d.group ?? 'Utama' : null; // judul grup hanya bila ada tujuan bergrup
+      if (!name || name === group) return [this.items[i]];
+      group = name;
+      return [el(doc, 'h3', { textContent: name }), this.items[i]];
+    });
+    this.list = el(doc, 'div', { className: 'travel-list' }, ...rows);
     const close = el(doc, 'button', { type: 'button', className: 'travel-close', textContent: `Tutup${key}` });
     close.addEventListener('click', () => this.hide());
     this.panel = el(doc, 'div', { id: 'fast-travel', className: 'hidden' }, el(doc, 'h2', {}, 'Perjalanan cepat'), this.list, close);
@@ -76,6 +84,7 @@ export class FastTravelMenu {
     this.selected = i;
     this.items.forEach((b, j) => b.classList.toggle('selected', j === i));
     this.items[i]?.focus({ preventScroll: true });
+    this.items[i]?.scrollIntoView?.({ block: 'nearest' });
   }
 
   dispose() {

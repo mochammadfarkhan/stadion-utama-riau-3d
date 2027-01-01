@@ -46,6 +46,7 @@ import { setPbrRenderer } from './world/textures/pbr.js';
 import { applyPlacement } from './app/mountRegion.js';
 import { createCityPreview } from './app/cityPreview.js';
 import { mountDistrict } from './app/districtMount.js';
+import { districtContains } from './districts/District.js';
 import { unriDistrict } from './districts/unri/index.js';
 import { createStudentKit } from './entities/Student.js';
 import { createMixamoKit } from './entities/Mixamo.kit.js';
@@ -296,6 +297,7 @@ async function main() {
     services: districtServices,
   });
   if (unri) lifecycle.add(() => unri.dispose()); // LIFO: dilepas sebelum kota, time, weather
+  if (unri) city?.street?.setExclude((x, z) => districtContains(unri.def, x, z)); // kampus punya tanah & jalannya sendiri
   // M6: ornamen GLB hero distrik (N04 kubah Masjid Arfa'unnas); gagal muat → placeholder prosedural tetap
   const heroOrnaments = createHeroOrnamentLayer({ scene: app.scene, terrain });
   lifecycle.add(() => heroOrnaments.dispose());
@@ -342,7 +344,7 @@ async function main() {
   addFrameSystems({ app, input, rig, hud, ents, shop, time, weather, store, story, travel, portal: portalKit.portal, isInventoryOpen, inStadion });
   // K: pratinjau kota isometrik; isi berat (stadion, region, penonton) diganti bentuk dasar selama aktif.
   const cityPreview = createCityPreview({
-    app, rig, regions, time, store, hud, city, lighting, audioBus, tier: () => quality?.tier ?? null, landmarks: travel.destinations.map((d) => (d.id === 'stadion' ? { ...d, ...frame.toWorld(0, 0) } : d)), stadionId: STADION_ID, stadionPlacement: frame.placement, hide: [ents.group, anchor],
+    app, rig, regions, time, store, hud, city, lighting, audioBus, tier: () => quality?.tier ?? null, landmarks: travel.destinations.filter((d) => !d.group).map((d) => (d.id === 'stadion' ? { ...d, ...frame.toWorld(0, 0) } : d)), stadionId: STADION_ID, stadionPlacement: frame.placement, hide: [ents.group, anchor],
   });
   lifecycle.add(() => cityPreview.dispose());
   portalKit.trigger.installPrompt(); // sesudah sistem 'hud'

@@ -22,6 +22,8 @@ import { clearSiteBuildings, withoutSiteBuildings } from './siteClear.js';
 import { createTransitLines } from './transitLines.js';
 import { compactAfter, createTileMerge, createTreeLod, isTileRoot } from './tileMerge.js';
 import { createTraffic } from './traffic.js';
+import { createStreetscape } from './streetscape.js';
+import { halteSlots } from './streetGeom.js';
 
 /** Nama grup detail kecil di dalam tile (tileDetail.js) yang tak terlihat dari kamera pratinjau jauh. */
 const TILE_FINE_DETAIL = new Set(['pohon', 'marka', 'tiangLampu', 'kepalaLampu']);
@@ -101,7 +103,11 @@ export async function createCity({
     sliceMs: () => (app.holdRender ? 40 : previewOn ? 12 : 3), // layar muat: secepatnya; mode peta: 157 petak sedang ditunggu pemain
     decorate: (root, tile, lod) => {
       clearSiteBuildings(root, tile, siteHit); // gedung tile di tapak landmark ditenggelamkan (semua LOD)
-      return lod === 0 ? compactAfter(root, tileDetailSteps(root, withoutSiteBuildings(tile, siteHit), materials, { reserved: reservedAll })) : null; // marka jalan + pohon instans, lalu dipadatkan
+      if (lod !== 0) return null;
+      const clean = withoutSiteBuildings(tile, siteHit);
+      const stops = halteSlots(clean); // pohon tidak ditaruh di halte
+      const noTree = (x, z) => stops.some((h) => Math.hypot(h.x - x, h.z - z) < 4.5);
+      return compactAfter(root, tileDetailSteps(root, clean, materials, { reserved: reservedAll, noTree })); // marka jalan + pohon instans, lalu dipadatkan
     },
     colliderTile: (tile) => withoutSiteBuildings(tile, siteHit),
     onFail: () => {
@@ -118,6 +124,11 @@ export async function createCity({
   const traffic = createTraffic({
     parent: group, manifest, baseUrl, loadTileData: loader.loadTileData, collider, time, reserved: reservedAll, logger,
     warmup: app.warmup ? (root) => app.warmup(root) : null,
+  });
+  // Trotoar, perabot, halte, dan kanopi toko di sekitar pemain (streetscape.js).
+  const street = createStreetscape({
+    parent: group, manifest, loadTileData: loader.loadTileData, reserved: reservedAll, logger,
+    busy: () => Boolean(app.holdRender), warmup: app.warmup ? (root) => app.warmup(root) : null,
   });
   const waiters = new Set();
   let disposed = false;
@@ -172,6 +183,7 @@ export async function createCity({
       landmarks.update({ focus, distance: camDist });
       if (previewOn && transit) transit.update(ctx.time ?? 0);
       traffic.update(dt, focus, ctx.bikePos ?? null, app.camera ?? null);
+      street.update(focus);
       const a = groundAnchor(focus);
       ground.position.set(a.x, CITY_GROUND.y, a.z);
       for (const action of streamer.update(focus)) {
@@ -185,7 +197,7 @@ export async function createCity({
   };
   app.addSystem(system);
   return {
-    manifest, group, collider, minimap, streamer, loader, vehicles, traffic,
+    manifest, group, collider, minimap, streamer, loader, vehicles, traffic, street,
     /** Selesai bila semua tile dalam radius r dari (x, z) tampil/gagal; false bila habis waktu. */
     whenSettled(x, z, r = config.lod0Radius, timeoutMs = SETTLE_TIMEOUT_MS) {
       if (disposed) return Promise.resolve(false);
@@ -196,6 +208,7 @@ export async function createCity({
         w.timer = setTimer(() => { if (waiters.delete(w)) resolve(false); }, timeoutMs);
       });
     },
+    landmarksReady: (x, z) => (disposed ? Promise.resolve(0) : landmarks.readyNear(x, z)),
     stats: () => ({ ...streamer.stats(), ...loader.stats(), tileGabung: tileMerge?.ready ?? false, tileGabungMaksMs: tileMerge?.lastBuildMs ?? 0 }),
     /** Pratinjau kota: muat semua tile (LOD0) dan perluas tanah dasar agar menutupi seluruh peta; false = normal. */
     setPreview(value) {
@@ -206,6 +219,7 @@ export async function createCity({
       transit ??= createTransitLines({ parent: group });
       transit.setActive(previewOn);
       traffic.setEnabled(!previewOn);
+      street.setEnabled(!previewOn);
       if (previewOn) {
         farPromise ??= createFarCity({ scene: group, baseUrl, logger }).catch((err) => { logger.error('Kota jauh gagal:', err); return null; });
         farPromise.then(async (f) => {
@@ -237,6 +251,7 @@ export async function createCity({
       transit?.dispose();
       tileMerge?.dispose();
       traffic.dispose();
+      street.dispose();
       vehicles.dispose(); // muatan kendaraan yang telat dibuang (tidak dipasang/didaftarkan)
       loader.dispose(); // muatan yang masih berjalan dibuang saat selesai (tidak dipasang/didaftarkan)
       group.removeFromParent();

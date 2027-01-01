@@ -236,6 +236,20 @@ export function createLandmarks({ parent, baseUrl = '/', loadGltf, logger = cons
 
   return {
     group,
+    /** Muat landmark dalam `r` m dari (x, z); hasil: jari-jari jejak terbesar (m), 0 bila tak ada. */
+    async readyNear(x, z, r = 60) {
+      const hit = entries.filter((e) => Math.hypot(e.def.x - x, e.def.z - z) <= r);
+      await Promise.all(hit.map(load));
+      let radius = 0;
+      for (const e of hit) {
+        const geometry = e.lods.find(Boolean)?.geometry;
+        if (!geometry || LANDMARK_PASSABLE.has(e.def.id)) continue;
+        geometry.boundingBox ?? geometry.computeBoundingBox();
+        const { min, max } = geometry.boundingBox;
+        radius = Math.max(radius, -min.x, max.x, -min.z, max.z);
+      }
+      return radius;
+    },
     /** Promise semua landmark yang sudah diminta dimuat (getter: dihitung saat diakses). */
     get ready() { return Promise.all(entries.map((e) => e.loading).filter(Boolean)); },
     setActive(on) { group.visible = Boolean(on); },

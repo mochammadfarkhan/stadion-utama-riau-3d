@@ -76,6 +76,7 @@ Aturan praktis untuk sistem baru:
 | Kendaraan pemain (tombol F, `app/garasi.js`, `config/kendaraan.js`) | 15 pilihan; fisika `stepBike` per kendaraan | motor buatan kode, mobil dari `armada.glb` |
 | Pratinjau kota (K, `app/cityPreview.js`) | POV `kota`: kamera isometrik; stadion→proxy, region ditahan, semua 65 tile LOD0 dimuat | `city/farCity.js`: SELURUH Pekanbaru di luar tile (380 rb bangunan instans + jalan + peta tanah 2048² WebP), data `public/far/` dari `tools/citybake/farFetch.mjs` + `farbake.mjs` |
 | Rincian tile (`city/tileDetail.js`, `facade.js`, `groundDetail.js`) | marka jalan + pohon instans dari data.json; shader jendela/genteng/variasi tanah (tanpa tekstur) | hanya LOD0; wilayah region hero dikecualikan |
+| Rincian jalan versi ideal (`city/streetscape.js` + `streetGeom.js`, `streetFacades.js`) | petak ≤ 230 m dari pemain, dibangun dicicil; mati saat pratinjau K dan di dalam distrik UNRI | trotoar, kerb, zebra, perabot, halte, kanopi & papan toko; maks 2 draw call per petak, ±2 MB per petak |
 | Pohon/humanoid/rumput | instancing | LOD per jenis |
 
 ## Anggaran (dari AGENTS.md)
