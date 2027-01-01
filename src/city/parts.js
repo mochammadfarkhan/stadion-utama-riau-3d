@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { PART_FILES, PART_RECIPES, PART_SHADOW } from './parts.data.js';
 import { pointInPolygon } from '../geo/polygon.js';
 
+const TREE_PARTS = new Set(['pohon', 'palem']); // pakai `treeMaterial` (tembus bila menutupi pemain)
 const fin = (n) => typeof n === 'number' && Number.isFinite(n);
 const DEG = Math.PI / 180;
 
@@ -134,9 +135,9 @@ export function expandRecipe(recipe) {
 
 /**
  * @param {{baseUrl?: string, loadGltf: (url: string) => Promise<{scene: THREE.Object3D}>, material: THREE.Material,
- *   files?: Record<string, string>, recipes?: Record<string, object>, logger?: {error: Function}}} o
+ *   treeMaterial?: THREE.Material, files?: Record<string, string>, recipes?: Record<string, object>, logger?: {error: Function}}} o
  */
-export function createParts({ baseUrl = '/', loadGltf, material, files = PART_FILES, recipes = PART_RECIPES, logger = console, shadows = PART_SHADOW }) {
+export function createParts({ baseUrl = '/', loadGltf, material, treeMaterial = material, files = PART_FILES, recipes = PART_RECIPES, logger = console, shadows = PART_SHADOW }) {
   const geoms = new Map(); // nama → Promise<BufferGeometry|null>
   const loaded = [];
   const groups = new Map(); // id landmark → Promise<Group>
@@ -177,7 +178,7 @@ export function createParts({ baseUrl = '/', loadGltf, material, files = PART_FI
     const geos = await Promise.all(list.map(([name]) => geometry(name)));
     list.forEach(([name, pts], i) => {
       if (!geos[i]) return;
-      const im = new THREE.InstancedMesh(geos[i], material, pts.length);
+      const im = new THREE.InstancedMesh(geos[i], TREE_PARTS.has(name) ? treeMaterial : material, pts.length);
       im.name = `potongan:${name}`;
       im.castShadow = shadows.includes(name);
       im.receiveShadow = true;

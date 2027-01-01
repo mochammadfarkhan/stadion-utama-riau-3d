@@ -6,6 +6,7 @@
  * (renderOrder −4, y = −0,05) mengisi celah landuse. Tekstur jendela tidak dibuat: tile v1 tanpa UV.
  */
 import * as THREE from 'three';
+import { applyOcclusionFade } from '../engine/occlusionFade.js';
 import { remapTileColors, tileRemap } from './tilePalette.js';
 import { applyFacade } from './facade.js';
 import { applyBuildingWear, applyGroundDetail } from './groundDetail.js';
@@ -41,7 +42,7 @@ export function createCityMaterials() {
     road_markings: flat('road_markings', THREE.MeshLambertMaterial, { side: THREE.DoubleSide }), // marka (tileDetail.js)
     lamp_poles: Object.assign(new THREE.MeshLambertMaterial({ color: 0x4a4d55 }), { name: 'kota:lamp_poles' }),
     lamp_heads: applyNightGlow(Object.assign(new THREE.MeshLambertMaterial({ color: 0xcfc8b0 }), { name: 'kota:lamp_heads' }), { strength: 3.2 }), // kepala lampu menyala malam
-    trees: solid('trees'),                                                                       // pohon instans (tileDetail.js)
+    trees: applyOcclusionFade(solid('trees')),                                                   // pohon instans (tileDetail.js); tembus bila menutupi pemain
     buildings_walls: applyBuildingWear(applyFacade(solid('buildings_walls'), 'wall')), // jendela, lantai, kios (shader; lihat facade.js)
     buildings_roofs: applyBuildingWear(applyFacade(solid('buildings_roofs'), 'roof')), // garis genteng / petak seng
   };

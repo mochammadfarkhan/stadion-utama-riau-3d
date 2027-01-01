@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Fade pohon yang menutup pemain (kamera 3/4 dan orang ketiga). Uniform dibagikan by-reference ke semua material
- * berangin (applyWind: tajuk, kartu daun, semak): fragmen yang berada di antara kamera dan pemain dalam jarak
+ * berangin (applyWind: tajuk, kartu daun, semak) dan pohon kota/landmark (applyOcclusionFade): fragmen yang berada di antara kamera dan pemain dalam jarak
  * FADE.radius dari garis pandang dibuang dengan pola dither layar (tanpa blending, tanpa draw call tambahan).
  * Pass bayangan dilewati (bayangan tidak boleh bolong mengikuti kamera).
  */
@@ -35,6 +35,33 @@ if (uFadeOn > 0.5) {
   float fN = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (fN < fK * ${OCCLUSION_FADE.strength.toFixed(2)}) discard;
 }`;
+
+/** Posisi dunia untuk material tanpa applyWind (ikut instanceMatrix). */
+const FADE_GLSL_VERTEX = /* glsl */ `
+vec4 fadeWorld = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  fadeWorld = instanceMatrix * fadeWorld;
+#endif
+vFadeWorld = (modelMatrix * fadeWorld).xyz;`;
+
+/** Pasang fade yang sama pada material tanpa angin (pohon kota & landmark); berantai dengan patch shader lama. */
+export function applyOcclusionFade(material) {
+  const prev = material.onBeforeCompile;
+  const prevKey = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : '';
+  material.onBeforeCompile = (shader, renderer) => {
+    prev?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, FADE_UNIFORMS);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${FADE_GLSL_DECL}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${FADE_GLSL_VERTEX}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FADE_GLSL_DECL}`)
+      .replace('#include <clipping_planes_fragment>', FADE_GLSL_FRAGMENT);
+  };
+  material.customProgramCacheKey = () => `${prevKey}|fade`;
+  material.needsUpdate = true;
+  return material;
+}
 
 /**
  * Perbarui uniform per frame. `enabled` false (mode asli, kamera orang pertama) mematikan fade.

@@ -8,6 +8,7 @@ import { FACADE_UNIFORMS } from './facade.js';
 import { GENERATED_LANDMARKS } from './landmarks.data.js';
 import { convexHull } from '../geo/polygon.js';
 import { createParts } from './parts.js';
+import { applyOcclusionFade } from '../engine/occlusionFade.js';
 
 export const LANDMARK_Y = -0.05;
 
@@ -165,7 +166,9 @@ export function createLandmarks({ parent, baseUrl = '/', loadGltf, logger = cons
   parent.add(group);
   const material = applyLandmarkNight(new THREE.MeshLambertMaterial({ vertexColors: true }));
   material.name = 'landmark:warna';
-  const parts = createParts({ baseUrl, loadGltf, material, logger, ...(partRecipes && { recipes: partRecipes }), ...(partFiles && { files: partFiles }) });
+  const treeMaterial = applyOcclusionFade(applyLandmarkNight(new THREE.MeshLambertMaterial({ vertexColors: true })));
+  treeMaterial.name = 'landmark:pohon';
+  const parts = createParts({ baseUrl, loadGltf, material, treeMaterial, logger, ...(partRecipes && { recipes: partRecipes }), ...(partFiles && { files: partFiles }) });
   const entries = list.map((def) => {
     const root = new THREE.Group();
     root.name = `landmark:${def.id}`;
@@ -174,7 +177,7 @@ export function createLandmarks({ parent, baseUrl = '/', loadGltf, logger = cons
     root.visible = false;
     return { def, lods: [], lod: 0, root, loading: null };
   });
-  const owned = [material];
+  const owned = [material, treeMaterial];
   let disposed = false;
   let range = LANDMARK_WALK_RANGE;
 
